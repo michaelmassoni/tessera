@@ -20,6 +20,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -43,6 +45,7 @@ import io.github.michaelmassoni.tessera.core.design.TesseraTextField
 import io.github.michaelmassoni.tessera.recorder.R
 import io.github.michaelmassoni.tessera.recorder.data.Recording
 import io.github.michaelmassoni.tessera.recorder.engine.Durations
+import io.github.michaelmassoni.tessera.recorder.engine.Trim
 import io.github.michaelmassoni.tessera.recorder.engine.Waveform
 import java.util.Locale
 import io.github.michaelmassoni.tessera.core.design.R as DesignR
@@ -58,12 +61,36 @@ internal fun PlayerScreen(
     actions: RecorderActions,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    snackbar: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     var renaming by rememberSaveable { mutableStateOf(false) }
+    var trimming by rememberSaveable { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
     val duration = playback.durationMs.takeIf { it > 0 } ?: recording.durationMs
+    if (trimming) {
+        TrimScreen(
+            recording,
+            waveform,
+            playback,
+            controls,
+            busy,
+            onTrim = { start, end, asCopy ->
+                busy = true
+                actions.trim(recording, start, end, asCopy) { ok ->
+                    busy = false
+                    if (ok) trimming = false
+                }
+            },
+            onClose = { trimming = false },
+            modifier = modifier,
+            snackbar = snackbar,
+        )
+        return
+    }
     val progress = if (duration > 0) playback.positionMs.toFloat() / duration else 0f
     Scaffold(
         modifier = modifier,
+        snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
                 title = {},
@@ -73,6 +100,11 @@ internal fun PlayerScreen(
                     }
                 },
                 actions = {
+                    if (duration > Trim.MIN_MS) {
+                        IconButton(onClick = { trimming = true }) {
+                            Icon(painterResource(DesignR.drawable.ic_content_cut), contentDescription = stringResource(R.string.trim))
+                        }
+                    }
                     IconButton(onClick = { actions.share(listOf(recording)) }) {
                         Icon(painterResource(DesignR.drawable.ic_share), contentDescription = stringResource(R.string.share))
                     }

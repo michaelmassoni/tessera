@@ -34,9 +34,10 @@ internal fun MediaPlayerHost(
 ) {
     val context = LocalContext.current
     val audio = remember { context.getSystemService(AudioManager::class.java) }
-    var playback by remember(recording.uri) { mutableStateOf(Playback(durationMs = recording.durationMs)) }
+    var playback by remember(recording.uri, recording.sizeBytes) { mutableStateOf(Playback(durationMs = recording.durationMs)) }
     val player =
-        remember(recording.uri) {
+        // A trimmed recording keeps its uri; its new size loads it again.
+        remember(recording.uri, recording.sizeBytes) {
             runCatching {
                 MediaPlayer().apply {
                     setAudioAttributes(

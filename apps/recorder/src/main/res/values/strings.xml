@@ -57,6 +57,19 @@
     <string name="rename_failed">Couldn\'t rename the recording</string>
     <string name="save">Save</string>
     <string name="cancel">Cancel</string>
+    <string name="trim">Trim</string>
+    <string name="close_trim">Close trim</string>
+    <string name="trim_save_copy">Save as copy</string>
+    <string name="trim_replace">Replace</string>
+    <string name="trim_replace_title">Replace the recording?</string>
+    <string name="trim_replace_text">The parts outside the selection are deleted. This can\'t be undone.</string>
+    <string name="trimmed">Recording trimmed</string>
+    <string name="trim_saved_copy">Saved as a new recording</string>
+    <string name="trim_failed">Couldn\'t trim this recording</string>
+    <string name="trimmed_title">%1$s (trimmed)</string>
+    <string name="trim_selected">%1$s selected</string>
+    <string name="trim_waveform_description">Waveform. Keeping %1$s to %2$s</string>
+    <string name="trim_range">Part to keep</string>
     <string name="waveform_description">Waveform, %1$s long, at %2$s. Tap to move.</string>
 
     <!-- Notification, tile, shortcut -->

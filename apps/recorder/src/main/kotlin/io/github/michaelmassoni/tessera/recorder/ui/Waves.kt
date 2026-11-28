@@ -92,3 +92,48 @@ fun PlayerWaveform(
         }
     }
 }
+
+/**
+ * A recording's waveform while trimming: the part kept ([start] to [end], fractions 0..1) in the
+ * accent colour, the rest faint, and a line where playback is.
+ */
+@Composable
+fun TrimWaveform(
+    waveform: Waveform?,
+    start: Float,
+    end: Float,
+    position: Float,
+    description: String,
+    modifier: Modifier = Modifier,
+) {
+    val kept = MaterialTheme.colorScheme.primary
+    val cut = MaterialTheme.colorScheme.outlineVariant
+    val head = MaterialTheme.colorScheme.onSurface
+    Canvas(modifier.semantics { contentDescription = description }) {
+        val step = (BarWidth + BarGap).toPx()
+        val count = max(1, (size.width / step).toInt())
+        val bars = waveform?.bars(count) ?: FloatArray(count) { 0.08f }
+        val mid = size.height / 2
+        val stroke = BarWidth.toPx()
+        for (i in 0 until count) {
+            val x = i * step + stroke / 2
+            val at = (i + 0.5f) / count
+            val half = max(stroke / 2, bars[i] * (size.height / 2 - stroke))
+            drawLine(
+                if (at in
+                    start..end
+                ) {
+                    kept
+                } else {
+                    cut
+                },
+                Offset(x, mid - half),
+                Offset(x, mid + half),
+                strokeWidth = stroke,
+                cap = StrokeCap.Round,
+            )
+        }
+        val x = position.coerceIn(0f, 1f) * size.width
+        drawLine(head, Offset(x, 0f), Offset(x, size.height), strokeWidth = 2.dp.toPx())
+    }
+}

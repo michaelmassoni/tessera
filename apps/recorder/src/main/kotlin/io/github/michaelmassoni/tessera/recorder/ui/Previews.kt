@@ -137,3 +137,21 @@ private fun PlayerPreview() {
         )
     }
 }
+
+// Trimming: the kept part of the waveform in the accent colour, the range slider under it.
+@TesseraPreviews
+@Composable
+private fun TrimPreview() {
+    TesseraTheme(dynamicColor = false) {
+        val r = sample[0]
+        TrimScreen(
+            r,
+            NoActions.waveform(r),
+            Playback(positionMs = 60_000, durationMs = r.durationMs),
+            NoControls,
+            busy = false,
+            onTrim = { _, _, _ -> },
+            onClose = {},
+        )
+    }
+}
