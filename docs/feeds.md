@@ -153,3 +153,13 @@ YARR_URL=http://127.0.0.1:7070 YARR_USER=tester YARR_PASSWORD=sesame-test YARR_F
 
 On the emulator, `adb reverse tcp:7070 tcp:7070` (and 7071) and sign in to `http://127.0.0.1:7070`.
 yarr's "Full article" refuses internal addresses, so it can only be tried with real feeds.
+
+## Swipe between articles (0.4.0)
+
+In the reader, swipe left for the next article in the list and right for the previous one, in the
+list's order and with its filter (the drawer's choice and any search), as it was when the article
+was opened. Each article swiped to is marked read and stays in Unread until the list changes, as
+a tapped one does. Articles removed meanwhile (a sync, clean-up) are skipped. An article opened
+from a notification or the widget swipes through the current list if it's in it, else stands
+alone. On expanded widths the article pane beside the list swipes the same way.
+`Reading.pages` (pure, unit tested) works out the pages.

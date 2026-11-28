@@ -1,0 +1,1 @@
+Swipe left and right in the reader to go to the next and previous article, in the list's order.
