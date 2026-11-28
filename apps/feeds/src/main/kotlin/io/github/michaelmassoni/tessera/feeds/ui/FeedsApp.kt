@@ -82,6 +82,7 @@ import io.github.michaelmassoni.tessera.feeds.R
 import io.github.michaelmassoni.tessera.feeds.engine.Article
 import io.github.michaelmassoni.tessera.feeds.engine.ArticleState
 import io.github.michaelmassoni.tessera.feeds.engine.Library
+import io.github.michaelmassoni.tessera.feeds.engine.Reading
 import io.github.michaelmassoni.tessera.feeds.engine.Selection
 import io.github.michaelmassoni.tessera.feeds.engine.SwipeAction
 import kotlinx.coroutines.launch
@@ -109,7 +110,15 @@ fun FeedsApp(
         openId = id
     }
 
-    fun open(id: String) {
+    // The list's order when an article was opened: the reader swipes through it (not saved: after
+    // the process dies it's worked out again from the selection, without a search).
+    var order by remember { mutableStateOf<List<String>?>(null) }
+
+    fun open(
+        id: String,
+        ids: List<String>? = null,
+    ) {
+        if (ids != null) order = ids
         show(id)
         keep = keep + id
         actions.setState(setOf(id), ArticleState.Read)
@@ -117,7 +126,8 @@ fun FeedsApp(
     LaunchedEffect(openArticle) {
         if (openArticle != null) {
             managing = false
-            open(openArticle)
+            // From a notification or widget: the current list, if it holds the article.
+            open(openArticle, Library.articles(state.data, state.selection, also = keep + openArticle).map { it.id })
             onOpenedArticle()
         }
     }
@@ -130,6 +140,21 @@ fun FeedsApp(
             return@BoxWithConstraints
         }
         val article = openId?.let(state.data::article)
+        val pages =
+            remember(order, openId, state.data) {
+                openId
+                    ?.let { id ->
+                        val existing = state.data.articles.mapTo(HashSet()) { it.id }
+                        Reading.pages(id, order ?: Library.articles(state.data, state.selection, also = keep).map { it.id }, existing)
+                    }.orEmpty()
+            }
+        val reader: @Composable (Modifier, (() -> Unit)?) -> Unit = { m, onBack ->
+            ArticlePager(pages, openId.orEmpty(), onPage = { open(it) }, modifier = m) { id ->
+                state.data.article(id)?.let { a ->
+                    saveable.SaveableStateProvider(articleKey(id)) { ArticleScreen(a, state, actions, onBack = onBack) }
+                }
+            }
+        }
         val drawer = rememberDrawerState(DrawerValue.Closed)
         val scope = rememberCoroutineScope()
         val drawerContent: @Composable () -> Unit = {
@@ -167,9 +192,7 @@ fun FeedsApp(
                         }
                         VerticalDivider()
                         if (article != null) {
-                            saveable.SaveableStateProvider(articleKey(article.id)) {
-                                ArticleScreen(article, state, actions, onBack = null, modifier = Modifier.weight(1f))
-                            }
+                            reader(Modifier.weight(1f), null)
                         } else {
                             Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
                                 Text(stringResource(R.string.pick_article), color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -180,9 +203,7 @@ fun FeedsApp(
 
                 article != null -> {
                     BackHandler { show(null) }
-                    saveable.SaveableStateProvider(articleKey(article.id)) {
-                        ArticleScreen(article, state, actions, onBack = { show(null) })
-                    }
+                    reader(Modifier) { show(null) }
                 }
 
                 else -> {
@@ -316,7 +337,7 @@ private fun ArticleList(
     state: FeedsState,
     actions: FeedsActions,
     keep: Set<String>,
-    onOpen: (String) -> Unit,
+    onOpen: (id: String, order: List<String>) -> Unit,
     onKeep: (Set<String>) -> Unit,
     openDrawer: (() -> Unit)?,
     modifier: Modifier = Modifier,
@@ -423,7 +444,7 @@ private fun ArticleList(
                         ArticleRow(
                             a,
                             state,
-                            onOpen = { onOpen(a.id) },
+                            onOpen = { onOpen(a.id, articles.map { it.id }) },
                             onToggleRead = {
                                 onKeep(setOf(a.id))
                                 actions.setState(setOf(a.id), if (a.unread) ArticleState.Read else ArticleState.Unread)
