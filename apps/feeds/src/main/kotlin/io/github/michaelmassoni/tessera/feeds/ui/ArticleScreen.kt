@@ -22,12 +22,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -98,7 +97,6 @@ fun ArticleScreen(
     val snackbar = remember { SnackbarHostState() }
     var full by remember(article.id) { mutableStateOf<String?>(null) }
     var loadingFull by remember(article.id) { mutableStateOf(false) }
-    var menu by remember { mutableStateOf(false) }
     val failed = stringResource(R.string.full_article_failed)
     val blocks by produceState(initialBlocks, article.id, full) {
         if (initialBlocks != null && full == null) return@produceState
@@ -151,36 +149,39 @@ fun ArticleScreen(
                     IconButton(onClick = { actions.share(article) }, enabled = article.link.isNotEmpty()) {
                         Icon(painterResource(DesignR.drawable.ic_share), contentDescription = stringResource(R.string.share))
                     }
-                    IconButton(onClick = { menu = true }) {
-                        Icon(painterResource(DesignR.drawable.ic_more_vert), contentDescription = stringResource(R.string.more))
-                    }
-                    DropdownMenu(menu, onDismissRequest = { menu = false }) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.open_in_browser)) },
-                            enabled = article.link.isNotEmpty(),
-                            onClick = {
-                                menu = false
-                                actions.openLink(article.link)
-                            },
+                    // In the bar rather than a menu: each is one tap.
+                    IconButton(onClick = { actions.openLink(article.link) }, enabled = article.link.isNotEmpty()) {
+                        Icon(
+                            painterResource(DesignR.drawable.ic_open_in_new),
+                            contentDescription = stringResource(R.string.open_in_browser),
                         )
-                        if (state.onServer) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(if (full == null) R.string.full_article else R.string.feed_text)) },
-                                enabled = article.link.isNotEmpty() && !loadingFull,
-                                onClick = {
-                                    menu = false
-                                    if (full != null) {
-                                        full = null
-                                        return@DropdownMenuItem
-                                    }
+                    }
+                    if (state.onServer) {
+                        // On: the page's full text (fetched by the server); off again: the feed's text.
+                        IconToggleButton(
+                            checked = full != null,
+                            enabled = article.link.isNotEmpty() && !loadingFull,
+                            onCheckedChange = { on ->
+                                if (!on) {
+                                    full = null
+                                } else {
                                     loadingFull = true
                                     scope.launch {
                                         val text = actions.fullArticle(article)
                                         loadingFull = false
                                         if (text.isNullOrBlank()) snackbar.showSnackbar(failed) else full = text
                                     }
-                                },
-                            )
+                                }
+                            },
+                        ) {
+                            if (loadingFull) {
+                                CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+                            } else {
+                                Icon(
+                                    painterResource(DesignR.drawable.ic_article),
+                                    contentDescription = stringResource(if (full == null) R.string.full_article else R.string.feed_text),
+                                )
+                            }
                         }
                     }
                 },

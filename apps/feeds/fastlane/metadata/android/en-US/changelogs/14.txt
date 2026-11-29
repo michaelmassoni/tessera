@@ -1,0 +1,1 @@
+Open in browser and Full article are now buttons at the top of an article, one tap away; the list's top bar is back as it was.
