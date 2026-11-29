@@ -74,6 +74,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
@@ -601,8 +602,14 @@ private fun ItemRow(
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Checkbox(checked = item.checked, onCheckedChange = { onToggle() })
         val hint = stringResource(R.string.item_hint)
+        // Named by its item: a list of bare "not checked" boxes tells TalkBack users nothing.
+        val itemLabel = field.text.toString().ifBlank { hint }
+        Checkbox(
+            checked = item.checked,
+            onCheckedChange = { onToggle() },
+            modifier = Modifier.semantics { contentDescription = itemLabel },
+        )
         BasicTextField(
             state = field,
             textStyle = textStyle,

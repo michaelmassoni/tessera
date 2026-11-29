@@ -16,6 +16,8 @@
     <string name="previous_month">Previous month</string>
     <string name="next_month">Next month</string>
     <string name="new_event">New event</string>
+    <string name="new_event_on">New event on %1$s</string>
+    <string name="go_to_today">Go to today</string>
     <string name="calendars">Calendars</string>
     <string name="action_import">Import from file</string>
     <string name="settings">Settings</string>

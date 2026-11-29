@@ -180,7 +180,7 @@ internal fun AddTaskSheet(
                     IconButton(onClick = { star = !star }) {
                         Icon(
                             painterResource(if (star) DesignR.drawable.ic_star_filled else DesignR.drawable.ic_star),
-                            contentDescription = stringResource(if (star) R.string.unstar else R.string.star),
+                            contentDescription = stringResource(if (star) R.string.unstar_new_task else R.string.star_new_task),
                             tint = if (star) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }

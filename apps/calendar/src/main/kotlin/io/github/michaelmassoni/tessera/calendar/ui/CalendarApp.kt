@@ -315,7 +315,7 @@ private fun CalendarTopBar(
                 Icon(painterResource(DesignR.drawable.ic_search), contentDescription = stringResource(R.string.search))
             }
             IconButton(onClick = actions::today) {
-                Icon(painterResource(DesignR.drawable.ic_today), contentDescription = stringResource(R.string.today))
+                Icon(painterResource(DesignR.drawable.ic_today), contentDescription = stringResource(R.string.go_to_today))
             }
             ViewPicker(state.mode, actions::setMode)
             Box {

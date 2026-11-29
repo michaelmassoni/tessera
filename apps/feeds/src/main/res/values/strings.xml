@@ -40,6 +40,7 @@
     <string name="back">Back</string>
     <string name="share">Share</string>
     <string name="open_in_browser">Open in browser</string>
+    <string name="continue_at">Continue reading at %1$s</string>
     <string name="full_article">Full article</string>
     <string name="feed_text">Show the feed\'s text</string>
     <string name="full_article_failed">Couldn\'t load the full article</string>

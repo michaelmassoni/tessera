@@ -421,6 +421,7 @@ private fun Recents(
                         ?: call.number.ifBlank { stringResource(R.string.unknown_number) }
                 val spam = call.name == null && state.isSpam(call.number)
                 val missed = call.type == CallType.Missed || call.type == CallType.Rejected
+                val time = DateUtils.formatDateTime(context, call.date, DateUtils.FORMAT_SHOW_TIME)
                 ListItem(
                     leadingContent = { Avatar(call.name, call.number, null) },
                     supportingContent = {
@@ -437,7 +438,6 @@ private fun Recents(
                                 tint = if (missed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(16.dp),
                             )
-                            val time = DateUtils.formatDateTime(context, call.date, DateUtils.FORMAT_SHOW_TIME)
                             val length = durationText(call.durationSeconds)
                             val where = if (spam) stringResource(R.string.suspected_spam) else state.locations[call.number]
                             Text(
@@ -453,7 +453,8 @@ private fun Recents(
                         IconButton(onClick = { actions.call(call.number) }, enabled = call.number.isNotBlank()) {
                             Icon(
                                 painterResource(DesignR.drawable.ic_call),
-                                contentDescription = stringResource(R.string.call_back, display),
+                                // With the call's time: two calls from one person are otherwise the same button.
+                                contentDescription = stringResource(R.string.call_back_from, display, time),
                             )
                         }
                     },

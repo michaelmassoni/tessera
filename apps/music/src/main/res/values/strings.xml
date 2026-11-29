@@ -36,6 +36,7 @@
     <string name="shuffle_off">Shuffle off</string>
     <!-- The heart: likes the song (a star on the server). -->
     <string name="like">Like</string>
+    <string name="like_song">Like %1$s</string>
     <string name="unlike">Remove like</string>
     <string name="liked_songs">Liked songs</string>
     <!-- Android Auto tab: recently played and recently added albums. -->

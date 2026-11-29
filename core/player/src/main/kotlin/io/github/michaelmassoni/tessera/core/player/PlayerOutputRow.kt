@@ -1,6 +1,7 @@
 package io.github.michaelmassoni.tessera.core.player
 
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -11,6 +12,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.michaelmassoni.tessera.core.design.R as DesignR
@@ -30,14 +32,19 @@ fun PlayerOutputRow(
 ) {
     Row(modifier.fillMaxWidth().alignedToEdges(), verticalAlignment = Alignment.CenterVertically) {
         castButton()
-        Text(
-            castingLabel.orEmpty(),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.primary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
+        if (castingLabel == null) {
+            Spacer(Modifier.weight(1f))
+        } else {
+            Text(
+                castingLabel,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                // The cast button already says it; TalkBack would hear it twice.
+                modifier = Modifier.weight(1f).clearAndSetSemantics {},
+            )
+        }
         IconButton(onClick = onQueue) {
             Icon(painterResource(DesignR.drawable.ic_queue_music), contentDescription = queueLabel)
         }

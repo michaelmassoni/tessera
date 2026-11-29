@@ -255,8 +255,18 @@ fun Breadcrumbs(
                         modifier = Modifier.size(18.dp),
                     )
                 }
-                TextButton(onClick = { onOpen(f) }, enabled = i < segments.lastIndex) {
-                    Text(if (f == root) rootName else f.name, maxLines = 1)
+                val name = if (f == root) rootName else f.name
+                if (i < segments.lastIndex) {
+                    TextButton(onClick = { onOpen(f) }) { Text(name, maxLines = 1) }
+                } else {
+                    // Where you are: plain text, not a faded disabled button.
+                    Text(
+                        name,
+                        maxLines = 1,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                    )
                 }
             }
         }

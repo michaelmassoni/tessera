@@ -194,6 +194,7 @@
     <string name="transfer_done">Finished: %1$s</string>
     <string name="transfer_failed">Couldn\'t finish: %1$s</string>
     <string name="action_compress">Compress</string>
+    <string name="compress_title">Compress into an archive</string>
     <string name="action_extract">Extract here</string>
     <string name="error_bad_archive">That zip can\'t be read</string>
     <plurals name="compressed">

@@ -9,6 +9,7 @@
     <string name="settings">Settings</string>
     <string name="back">Back</string>
     <string name="more_options">More options</string>
+    <string name="more_options_for">More options for %1$s</string>
 
     <!-- Home -->
     <string name="up_next">Up Next</string>
@@ -17,7 +18,7 @@
     <string name="home_empty_title">Nothing here yet</string>
     <string name="home_empty_text">Follow shows to see their new episodes here</string>
     <string name="find_podcasts">Find podcasts</string>
-    <string name="reorder">Reorder</string>
+    <string name="reorder_episode">Reorder %1$s</string>
     <string name="move_up">Move up</string>
     <string name="move_down">Move down</string>
 
@@ -61,6 +62,8 @@
     <!-- Episodes -->
     <string name="play">Play</string>
     <string name="pause">Pause</string>
+    <string name="play_episode">Play %1$s</string>
+    <string name="pause_episode">Pause %1$s</string>
     <string name="widget_name">Now playing</string>
     <string name="widget_description">The episode playing, with play, pause and skip</string>
     <string name="widget_nothing_playing">Nothing playing</string>

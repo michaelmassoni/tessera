@@ -98,6 +98,8 @@ private fun TimerCard(
     actions: TimerActions,
 ) {
     val expired = timer.state == ClockTimer.State.Expired
+    // How the buttons name this timer for TalkBack: its label, or its length.
+    val name = timer.label.ifEmpty { DurationFormat.timer(timer.durationMillis) }
     Card(
         colors =
             CardDefaults.cardColors(
@@ -125,7 +127,7 @@ private fun TimerCard(
                 IconButton(onClick = { actions.onDelete(timer.id) }) {
                     Icon(
                         painterResource(DesignR.drawable.ic_close),
-                        contentDescription = stringResource(R.string.action_delete),
+                        contentDescription = stringResource(R.string.timer_delete, name),
                     )
                 }
             }
@@ -145,7 +147,12 @@ private fun TimerCard(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.padding(top = 16.dp),
             ) {
-                TextButton(onClick = { actions.onReset(timer.id) }, enabled = timer.state != ClockTimer.State.Reset) {
+                val resetLabel = stringResource(R.string.timer_reset, name)
+                TextButton(
+                    onClick = { actions.onReset(timer.id) },
+                    enabled = timer.state != ClockTimer.State.Reset,
+                    modifier = Modifier.semantics { contentDescription = resetLabel },
+                ) {
                     Text(stringResource(R.string.action_reset))
                 }
                 val running = timer.state == ClockTimer.State.Running
@@ -163,8 +170,10 @@ private fun TimerCard(
                         modifier = Modifier.size(36.dp),
                     )
                 }
+                val addLabel = stringResource(R.string.timer_add_minute, name)
                 TextButton(
                     onClick = { actions.onAddMinute(timer.id) },
+                    modifier = Modifier.semantics { contentDescription = addLabel },
                 ) { Text(stringResource(R.string.action_add_minute)) }
             }
         }

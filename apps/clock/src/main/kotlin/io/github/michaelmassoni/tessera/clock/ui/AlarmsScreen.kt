@@ -129,6 +129,9 @@ private fun AlarmCard(
     val locale = LocalConfiguration.current.locales[0]
     val summary = repeatSummary(alarm, locale)
     val onOff = stringResource(if (alarm.enabled) R.string.alarm_on else R.string.alarm_off)
+    // Each alarm's switch says which alarm it is, not just "Alarm on".
+    val switchLabel =
+        stringResource(R.string.alarm_switch, listOf(formatter.time(time), alarm.label).filter { it.isNotEmpty() }.joinToString(", "))
 
     Card(
         colors =
@@ -180,7 +183,11 @@ private fun AlarmCard(
                 Switch(
                     checked = alarm.enabled,
                     onCheckedChange = { actions.onUpdate(alarm.copy(enabled = it)) },
-                    modifier = Modifier.semantics { stateDescription = onOff },
+                    modifier =
+                        Modifier.semantics {
+                            contentDescription = switchLabel
+                            stateDescription = onOff
+                        },
                 )
             }
             val snoozed = alarm.snoozedUntil

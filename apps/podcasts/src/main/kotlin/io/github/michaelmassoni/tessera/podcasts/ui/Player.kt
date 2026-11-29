@@ -40,6 +40,7 @@ import androidx.compose.material3.SliderState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -178,8 +179,9 @@ fun FullPlayer(
                             textAlign = TextAlign.Center,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
+                            // A link to the show: at least 48 dp tall to tap.
                             modifier =
-                                Modifier.clickable(enabled = show != null) {
+                                Modifier.minimumInteractiveComponentSize().clickable(enabled = show != null) {
                                     onClose()
                                     show?.let { onOpenShow(it.id) }
                                 },

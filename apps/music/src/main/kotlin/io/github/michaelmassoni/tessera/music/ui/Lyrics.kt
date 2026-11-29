@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
@@ -217,7 +218,7 @@ fun LyricsScreen(
                 LazyColumn(
                     state = list,
                     contentPadding = PaddingValues(horizontal = 24.dp, vertical = 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                     modifier = Modifier.widthIn(max = 640.dp).fillMaxSize(),
                 ) {
                     itemsIndexed(lyrics.lines) { i, line ->
@@ -230,13 +231,19 @@ fun LyricsScreen(
                             color =
                                 when {
                                     !lyrics.synced -> MaterialTheme.colorScheme.onSurface
+
                                     i == current -> MaterialTheme.colorScheme.primary
+
                                     sung -> MaterialTheme.colorScheme.onSurface
-                                    else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+
+                                    // Lines still to come: quieter, still 4.5:1.
+                                    else -> MaterialTheme.colorScheme.onSurfaceVariant
                                 },
                             modifier =
                                 Modifier
                                     .fillMaxWidth()
+                                    // Each line is a seek target: at least 48 dp tall.
+                                    .heightIn(min = 48.dp)
                                     .let { m -> if (time != null) m.clickable { actions.seekTo(time) } else m },
                         )
                     }

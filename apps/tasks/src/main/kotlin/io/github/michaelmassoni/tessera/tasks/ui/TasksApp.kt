@@ -659,6 +659,8 @@ internal fun TaskRow(
     moveActions: List<Pair<Int, () -> Unit>> = emptyList(),
 ) {
     val t = row.task
+    // How its buttons name this task for TalkBack: a list of bare "Mark done" buttons says nothing.
+    val taskName = t.title.ifBlank { stringResource(R.string.untitled) }
     val labels = moveActions.map { stringResource(it.first) to it.second }
     Row(
         modifier
@@ -671,7 +673,7 @@ internal fun TaskRow(
         IconButton(onClick = { actions.toggle(t.id) }) {
             Icon(
                 painterResource(if (t.completed) DesignR.drawable.ic_check_circle else DesignR.drawable.ic_radio_button_unchecked),
-                contentDescription = stringResource(if (t.completed) R.string.mark_not_done else R.string.mark_done),
+                contentDescription = stringResource(if (t.completed) R.string.mark_task_not_done else R.string.mark_task_done, taskName),
                 tint = MaterialTheme.colorScheme.primary,
             )
         }
@@ -725,7 +727,7 @@ internal fun TaskRow(
             IconButton(onClick = { actions.save(t.copy(starred = !t.starred, modifiedAt = System.currentTimeMillis(), dirty = true)) }) {
                 Icon(
                     painterResource(if (t.starred) DesignR.drawable.ic_star_filled else DesignR.drawable.ic_star),
-                    contentDescription = stringResource(if (t.starred) R.string.unstar else R.string.star),
+                    contentDescription = stringResource(if (t.starred) R.string.unstar_task else R.string.star_task, taskName),
                     tint = if (t.starred) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }

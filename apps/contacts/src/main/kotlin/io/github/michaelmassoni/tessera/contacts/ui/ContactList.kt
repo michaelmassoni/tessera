@@ -16,6 +16,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -63,7 +64,9 @@ private fun LazyListScope.section(
             )
         }
     }
-    items(contacts, key = { "$key-${it.id}" }, contentType = { "contact" }) { ContactRow(it, it.id == selectedId, onOpen) }
+    items(contacts, key = { "$key-${it.id}" }, contentType = { "contact" }) {
+        ContactRow(it, it.id == selectedId, onOpen, favourite = section !is Section.Letter)
+    }
 }
 
 @Composable
@@ -71,13 +74,16 @@ private fun ContactRow(
     contact: ContactSummary,
     selected: Boolean,
     onOpen: (ContactSummary) -> Unit,
+    // Favourites are listed again under their letter; TalkBack hears which one this is.
+    favourite: Boolean = false,
 ) {
     val name = contact.name.ifBlank { stringResource(R.string.unnamed) }
+    val spoken = if (favourite) stringResource(R.string.favourite_contact, name) else name
     ListItem(
         selected = selected,
         onClick = { onOpen(contact) },
         leadingContent = { Avatar(name, contact.lookupKey, contact.photoUri) },
-        modifier = Modifier.padding(horizontal = 8.dp),
+        modifier = Modifier.padding(horizontal = 8.dp).semantics { contentDescription = spoken },
     ) {
         Row { Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) }
     }

@@ -60,9 +60,11 @@ docs/decisions.md dated decision log
   new images**, and commit them. Diffs from a failing run are in `build/outputs/roborazzi/`.
 - **Accessibility checks:** the same tests run Google's Accessibility Test Framework on every
   preview (`core:testing`, `AccessibilityPreviewTester`): touch targets, labels, contrast, duplicate
-  descriptions. Findings don't fail the build yet; they land in `<module>/build/reports/accessibility/`,
-  and `scripts/accessibility-report.sh` lists them all in `build/reports/accessibility.md`. Don't add
-  new ones.
+  descriptions. A finding fails the build; each lands in `<module>/build/reports/accessibility/`,
+  and `scripts/accessibility-report.sh` lists them all in `build/reports/accessibility.md`. Fix it:
+  name repeated buttons after their item ("Play <episode>"), hide a caption that repeats a button,
+  keep faded text at 4.5:1. Only what can't be fixed goes in `<module>/accessibility-exceptions.txt`,
+  with its reason (Calendar's event grid is the one so far).
 - **Release signing** comes only from environment variables: `TESSERA_KEYSTORE_FILE`,
   `TESSERA_KEYSTORE_PASSWORD`, `TESSERA_KEY_ALIAS`, `TESSERA_KEY_PASSWORD`. Without them,
   release APKs are unsigned, which is what F-Droid wants. Never commit a keystore.

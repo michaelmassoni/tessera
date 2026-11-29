@@ -1,0 +1,9 @@
+# Findings Calendar accepts (core:testing, AccessibilityPreviewTester; docs/decisions.md 2026-11-29).
+# <preview> <check>  # why
+
+# Event blocks in the day and week grids are as tall as the event is long and share the width of a
+# day with events at the same time, as in Google Calendar; a 30-minute event, or two overlapping
+# ones in a phone's week column, are under 48 dp. Every event is also a full-size row in Schedule
+# and in the day sheet.
+PreviewsKt_DayPreview TouchTargetSizeCheck
+PreviewsKt_WeekPreview TouchTargetSizeCheck

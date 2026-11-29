@@ -209,9 +209,14 @@ private fun MediaCell(
     dragSelects: Boolean,
 ) {
     val selectLabel = stringResource(R.string.cd_select)
+    // With the time: photos from the same day are otherwise the same to TalkBack.
     val date =
         android.text.format.DateUtils
-            .formatDateTime(LocalContext.current, item.date, android.text.format.DateUtils.FORMAT_SHOW_DATE)
+            .formatDateTime(
+                LocalContext.current,
+                item.date,
+                android.text.format.DateUtils.FORMAT_SHOW_DATE or android.text.format.DateUtils.FORMAT_SHOW_TIME,
+            )
     val description =
         if (item.isVideo) {
             stringResource(
