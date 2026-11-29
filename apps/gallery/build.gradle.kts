@@ -7,8 +7,8 @@ android {
 
     defaultConfig {
         applicationId = "io.github.michaelmassoni.tessera.gallery"
-        versionCode = 20
-        versionName = "0.7.0"
+        versionCode = 21
+        versionName = "0.8.0"
     }
 }
 
