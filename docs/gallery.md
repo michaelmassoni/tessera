@@ -153,3 +153,16 @@ swiping through the results. `MediaSearch` (unit tested).
 ## First run
 
 See [setup.md](setup.md) for what gallery asks for the first time it opens.
+
+## Drag to select (0.7)
+
+Press and hold a photo, then drag without lifting: everything from it to the one under the finger
+is selected, in grid order, across day headings (as Google Photos does). Dragging back gives up
+what the drag passed; what was selected before the press stays. Starting on a photo that's already
+selected deselects across the drag instead. Near the top or bottom edge the grid scrolls by
+itself, faster the closer the finger, so a run can go past the screen. `DragSelect.selection`
+(pure, unit tested) works out the selection.
+
+The grid handles the long press (the items only take taps), and reads the drag in the Initial
+pointer pass, before the grid's own scrolling, so a selecting drag never scrolls the grid by hand
+and a plain swipe still scrolls. TalkBack keeps "Select" as each photo's long-press action.
