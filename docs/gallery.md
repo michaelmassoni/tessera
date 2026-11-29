@@ -189,3 +189,18 @@ The XMP is read from the first 256 KB of the file, off the main thread, for the 
 only (cached per version, so swiping back doesn't read it again). On playing, the video is copied
 once into the cache (`cache/motion`) after checking it starts like an MP4 (`ftyp`), and played
 from there with ExoPlayer. The photo itself, editing and sharing are unchanged.
+
+## Trim a video (0.9)
+
+A video's viewer gets **Trim** (scissors) when its length is known and over a second. The trim
+screen shows the video, then a range slider for the part to keep (moving an end shows that
+frame; each end is its own TalkBack slider), the times of both ends and the length kept, a play
+button that plays the part and stops at its end, and **Save as copy**.
+
+Saving writes a new video beside the original, "VID_1234-trimmed.mp4" in the same folder with the
+same date taken, so it sits next to it in the timeline; the original is never changed. Media3
+Transformer does the work (docs/decisions.md, 2026-11-29): where the cut allows it copies the
+frames as they are (a trim from the start is instant), otherwise it re-encodes only up to the
+first key frame. A progress bar shows while it saves; Back or Close cancels. "Saved as a new
+video" or "Couldn't trim this video" confirms. `VideoTrim` (pure, unit tested) keeps the range at
+least a second long and names the copy.

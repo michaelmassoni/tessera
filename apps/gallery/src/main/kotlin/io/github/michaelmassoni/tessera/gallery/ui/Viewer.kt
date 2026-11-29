@@ -68,6 +68,7 @@ import io.github.michaelmassoni.tessera.gallery.R
 import io.github.michaelmassoni.tessera.gallery.data.ExifDetails
 import io.github.michaelmassoni.tessera.gallery.engine.AlbumTarget
 import io.github.michaelmassoni.tessera.gallery.engine.MediaItem
+import io.github.michaelmassoni.tessera.gallery.engine.VideoTrim
 import io.github.michaelmassoni.tessera.gallery.engine.formatDuration
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -107,6 +108,14 @@ interface ViewerActions {
 
     /** A motion photo's video, ready to play, or null (call off the main thread). */
     fun motionVideo(item: MediaItem): File? = null
+
+    /** Saves [startMs]..[endMs] of a video as a new video; whether it worked. [progress] gets 0..1. */
+    suspend fun trimVideo(
+        item: MediaItem,
+        startMs: Long,
+        endMs: Long,
+        progress: (Float) -> Unit,
+    ): Boolean = false
 }
 
 /**
@@ -131,6 +140,7 @@ fun Viewer(
     var controls by rememberSaveable { mutableStateOf(true) }
     var info by rememberSaveable { mutableStateOf(false) }
     var wallpaper by rememberSaveable { mutableStateOf(false) }
+    var trimming by remember { mutableStateOf<MediaItem?>(null) }
     SystemBars(visible = controls)
     val current = items[pager.currentPage.coerceIn(0, items.lastIndex)]
     // The current photo is a motion photo: a Play button joins the controls (holding the photo also plays it).
@@ -221,6 +231,9 @@ fun Viewer(
                         if (current.isVideo) actions.edit(current) else onEditPhoto(current)
                     }
                 }
+                if (current.isVideo && current.durationMillis > VideoTrim.MIN_MS) {
+                    ViewerButton(DesignR.drawable.ic_content_cut, stringResource(R.string.trim)) { trimming = current }
+                }
                 if (AlbumTarget.canRotate(current)) {
                     ViewerButton(DesignR.drawable.ic_rotate_right, stringResource(R.string.action_rotate)) { actions.rotate(current) }
                 }
@@ -230,6 +243,9 @@ fun Viewer(
                 ViewerButton(DesignR.drawable.ic_delete, stringResource(R.string.action_trash)) { actions.trash(current) }
             }
         }
+    }
+    trimming?.let { video ->
+        VideoTrimScreen(video, actions, onClose = { trimming = null }, modifier = Modifier.fillMaxSize())
     }
     if (info) InfoSheet(current, actions, onDismiss = { info = false })
     if (wallpaper) {

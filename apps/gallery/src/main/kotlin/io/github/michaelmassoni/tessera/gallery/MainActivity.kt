@@ -41,6 +41,7 @@ import io.github.michaelmassoni.tessera.gallery.data.EditorIO
 import io.github.michaelmassoni.tessera.gallery.data.ExifDetails
 import io.github.michaelmassoni.tessera.gallery.data.MediaRepository
 import io.github.michaelmassoni.tessera.gallery.data.MotionPhotos
+import io.github.michaelmassoni.tessera.gallery.data.VideoTrimmer
 import io.github.michaelmassoni.tessera.gallery.engine.AlbumTarget
 import io.github.michaelmassoni.tessera.gallery.engine.DaySection
 import io.github.michaelmassoni.tessera.gallery.engine.EditState
@@ -447,6 +448,17 @@ class MainActivity : ComponentActivity() {
         override fun isMotionPhoto(item: MediaItem): Boolean = motionPhotos.isMotionPhoto(item.uri.toUri(), "${item.uri}:${item.modified}")
 
         override fun motionVideo(item: MediaItem): File? = motionPhotos.video(item.uri.toUri(), "${item.uri}:${item.modified}")
+
+        override suspend fun trimVideo(
+            item: MediaItem,
+            startMs: Long,
+            endMs: Long,
+            progress: (Float) -> Unit,
+        ): Boolean {
+            val saved = VideoTrimmer(this@MainActivity).trim(item, startMs, endMs, progress)
+            Toast.makeText(this@MainActivity, if (saved != null) R.string.trim_saved else R.string.trim_failed, Toast.LENGTH_SHORT).show()
+            return saved != null
+        }
     }
 
     private inner class EditorImpl : EditorActions {
