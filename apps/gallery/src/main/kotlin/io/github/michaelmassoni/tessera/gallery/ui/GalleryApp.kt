@@ -134,10 +134,19 @@ fun GalleryApp(
     pickMode: Boolean = false,
     pickMultiple: Boolean = false,
     now: () -> Long = System::currentTimeMillis,
+    // An album to open (an app shortcut: Favourites, Videos); [openRequests] goes up each time.
+    openCollection: Collection? = null,
+    openRequests: Int = 0,
 ) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     // Saveable, so rotating or a wallpaper change (which recreates the activity) keeps your place.
     var album by rememberSaveable(stateSaver = CollectionSaver) { mutableStateOf<Collection?>(null) }
+    LaunchedEffect(openRequests) {
+        if (openRequests > 0 && openCollection != null) {
+            tab = 1
+            album = openCollection
+        }
+    }
     var viewing by rememberSaveable(stateSaver = ViewingSaver) { mutableStateOf<Pair<Collection, Long>?>(null) }
     // The photo open in the editor, by id.
     var editing by rememberSaveable { mutableStateOf<Long?>(null) }

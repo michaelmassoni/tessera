@@ -24,6 +24,7 @@ import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -76,6 +77,10 @@ class MainActivity : ComponentActivity() {
 
     /** A single item opened by another app with ACTION_VIEW. */
     private var external by mutableStateOf<MediaItem?>(null)
+
+    // An app shortcut's album (Favourites, Videos), opened each time [shortcutRequests] goes up.
+    private var shortcutCollection by mutableStateOf<Collection?>(null)
+    private var shortcutRequests by mutableIntStateOf(0)
 
     private enum class Access { None, Partial, Full }
 
@@ -162,6 +167,8 @@ class MainActivity : ComponentActivity() {
                                 editorActions = if (pickMode) null else editor,
                                 pickMode = pickMode,
                                 pickMultiple = pickMultiple,
+                                openCollection = shortcutCollection,
+                                openRequests = shortcutRequests,
                             )
                         }
                     }
@@ -210,6 +217,11 @@ class MainActivity : ComponentActivity() {
                         bucketId = 0,
                         bucketName = "",
                     )
+            }
+
+            ACTION_FAVORITES, ACTION_VIDEOS -> {
+                shortcutCollection = if (intent.action == ACTION_FAVORITES) Collection.Favorites else Collection.Videos
+                shortcutRequests++
             }
 
             Intent.ACTION_GET_CONTENT, Intent.ACTION_PICK -> {
@@ -509,5 +521,11 @@ class MainActivity : ComponentActivity() {
                 onDone(ok)
             }
         }
+    }
+
+    companion object {
+        /** App shortcuts: open the Favourites or Videos album. */
+        const val ACTION_FAVORITES = "io.github.michaelmassoni.tessera.gallery.FAVORITES"
+        const val ACTION_VIDEOS = "io.github.michaelmassoni.tessera.gallery.VIDEOS"
     }
 }

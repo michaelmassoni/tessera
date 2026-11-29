@@ -74,6 +74,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) handle(intent)
         val actions = Actions(this, viewModel)
         setTesseraContent {
             SetupGate(filesSetup) {
@@ -98,6 +99,22 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         viewModel.reloadOptions()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handle(intent)
+    }
+
+    /** The Downloads app shortcut opens that folder. */
+    private fun handle(intent: Intent?) {
+        if (intent?.action == ACTION_DOWNLOADS) {
+            viewModel.open(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS))
+        }
+    }
+
+    companion object {
+        const val ACTION_DOWNLOADS = "io.github.michaelmassoni.tessera.files.DOWNLOADS"
     }
 }
 

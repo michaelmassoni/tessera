@@ -182,3 +182,8 @@ stray touch can't pick up. The button follows the finger and turns the answer or
 go before 120 dp and it springs back, and a tap only shows a hint. TalkBack gets Answer and Decline
 as actions on the button. A second call while you're on one keeps the buttons (Decline, End & answer,
 Hold & answer), where the choice matters. Reply with message stays below.
+
+## App shortcut (0.11.1)
+
+Long-press the icon for **Keypad**: Phone opens on the keypad, empty (an `ACTION_DIAL` without a
+number, which Phone already handles).

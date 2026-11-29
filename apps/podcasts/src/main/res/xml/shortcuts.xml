@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Long-press the app icon. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_resume"
+        android:shortcutId="resume"
+        android:shortcutShortLabel="@string/shortcut_resume">
+        <intent
+            android:action="io.github.michaelmassoni.tessera.podcasts.RESUME"
+            android:targetClass="io.github.michaelmassoni.tessera.podcasts.MainActivity"
+            android:targetPackage="io.github.michaelmassoni.tessera.podcasts" />
+    </shortcut>
+</shortcuts>

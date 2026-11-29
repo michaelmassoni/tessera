@@ -103,4 +103,5 @@
     <string name="swipe_up_to_answer">Swipe up to answer</string>
     <string name="swipe_down_to_decline">Swipe down to decline</string>
     <string name="swipe_hint">Swipe the button up to answer</string>
+    <string name="shortcut_keypad">Keypad</string>
 </resources>

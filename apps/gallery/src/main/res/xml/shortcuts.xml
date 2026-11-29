@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Long-press the app icon. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_favorites"
+        android:shortcutId="favorites"
+        android:shortcutShortLabel="@string/shortcut_favorites">
+        <intent
+            android:action="io.github.michaelmassoni.tessera.gallery.FAVORITES"
+            android:targetClass="io.github.michaelmassoni.tessera.gallery.MainActivity"
+            android:targetPackage="io.github.michaelmassoni.tessera.gallery" />
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_videos"
+        android:shortcutId="videos"
+        android:shortcutShortLabel="@string/shortcut_videos">
+        <intent
+            android:action="io.github.michaelmassoni.tessera.gallery.VIDEOS"
+            android:targetClass="io.github.michaelmassoni.tessera.gallery.MainActivity"
+            android:targetPackage="io.github.michaelmassoni.tessera.gallery" />
+    </shortcut>
+</shortcuts>

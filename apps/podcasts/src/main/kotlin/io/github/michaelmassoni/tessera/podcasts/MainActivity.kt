@@ -39,12 +39,26 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        if (intent.action == ACTION_OPEN_PLAYER) openPlayerRequests++
+        handle(intent)
+    }
+
+    /** The notification opens the player; the Resume shortcut opens it and plays. */
+    private fun handle(intent: Intent?) {
+        when (intent?.action) {
+            ACTION_OPEN_PLAYER -> {
+                openPlayerRequests++
+            }
+
+            ACTION_RESUME -> {
+                openPlayerRequests++
+                player.resume()
+            }
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (savedInstanceState == null && intent?.action == ACTION_OPEN_PLAYER) openPlayerRequests++
+        if (savedInstanceState == null) handle(intent)
         val store = podcasts.store
         // Background refresh every 6 hours; scheduling again (KEEP) doesn't move the next run.
         RefreshWorker.schedule(this)
@@ -227,6 +241,9 @@ class MainActivity : ComponentActivity() {
 
     internal companion object {
         const val ACTION_OPEN_PLAYER = "io.github.michaelmassoni.tessera.podcasts.OPEN_PLAYER"
+
+        /** From the Resume app shortcut. */
+        const val ACTION_RESUME = "io.github.michaelmassoni.tessera.podcasts.RESUME"
         const val AUTO_REFRESH_MS = 60 * 60 * 1000L
     }
 }
