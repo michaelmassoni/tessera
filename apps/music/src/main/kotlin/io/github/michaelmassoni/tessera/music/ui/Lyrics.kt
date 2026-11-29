@@ -44,8 +44,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.github.michaelmassoni.tessera.core.player.Progress
 import io.github.michaelmassoni.tessera.music.PlaybackState
-import io.github.michaelmassoni.tessera.music.Progress
 import io.github.michaelmassoni.tessera.music.R
 import io.github.michaelmassoni.tessera.music.engine.Lyrics
 import io.github.michaelmassoni.tessera.music.engine.LyricsSource

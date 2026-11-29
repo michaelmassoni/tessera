@@ -7,8 +7,8 @@ import io.github.michaelmassoni.tessera.core.cast.CastIconButton
 import io.github.michaelmassoni.tessera.core.cast.CastState
 import io.github.michaelmassoni.tessera.core.design.TesseraPreviews
 import io.github.michaelmassoni.tessera.core.design.TesseraTheme
+import io.github.michaelmassoni.tessera.core.player.Progress
 import io.github.michaelmassoni.tessera.music.PlaybackState
-import io.github.michaelmassoni.tessera.music.Progress
 import io.github.michaelmassoni.tessera.music.QueueItem
 import io.github.michaelmassoni.tessera.music.engine.Groups
 import io.github.michaelmassoni.tessera.music.engine.Library

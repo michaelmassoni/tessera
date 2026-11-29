@@ -1,4 +1,4 @@
-package io.github.michaelmassoni.tessera.music
+package io.github.michaelmassoni.tessera.core.player
 
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -10,6 +10,11 @@ class ProgressTest {
         assertEquals(10_250L, p.at(1_250).positionMs)
         assertEquals(60_000L, p.at(900_000).positionMs)
         assertEquals(10_000L, p.at(500).positionMs) // a clock behind the sample
+    }
+
+    @Test
+    fun `carries on at the playback speed`() {
+        assertEquals(11_500L, Progress(10_000, 60_000, playing = true, sampledAt = 1_000, speed = 1.5f).at(2_000).positionMs)
     }
 
     @Test

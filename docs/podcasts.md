@@ -229,3 +229,10 @@ text wraps at 200% font scale.
 - Tapping the player in Quick Settings, the notification or the lock screen opens Podcasts on the
   full player (the session activity, `OPEN_PLAYER`).
 - The player's episode title is one line; a long title scrolls sideways to show the rest.
+
+## Smooth seek bar (0.5.5)
+
+The player is sampled twice a second; between samples the seek bar and times now carry on from the
+last sample at the playback speed, every frame, so they glide instead of stepping (as Music's do).
+The full-player sheet, the row under the controls (Cast and Up next) and this smoothing now live in
+`core:player`, shared with Music.

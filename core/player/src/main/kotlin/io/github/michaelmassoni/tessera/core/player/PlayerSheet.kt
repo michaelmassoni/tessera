@@ -1,4 +1,4 @@
-package io.github.michaelmassoni.tessera.music.ui
+package io.github.michaelmassoni.tessera.core.player
 
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.core.Spring
@@ -38,7 +38,7 @@ import kotlin.math.roundToInt
  * back gesture, and on release slides open or closed depending on how far and how fast it went.
  */
 @Composable
-internal fun PlayerSheet(
+fun PlayerSheet(
     hasMedia: Boolean,
     player: @Composable (onClose: () -> Unit, modifier: Modifier) -> Unit,
     modifier: Modifier = Modifier,
