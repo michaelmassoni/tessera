@@ -127,6 +127,14 @@
       "name": "Tessera Podcasts",
       "preferredApkIndex": 0,
       "additionalSettings": "{\"includePrereleases\":false,\"fallbackToOlderReleases\":true,\"filterReleaseTitlesByRegEx\":\"^Tessera Podcasts \",\"apkFilterRegEx\":\"^tessera-podcasts-\",\"versionDetection\":true,\"autoApkFilterByArch\":true,\"appName\":\"Tessera Podcasts\"}"
+    },
+    {
+      "id": "io.github.michaelmassoni.tessera.authenticator",
+      "url": "https://github.com/michaelmassoni/tessera",
+      "author": "michaelmassoni",
+      "name": "Tessera Authenticator",
+      "preferredApkIndex": 0,
+      "additionalSettings": "{\"includePrereleases\":false,\"fallbackToOlderReleases\":true,\"filterReleaseTitlesByRegEx\":\"^Tessera Authenticator \",\"apkFilterRegEx\":\"^tessera-authenticator-\",\"versionDetection\":true,\"autoApkFilterByArch\":true,\"appName\":\"Tessera Authenticator\"}"
     }
   ]
 }

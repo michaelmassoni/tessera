@@ -4,6 +4,29 @@ Newest first. Each entry records the date, the decision, the reason and its stat
 entries wait for the maintainer's sign-off. Agreed changes to the founding decisions are recorded
 here.
 
+## 2026-11-29: Authenticator scans with CameraX and ZXing; its backups carry the keys unsealed (Accepted)
+
+Authenticator 0.1 (docs/authenticator.md) as built:
+
+- **Scanning:** CameraX 1.7 (`camera-core`, `camera2`, `lifecycle` and the Compose viewfinder
+  `camera-compose`; Apache-2.0, no Play Services) for the camera, and ZXing `core` (already used by
+  Contacts) to read QR codes, from camera frames and from screenshots. Google's ML Kit scanner is
+  ruled out (Play Services). ZXing is pure Java, so it adds no native code to reproducible builds.
+  When Wallet needs the same scanner, it and Contacts' QR drawing move into a `core` module.
+- **Storage:** the accounts are one file sealed with a Keystore key in `no_backup/`. Android's cloud
+  backup and device transfer are off for the app, so no key reaches Google.
+- **Tessera backups:** a Keystore key can't leave the phone, so a copy of the sealed file would be
+  useless after a restore. `core:settings` gained `PortableBackup`: an app's `Application` that
+  implements it writes a portable copy into the backup (`portable/`) and takes it back on restore.
+  Authenticator's portable copy is the accounts in plain JSON, so its backups (and "Back up all
+  Tessera apps") hold every key unencrypted; Settings says so. A password-protected backup would
+  need a password prompt in the middle of the suite backup, which runs across apps without one.
+  Revisit if that matters more than one-tap backups.
+- **Imports** are read in plain Kotlin, including Aegis's scrypt and 2FAS's PBKDF2 encryption (no
+  crypto library); the sample exports in its tests come from Aegis's own importer tests (GPL-3.0).
+- **App lock** uses Android's own `BiometricPrompt` (fingerprint, face or the screen lock), no
+  library.
+
 ## 2026-11-29: Authenticator and Wallet join the suite (Accepted)
 
 At the maintainer's request, after the 2026-11-29 review. **Authenticator** replaces Google
