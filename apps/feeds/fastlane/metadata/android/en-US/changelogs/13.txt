@@ -1,0 +1,1 @@
+Manage feeds and Settings are now buttons in the top bar, one tap away.

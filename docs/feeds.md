@@ -32,8 +32,9 @@ run and changeable in Settings:
     first lines of text, with the article's first image as a thumbnail when it has one.
   - Swipe a row right to mark it read or unread, left to star or unstar it (Settings > Reading >
     Swipe actions changes either: mark read or unread, star or unstar, or nothing). Pull to refresh.
-  - Top bar: search (titles and text of what's on the phone), **Mark all as read** (with Undo),
-    Settings, and the drawer button.
+  - Top bar: search (titles and text of what's on the phone), **Manage feeds** and **Settings** (also in
+    the drawer; in the bar since 0.4.1, a tap closer), and in the overflow **Mark all as read** (with Undo)
+    and **Refresh**, and the drawer button.
 - **Article:** the feed name, title, author and date, then the content shown natively (Compose,
   not a WebView): paragraphs, headings, links, emphasis, lists, quotes, code, images (Coil), and
   figure captions. Opening an article marks it read. Top bar: star, mark unread, share, open in
