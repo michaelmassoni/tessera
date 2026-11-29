@@ -114,3 +114,6 @@ chosen time. The result goes to a cache file first; only once it's complete is i
 new recording or over the original, so a failure leaves the original untouched ("Couldn't trim
 this recording"). The waveform sidecar is cut to the same range (`Trim.waveform`), and the player
 reloads a replaced recording (its size changed).
+
+**0.3.1:** the trim handles are kept out of Android's back gesture, so a handle at the screen's edge
+can be dragged inwards.

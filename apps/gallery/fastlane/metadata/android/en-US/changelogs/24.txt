@@ -1,0 +1,1 @@
+Trimming a video: the start and end handles can be dragged without Android's back swipe taking over. Camera apps that send their photo to a gallery can open it here. TalkBack reads each photo's time as well as its date.

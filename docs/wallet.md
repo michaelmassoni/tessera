@@ -1,16 +1,16 @@
 # Wallet: spec
 
-Package `io.github.michaelmassoni.tessera.wallet`. Status: v0.1 (2026-11-29).
+Package `io.github.michaelmassoni.tessera.wallet`. Status: v0.2 (2026-11-30).
 
 ## Goals
 
 Replaces Google Wallet's loyalty cards and passes: a card's barcode, full brightness, ready at the
-till. No account, no cloud and no network permission. Adding a card is a camera scan by default; a
+till. No account and no cloud; the network only for Find logo, when asked. Adding a card is a camera scan by default; a
 picture of a barcode, a number typed in, an "Add to Google Wallet" link, a `.pkpass` file and
 imports from Catima also work.
 
 Out of scope for v0.1: payment cards (tap to pay needs a bank's app and Google's servers), NFC
-passes, passes that update themselves (they need the issuer's server), card photos and logos,
+passes, passes that update themselves (they need the issuer's server),
 widgets, Wear, location or time reminders, groups.
 
 ## Cards
@@ -60,10 +60,13 @@ manually**.
   the issuer for the card's number or a `.pkpass`, or scanning the card from Google Wallet. The
   token's signature isn't checked (that needs Google's keys over the network); the pass is the
   user's own data either way.
-  Android 12 and later send web links to the browser unless the app is allowed to open them:
-  Settings > Display > **Open Google Wallet links** opens Android's "Open by default" page, where
-  `pay.google.com` can be added. Sharing the link to Wallet (from the browser's Share menu) always
-  works.
+  Android opens `pay.google.com` links in Google Wallet when it's installed (Google Wallet is
+  verified for the domain, and Android lets no other app choose them), else in the browser. To open
+  them here: turn off **Open supported links** in Google Wallet's Open by default, then add
+  `pay.google.com` in Wallet's. Settings > Display shows whether Wallet opens them and links both
+  pages (0.2). Without that, two ways always work: share the link to Wallet from the browser or
+  email, or copy it and choose **Paste Google Wallet link** in the add menu (0.2; the clipboard is
+  read only then).
 - **`.pkpass` files** (Apple Wallet passes, which many airlines, cinemas and shops also send to
   Android users): opened from a file manager, a browser download or an email, or shared to Wallet.
   Its `pass.json` gives the name (`organizationName`, else `logoText`, else `description`), the
@@ -118,6 +121,36 @@ Settings > Backup & import:
 
 Expanded widths show the list and the open card side by side.
 
+## Pictures (0.2)
+
+A card can have a **logo** and photos of its **front** and **back**, set in Edit card, each row
+opening its choices:
+
+- **Logo:** **Find logo** (below) or **Choose picture**. Shown on a light badge (logos are drawn for
+  white paper) on the card in the list and beside its name on the card screen.
+- **Front, back:** **Take photo** (the camera app, through a FileProvider; asks for the camera
+  permission Wallet already declares) or **Choose picture** (the photo picker). Shown under the
+  details on the card screen.
+- **Remove** clears one.
+
+Pictures are decoded (camera photos turned upright), scaled down (logos to 256 px as PNG, photos to
+1600 px as JPEG) and kept in the app's files (`card-images/`), so the suite backup carries them.
+Deleting a card deletes its pictures; ones no card uses are cleared at start.
+
+Pictures also come in: a `.pkpass`'s `logo.png` (else `icon.png`, the `@2x` one first), and a
+Catima export's `card_<id>_icon/front/back.png`. Export writes them back the same way. Logos in
+"Add to Google Wallet" links are on the issuer's servers and aren't fetched.
+
+## Logos (0.2)
+
+**Find logo** searches Wikidata (the open database behind Wikipedia) for the card's name, editable,
+and lists the matches that have a logo, each with its description and a preview; choosing one saves
+it. Wikidata's "small logo or icon" is used when there is one, else its "logo image" (preferred
+rank first, deprecated ones skipped), rendered by Wikimedia Commons as a PNG. Big retailers and
+programmes are there (Woolworths, Myer, IKEA, Qantas Frequent Flyer); small ones often aren't
+(Flybuys), so a picture is the fallback. Only the name searched for goes to Wikimedia, with a
+User-Agent naming the project, and only when the user taps Find logo. No key or account.
+
 ## Storage
 
 The cards are one JSON file in the app's files (`cards.json`), written atomically. Android's cloud
@@ -125,8 +158,11 @@ backup is off as in the other apps; the suite backup covers the file.
 
 ## Permissions
 
-- `CAMERA`, asked when scanning (not required: `android.hardware.camera.any` is optional).
-- No network, no storage permission (the photo picker and SAF).
+- `CAMERA`, asked when scanning or taking a card photo (not required: `android.hardware.camera.any`
+  is optional).
+- `INTERNET`, for Find logo only (Wikidata and Wikimedia Commons), when the user asks. Nothing else
+  uses the network.
+- No storage permission (the photo picker and SAF).
 
 ## Edge cases
 

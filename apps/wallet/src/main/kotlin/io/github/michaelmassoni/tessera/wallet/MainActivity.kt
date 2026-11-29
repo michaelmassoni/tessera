@@ -23,11 +23,13 @@ import io.github.michaelmassoni.tessera.core.barcode.CameraScanner
 import io.github.michaelmassoni.tessera.core.settings.SetupGate
 import io.github.michaelmassoni.tessera.core.settings.SetupSpec
 import io.github.michaelmassoni.tessera.core.settings.setTesseraContent
+import io.github.michaelmassoni.tessera.wallet.data.CardImages
 import io.github.michaelmassoni.tessera.wallet.data.Display
 import io.github.michaelmassoni.tessera.wallet.engine.Card
 import io.github.michaelmassoni.tessera.wallet.engine.Cards
 import io.github.michaelmassoni.tessera.wallet.engine.GoogleWallet
 import io.github.michaelmassoni.tessera.wallet.engine.Linked
+import io.github.michaelmassoni.tessera.wallet.engine.Pictures
 import io.github.michaelmassoni.tessera.wallet.engine.PkPass
 import io.github.michaelmassoni.tessera.wallet.ui.Incoming
 import io.github.michaelmassoni.tessera.wallet.ui.ScanFormats
@@ -40,6 +42,7 @@ import kotlinx.coroutines.withContext
 class MainActivity : ComponentActivity() {
     private val snackbar = SnackbarHostState()
     private val display by lazy { Display(this) }
+    private val images by lazy { CardImages(this) }
     private var picked by mutableStateOf<Barcode?>(null)
     private var incoming by mutableStateOf<Incoming?>(null)
     private var brighten by mutableStateOf(true)
@@ -52,7 +55,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        lifecycleScope.launch(Dispatchers.IO) { cards.load() }
+        lifecycleScope.launch(Dispatchers.IO) {
+            cards.load()
+            images.cleanUp(cards.all())
+        }
         if (savedInstanceState == null) handle(intent)
         val actions = Actions()
         setTesseraContent {
@@ -129,9 +135,18 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             val passes =
                 withContext(Dispatchers.IO) {
-                    runCatching { contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()?.let { PkPass.read(it) }
+                    runCatching {
+                        contentResolver
+                            .openInputStream(
+                                uri,
+                            )?.use { it.readBytes() }
+                    }.getOrNull()?.let { PkPass.readWithPictures(it) }
                 }
-            if (passes.isNullOrEmpty()) say(R.string.pass_unreadable) else incoming = Incoming(passes)
+            if (passes == null || passes.cards.isEmpty()) {
+                say(R.string.pass_unreadable)
+            } else {
+                incoming = Incoming(passes.cards, pictures = passes.pictures)
+            }
         }
     }
 
@@ -158,20 +173,28 @@ class MainActivity : ComponentActivity() {
         override fun save(card: Card) =
             change { list -> if (list.any { it.id == card.id }) list.map { if (it.id == card.id) card else it } else list + card }
 
-        override fun delete(card: Card) = change { list -> list.filterNot { it.id == card.id } }
+        override fun delete(card: Card) {
+            change { list -> list.filterNot { it.id == card.id } }
+            lifecycleScope.launch(Dispatchers.IO) { listOfNotNull(card.logo, card.front, card.back).forEach { images.file(it).delete() } }
+        }
 
         override fun opened(card: Card) {
             val now = System.currentTimeMillis()
             change { list -> list.map { if (it.id == card.id) it.copy(lastUsed = now) else it } }
         }
 
-        override fun add(cards: List<Card>) {
+        override fun add(
+            cards: List<Card>,
+            pictures: Map<String, Pictures>,
+        ) {
             lifecycleScope.launch {
                 var added = emptyList<Card>()
                 val ok =
                     withContext(Dispatchers.IO) {
                         this@MainActivity.cards.update { list ->
-                            val (merged, _) = Cards.merge(list, cards)
+                            // Pictures saved only for the cards not already here.
+                            val fresh = cards.filterNot { c -> list.any { it.sameAs(c) } }
+                            val (merged, _) = Cards.merge(list, images.attach(fresh, pictures))
                             // New cards go on the end.
                             added = merged.drop(list.size)
                             merged
@@ -186,6 +209,18 @@ class MainActivity : ComponentActivity() {
                     },
                 )
             }
+        }
+
+        override fun pasteLink() {
+            // Read only when asked: a Google Wallet link copied from an email or a page that opens Google Wallet.
+            val text =
+                getSystemService(ClipboardManager::class.java)
+                    .primaryClip
+                    ?.takeIf { it.itemCount > 0 }
+                    ?.getItemAt(0)
+                    ?.coerceToText(this@MainActivity)
+                    ?.toString()
+            if (text.isNullOrBlank()) say(R.string.no_link_copied) else readSharedText(text)
         }
 
         override fun choosePicture() {

@@ -81,6 +81,9 @@ internal fun EditScreen(
     var note by rememberSaveable { mutableStateOf(initial.note) }
     var color by rememberSaveable { mutableStateOf(initial.color) }
     var expiry by rememberSaveable { mutableStateOf(initial.expiry) }
+    var logo by rememberSaveable { mutableStateOf(initial.logo) }
+    var front by rememberSaveable { mutableStateOf(initial.front) }
+    var back by rememberSaveable { mutableStateOf(initial.back) }
     // After a scan or picture only the name is left to type.
     val nameFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) { if (isNew && initial.number.isNotEmpty() && name.isEmpty()) nameFocus.requestFocus() }
@@ -99,6 +102,9 @@ internal fun EditScreen(
             note = note.trim(),
             color = color,
             expiry = expiry,
+            logo = logo,
+            front = front,
+            back = back,
         )
     val barcodeProblem = Check.barcode(card.number, format)
     val nameMissing = name.isBlank()
@@ -183,6 +189,15 @@ internal fun EditScreen(
                         )
                     },
                 ) { picking = true }
+                PictureFields(
+                    cardName = name,
+                    logo = logo,
+                    onLogo = { logo = it },
+                    front = front,
+                    onFront = { front = it },
+                    back = back,
+                    onBack = { back = it },
+                )
                 Row(
                     stringResource(R.string.expiry),
                     expiry?.let { formatDate(it) } ?: stringResource(R.string.expiry_none),

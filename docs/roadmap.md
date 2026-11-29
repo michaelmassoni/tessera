@@ -18,7 +18,8 @@ Next, in this order:
 
 1. **New apps (agreed 2026-11-29): Authenticator, then Wallet.** Specs first
    (`docs/authenticator.md`, `docs/wallet.md`), then the apps. Authenticator 0.1 and Wallet 0.1 done
-   2026-11-29. Wallet waits on a Google Wallet Takeout sample for a Takeout importer.
+   2026-11-29; Wallet 0.2 (card pictures, logos from Wikidata) 2026-11-30. Wallet waits on a Google
+   Wallet Takeout sample for a Takeout importer.
 2. ~~**Accessibility fixes**~~ from `scripts/accessibility-report.sh` (69 findings in 38 previews on
    2026-11-29: 34 duplicate TalkBack labels, 20 low-contrast texts, 9 small touch targets, 5
    unlabelled items, 1 redundant description). Once the list is empty, make findings fail the build.

@@ -2,6 +2,7 @@ package io.github.michaelmassoni.tessera.wallet.engine
 
 import com.google.zxing.BarcodeFormat
 import kotlinx.serialization.json.Json
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -258,7 +259,7 @@ class CatimaTest {
                 ),
                 Card("b", "Pass, \"quoted\"", "X", null, details = listOf(Detail("Seat", "F7"), Detail("", "3", Field.Seat))),
             )
-        val zip = Catima.write(cards, utc) { d -> d.field?.name ?: d.label }
+        val zip = Catima.write(cards, utc, detailLabel = { d -> d.field?.name ?: d.label })
         val back = (Catima.importFile(zip, now = 0, zone = utc) as Imported.Cards).cards
         assertEquals(
             cards.map { it.copy(id = "", details = emptyList(), note = "") },
@@ -289,5 +290,87 @@ class CheckDigitTest {
         assertEquals("01234565", Check.complete("0123456", BarcodeFormat.UPC_E))
         assertEquals("9310000123458", Check.complete("9310000123458", BarcodeFormat.EAN_13))
         assertEquals("12345", Check.complete("12345", BarcodeFormat.CODE_128))
+    }
+}
+
+class PicturesTest {
+    private fun zip(vararg entries: Pair<String, ByteArray>): ByteArray {
+        val out = ByteArrayOutputStream()
+        ZipOutputStream(out).use { z ->
+            for ((name, data) in entries) {
+                z.putNextEntry(ZipEntry(name))
+                z.write(data)
+                z.closeEntry()
+            }
+        }
+        return out.toByteArray()
+    }
+
+    private val pass =
+        """{"organizationName":"Shop","barcode":{"format":"PKBarcodeFormatQR","message":"X1"},"storeCard":{}}"""
+            .toByteArray()
+
+    @Test fun `a pass brings its sharpest logo, else its icon`() {
+        val big = byteArrayOf(2)
+        val withLogo =
+            PkPass.readWithPictures(
+                zip(
+                    "pass.json" to pass,
+                    "logo.png" to byteArrayOf(1),
+                    "logo@2x.png" to big,
+                    "icon.png" to byteArrayOf(3),
+                ),
+            )
+        assertArrayEquals(big, withLogo.pictures.getValue(withLogo.cards.single().id).logo)
+        val iconOnly = PkPass.readWithPictures(zip("pass.json" to pass, "icon.png" to byteArrayOf(3)))
+        assertArrayEquals(byteArrayOf(3), iconOnly.pictures.getValue(iconOnly.cards.single().id).logo)
+        assertTrue(PkPass.readWithPictures(zip("pass.json" to pass)).pictures.isEmpty())
+    }
+
+    @Test fun `Catima exports carry pictures both ways`() {
+        val card = Card("a", "Library", "L-1", BarcodeFormat.CODE_39)
+        val zip = Catima.write(listOf(card), ZoneOffset.UTC, pictures = { Pictures(logo = byteArrayOf(1), front = byteArrayOf(2)) })
+        val read = Catima.importFile(zip, zone = ZoneOffset.UTC) as Imported.Cards
+        val p = read.pictures.getValue(read.cards.single().id)
+        assertArrayEquals(byteArrayOf(1), p.logo)
+        assertArrayEquals(byteArrayOf(2), p.front)
+        assertNull(p.back)
+    }
+}
+
+class WikidataTest {
+    @Test fun `search hits, logos by rank, brands with logos only`() {
+        val search =
+            """{"search":[{"id":"Q1","label":"Woolworths Group","description":"Australian retail company"},
+               {"id":"Q2","label":"Woolworths","description":"former chain"},{"id":"Q3","label":"No logo"}]}"""
+        val entities =
+            """{"entities":{
+                 "Q1":{"claims":{"P154":[
+                   {"rank":"deprecated","mainsnak":{"datavalue":{"value":"Old.svg"}}},
+                   {"rank":"normal","mainsnak":{"datavalue":{"value":"Normal.svg"}}},
+                   {"rank":"preferred","mainsnak":{"datavalue":{"value":"Current.svg"}}}]}},
+                 "Q2":{"claims":{"P154":[{"rank":"normal","mainsnak":{"datavalue":{"value":"Wordmark.svg"}}}],
+                                 "P8972":[{"rank":"normal","mainsnak":{"datavalue":{"value":"Icon.png"}}}]}},
+                 "Q3":{"claims":{}}}}"""
+        val hits = Wikidata.parseSearch(search)
+        assertEquals(listOf("Q1", "Q2", "Q3"), hits.map { it.first })
+        val logos = Wikidata.parseLogos(entities)
+        assertEquals(mapOf("Q1" to "Current.svg", "Q2" to "Icon.png"), logos)
+        assertEquals(
+            listOf(
+                Brand("Q1", "Woolworths Group", "Australian retail company", "Current.svg"),
+                Brand("Q2", "Woolworths", "former chain", "Icon.png"),
+            ),
+            Wikidata.brands(hits, logos),
+        )
+    }
+
+    @Test fun `urls are encoded`() {
+        assertEquals(
+            "https://commons.wikimedia.org/wiki/Special:FilePath/Myer_Logo.svg?width=256",
+            Wikidata.imageUrl("Myer Logo.svg", 256),
+        )
+        assertTrue(Wikidata.searchUrl("Coles & Co", "en").endsWith("search=Coles%20%26%20Co"))
+        assertTrue(Wikidata.entitiesUrl(listOf("Q1", "Q2")).endsWith("ids=Q1%7CQ2"))
     }
 }

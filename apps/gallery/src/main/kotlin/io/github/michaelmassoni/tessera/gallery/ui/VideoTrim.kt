@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
@@ -146,7 +147,13 @@ internal fun VideoTrimScreen(
                     end = e
                 },
                 enabled = saving == null,
-                modifier = Modifier.fillMaxWidth().padding(top = 16.dp).semantics { contentDescription = rangeLabel },
+                // The handles sit near the screen's edges, where Android's back swipe would take the drag.
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(top = 16.dp, start = 8.dp, end = 8.dp)
+                        .systemGestureExclusion()
+                        .semantics { contentDescription = rangeLabel },
             )
             Row(Modifier.fillMaxWidth()) {
                 Text(formatDuration(start), style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))

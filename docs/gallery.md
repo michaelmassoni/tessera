@@ -209,3 +209,15 @@ least a second long and names the copy.
 
 Long-press the icon for **Favourites** and **Videos**: each opens that album (the Albums tab under
 it, so Back goes to the albums).
+
+## Camera thumbnails (0.9.2)
+
+Camera apps that hand the photo just taken to a gallery (`android.provider.action.REVIEW`, and the
+older `com.android.camera.action.REVIEW`) can open it in Gallery, as a VIEW does. **Pixel Camera
+can't:** it sends its thumbnail to Google Photos by package name, so Android never offers another
+app, and with Google Photos disabled it shows "Photos disabled". Only replacing or intercepting
+Google Photos itself works around that (a stand-in app under its name, an LSPosed hook), which a
+normal app can't do. Open Gallery from the launcher instead: the photo is first in Photos.
+
+The trim screen's handles are kept out of Android's back gesture (`systemGestureExclusion`), so
+dragging the start handle from the left edge doesn't go back.

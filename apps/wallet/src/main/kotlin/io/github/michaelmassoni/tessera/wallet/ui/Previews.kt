@@ -13,6 +13,7 @@ import io.github.michaelmassoni.tessera.core.design.TesseraTheme
 import io.github.michaelmassoni.tessera.wallet.engine.Card
 import io.github.michaelmassoni.tessera.wallet.engine.Detail
 import io.github.michaelmassoni.tessera.wallet.engine.Field
+import io.github.michaelmassoni.tessera.wallet.engine.Pictures
 
 private val sample =
     listOf(
@@ -39,9 +40,14 @@ private object NoActions : WalletActions {
 
     override fun opened(card: Card) = Unit
 
-    override fun add(cards: List<Card>) = Unit
+    override fun add(
+        cards: List<Card>,
+        pictures: Map<String, Pictures>,
+    ) = Unit
 
     override fun choosePicture() = Unit
+
+    override fun pasteLink() = Unit
 
     override fun openSettings() = Unit
 

@@ -2,9 +2,12 @@ package io.github.michaelmassoni.tessera.wallet.ui
 
 import android.view.WindowManager
 import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -36,7 +39,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -82,7 +87,12 @@ internal fun CardScreen(
         modifier = modifier,
         topBar = {
             TopAppBar(
-                title = { Text(card.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                title = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        rememberPicture(card.logo)?.let { LogoBadge(it, Modifier.padding(end = 12.dp), size = 36.dp) }
+                        Text(card.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                },
                 colors =
                     TopAppBarDefaults.topAppBarColors(
                         containerColor = colors.container,
@@ -166,6 +176,8 @@ internal fun CardScreen(
                         overlineContent = if (label.isNotBlank()) ({ Text(label) }) else null,
                     ) { Text(detail.value) }
                 }
+                CardPhoto(card.front, stringResource(R.string.photo_front, card.name))
+                CardPhoto(card.back, stringResource(R.string.photo_back, card.name))
             }
         }
     }
@@ -281,4 +293,24 @@ private fun Brighten() {
             window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
     }
+}
+
+/** A photo of the card's front or back, as wide as the column, in its own shape. */
+@Composable
+private fun CardPhoto(
+    name: String?,
+    description: String,
+) {
+    val picture = rememberPicture(name) ?: return
+    Image(
+        picture,
+        contentDescription = description,
+        contentScale = ContentScale.FillWidth,
+        modifier =
+            Modifier
+                .padding(horizontal = 16.dp, vertical = 8.dp)
+                .fillMaxWidth()
+                .aspectRatio(picture.width.toFloat() / picture.height)
+                .clip(MaterialTheme.shapes.large),
+    )
 }

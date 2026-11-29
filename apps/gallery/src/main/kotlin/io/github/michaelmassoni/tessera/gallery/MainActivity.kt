@@ -203,7 +203,7 @@ class MainActivity : ComponentActivity() {
 
     private fun handleIntent(intent: Intent) {
         when (intent.action) {
-            Intent.ACTION_VIEW -> {
+            Intent.ACTION_VIEW, MediaStore.ACTION_REVIEW, ACTION_CAMERA_REVIEW -> {
                 val uri = intent.data ?: return
                 val type = intent.type ?: contentResolver.getType(uri).orEmpty()
                 external =
@@ -524,6 +524,9 @@ class MainActivity : ComponentActivity() {
     }
 
     companion object {
+        /** Older camera apps' "review the photo just taken". */
+        private const val ACTION_CAMERA_REVIEW = "com.android.camera.action.REVIEW"
+
         /** App shortcuts: open the Favourites or Videos album. */
         const val ACTION_FAVORITES = "io.github.michaelmassoni.tessera.gallery.FAVORITES"
         const val ACTION_VIDEOS = "io.github.michaelmassoni.tessera.gallery.VIDEOS"
