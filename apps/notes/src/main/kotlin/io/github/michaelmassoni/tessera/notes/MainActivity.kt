@@ -1,17 +1,21 @@
 package io.github.michaelmassoni.tessera.notes
 
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.viewModels
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.michaelmassoni.tessera.core.settings.SetupGate
 import io.github.michaelmassoni.tessera.core.settings.setTesseraContent
+import io.github.michaelmassoni.tessera.notes.data.NoteImages
 import io.github.michaelmassoni.tessera.notes.engine.ChecklistItem
 import io.github.michaelmassoni.tessera.notes.engine.Note
 import io.github.michaelmassoni.tessera.notes.engine.NoteColor
@@ -20,12 +24,21 @@ import io.github.michaelmassoni.tessera.notes.ui.EditorActions
 import io.github.michaelmassoni.tessera.notes.ui.ListActions
 import io.github.michaelmassoni.tessera.notes.ui.NotesApp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
     private val viewModel: NotesViewModel by viewModels {
-        viewModelFactory { initializer { NotesViewModel(notes, Dispatchers.IO, Dispatchers.Default) } }
+        viewModelFactory {
+            initializer {
+                // Built here, not taken from the activity, so the view model doesn't hold on to it.
+                val pruner = NoteImages(applicationContext)
+                NotesViewModel(notes, Dispatchers.IO, Dispatchers.Default, afterLoad = { pruner.prune(it) })
+            }
+        }
     }
     private var checkedLastPref by mutableStateOf(true)
+    private val images by lazy { NoteImages(this) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -169,6 +182,16 @@ class MainActivity : ComponentActivity() {
         override fun setColor(color: NoteColor?) = viewModel.setColor(color)
 
         override fun setReminder(at: Long?) = viewModel.setReminder(at)
+
+        override fun addImages(uris: List<Uri>) {
+            lifecycleScope.launch {
+                val names = withContext(Dispatchers.IO) { uris.mapNotNull { images.import(it) } }
+                if (names.isNotEmpty()) viewModel.addImages(names)
+                if (names.size < uris.size) Toast.makeText(this@MainActivity, R.string.image_failed, Toast.LENGTH_SHORT).show()
+            }
+        }
+
+        override fun removeImage(name: String) = viewModel.removeImage(name)
     }
 
     companion object {

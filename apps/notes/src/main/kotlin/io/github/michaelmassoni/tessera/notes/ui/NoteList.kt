@@ -118,63 +118,82 @@ fun NoteCard(
             },
     ) {
         Column(
-            Modifier
-                .combinedClickable(onClick = onClick, onLongClick = onLongClick, onLongClickLabel = stringResource(R.string.action_select))
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            Modifier.combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick,
+                onLongClickLabel = stringResource(R.string.action_select),
+            ),
         ) {
-            if (note.title.isNotBlank()) {
-                Row(verticalAlignment = Alignment.Top) {
-                    Text(
-                        note.title,
-                        style = MaterialTheme.typography.titleMedium,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-            }
-            val items = note.checklist
-            if (items != null) {
-                ChecklistPreview(items.map { it.text to it.checked })
-            } else if (note.body.isNotBlank()) {
+            // The first image across the top of the card, as Keep shows it.
+            note.images.firstOrNull()?.let { NoteImage(it, maxHeight = 240.dp) }
+            NoteCardText(note)
+        }
+    }
+}
+
+@Composable
+private fun NoteCardText(note: Note) {
+    // Nothing but an image: no empty padding under it.
+    if (note.title.isBlank() && note.body.isBlank() && note.checklist.isNullOrEmpty() && note.reminderAt == null &&
+        note.labels.isEmpty()
+    ) {
+        return
+    }
+    Column(
+        Modifier.padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (note.title.isNotBlank()) {
+            Row(verticalAlignment = Alignment.Top) {
                 Text(
-                    note.body,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 8,
+                    note.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
                 )
             }
-            note.reminderAt?.let { at ->
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Icon(
-                        painterResource(DesignR.drawable.ic_alarm),
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Text(
-                        DateUtils.formatDateTime(
-                            LocalContext.current,
-                            at,
-                            DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_ALL,
-                        ),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textDecoration = if (at < System.currentTimeMillis()) TextDecoration.LineThrough else null,
-                    )
-                }
-            }
-            if (note.labels.isNotEmpty()) {
+        }
+        val items = note.checklist
+        if (items != null) {
+            ChecklistPreview(items.map { it.text to it.checked })
+        } else if (note.body.isNotBlank()) {
+            Text(
+                note.body,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 8,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        note.reminderAt?.let { at ->
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Icon(
+                    painterResource(DesignR.drawable.ic_alarm),
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 Text(
-                    note.labels.sortedWith(String.CASE_INSENSITIVE_ORDER).joinToString("  ·  "),
+                    DateUtils.formatDateTime(
+                        LocalContext.current,
+                        at,
+                        DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_ABBREV_ALL,
+                    ),
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textDecoration = if (at < System.currentTimeMillis()) TextDecoration.LineThrough else null,
                 )
             }
+        }
+        if (note.labels.isNotEmpty()) {
+            Text(
+                note.labels.sortedWith(String.CASE_INSENSITIVE_ORDER).joinToString("  ·  "),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
@@ -225,6 +244,12 @@ private fun cardDescription(note: Note): String {
         note.plainText().take(300).ifBlank { null },
         pinned,
         note.labels.joinToString().ifBlank { null },
+        note.images.size
+            .takeIf { it > 0 }
+            ?.let {
+                androidx.compose.ui.res
+                    .pluralStringResource(R.plurals.image_count, it, it)
+            },
     ).joinToString(", ")
 }
 

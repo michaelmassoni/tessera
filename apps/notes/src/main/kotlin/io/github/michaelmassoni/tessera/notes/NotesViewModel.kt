@@ -70,6 +70,8 @@ class NotesViewModel(
     /** Filtering, sorting and labelling the list; off the main thread, so long lists don't jank. */
     private val compute: CoroutineDispatcher = io,
     private val now: () -> Long = System::currentTimeMillis,
+    /** Runs once the notes have loaded, on [io]: tidies image files no note uses. */
+    private val afterLoad: (Collection<Note>) -> Unit = {},
 ) : ViewModel() {
     private val view = MutableStateFlow<NoteView>(NoteView.Notes)
     private val search = MutableStateFlow("")
@@ -101,6 +103,7 @@ class NotesViewModel(
         viewModelScope.launch(io) {
             repository.load()
             repository.purgeTrash()
+            afterLoad(repository.notes.value.values)
         }
     }
 
@@ -257,6 +260,12 @@ class NotesViewModel(
                 note.copy(checklist = Checklist.fromText(note.body), body = "")
             }
         }
+
+    /** Adds images (already copied into the app's storage) after the note's others. */
+    fun addImages(names: List<String>) = edit(null) { it.copy(images = it.images + names) }
+
+    /** Takes an image off the note; Undo puts it back (its file is only deleted once no note uses it). */
+    fun removeImage(name: String) = edit(null) { it.copy(images = it.images - name) }
 
     fun togglePinned() = edit(null) { it.copy(pinned = !it.pinned, archived = false) }
 

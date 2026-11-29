@@ -1,6 +1,11 @@
 package io.github.michaelmassoni.tessera.notes.ui
 
+import android.net.Uri
 import android.text.format.DateUtils
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -25,6 +30,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -50,6 +56,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -79,6 +86,7 @@ import io.github.michaelmassoni.tessera.notes.R
 import io.github.michaelmassoni.tessera.notes.engine.Checklist
 import io.github.michaelmassoni.tessera.notes.engine.ChecklistItem
 import io.github.michaelmassoni.tessera.notes.engine.DragTarget
+import io.github.michaelmassoni.tessera.notes.engine.Images
 import io.github.michaelmassoni.tessera.notes.engine.Links
 import io.github.michaelmassoni.tessera.notes.engine.Note
 import io.github.michaelmassoni.tessera.notes.engine.NoteColor
@@ -120,6 +128,11 @@ interface EditorActions {
 
     /** Sets (epoch ms) or clears the note's reminder. */
     fun setReminder(at: Long?) {}
+
+    /** Copies picked images into the note. */
+    fun addImages(uris: List<Uri>) {}
+
+    fun removeImage(name: String) {}
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -136,6 +149,10 @@ fun NoteEditor(
     var coloring by rememberSaveable { mutableStateOf(false) }
     var picking by rememberSaveable { mutableStateOf(false) }
     val background = noteBackground(note.color)
+    val pickImages =
+        rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(Images.PICK_LIMIT)) { uris ->
+            if (uris.isNotEmpty()) actions.addImages(uris)
+        }
     if (coloring) {
         ColorDialog(note.color, onPick = actions::setColor, onDismiss = { coloring = false })
     }
@@ -204,7 +221,11 @@ fun NoteEditor(
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = background),
             )
         },
-        bottomBar = { EditorBottomBar(state, actions) },
+        bottomBar = {
+            EditorBottomBar(state, actions, onAddImage = {
+                pickImages.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            })
+        },
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
             Column(
@@ -214,6 +235,7 @@ fun NoteEditor(
                     .verticalScroll(rememberScrollState())
                     .padding(bottom = 24.dp),
             ) {
+                note.images.forEach { name -> EditorImage(name, onRemove = { actions.removeImage(name) }) }
                 PlainField(
                     value = note.title,
                     onValueChange = actions::setTitle,
@@ -289,6 +311,7 @@ private fun BodyField(
 private fun EditorBottomBar(
     state: EditorState,
     actions: EditorActions,
+    onAddImage: () -> Unit,
 ) {
     Row(
         Modifier
@@ -298,6 +321,9 @@ private fun EditorBottomBar(
             .padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        IconButton(onClick = onAddImage) {
+            Icon(painterResource(DesignR.drawable.ic_add_photo_alternate), contentDescription = stringResource(R.string.action_add_image))
+        }
         IconButton(onClick = actions::undo, enabled = state.canUndo) {
             Icon(painterResource(DesignR.drawable.ic_undo), contentDescription = stringResource(R.string.action_undo))
         }
@@ -644,3 +670,17 @@ private fun plainFieldColors() =
         focusedIndicatorColor = Color.Transparent,
         unfocusedIndicatorColor = Color.Transparent,
     )
+
+/** One of the note's images, full width, with a button to take it off the note. */
+@Composable
+private fun EditorImage(
+    name: String,
+    onRemove: () -> Unit,
+) {
+    Box(Modifier.padding(horizontal = 16.dp, vertical = 4.dp).clip(MaterialTheme.shapes.large)) {
+        NoteImage(name)
+        FilledTonalIconButton(onClick = onRemove, modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)) {
+            Icon(painterResource(DesignR.drawable.ic_close), contentDescription = stringResource(R.string.action_remove_image))
+        }
+    }
+}

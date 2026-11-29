@@ -155,3 +155,23 @@ See [setup.md](setup.md) for what notes asks for the first time it opens.
 ## Quick Settings tile (0.6)
 
 **New note** opens a new note, like the launcher shortcut.
+
+## Images (0.7)
+
+**Add image** (the first button in the editor's bottom bar) opens the system photo picker, which
+needs no permission; up to 10 images at a time. Each is copied into the app's own storage
+(`files/images`), scaled so its longer side is at most 2048 px (`Images.storedSize`), as JPEG (or
+PNG when it has transparency). The note keeps its own copy, so deleting the photo from the
+gallery doesn't take it out of the note, and nothing else on the phone can see it.
+
+- **In the note:** the images above the title, full width, in the order added, each with a
+  **Remove image** button. Undo puts a removed image back.
+- **In the list:** the first image across the top of the card (up to 240 dp tall, cropped), the
+  text under it. TalkBack adds "1 image" / "3 images" to the card's description.
+- A note with only images isn't empty, so it's kept.
+- **Storage:** an image file is deleted once no note refers to it (`Images.unused`, run after
+  the notes load at start-up), so Undo and Trash (restoring a trashed note) keep working.
+- **Backups:** Tessera backups include `files/`, so they carry the images. The JSON export
+  (Settings > Export) is text only: it lists each note's image file names, which show only on the
+  phone that has the files.
+- Widget, sharing and search are unchanged (text only).

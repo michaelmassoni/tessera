@@ -1,0 +1,1 @@
+Images in notes: add photos from the photo picker; the first shows at the top of the note's card.

@@ -32,13 +32,15 @@ data class Note(
     val color: NoteColor? = null,
     /** When to remind (epoch ms); null for none. Kept after it fires, shown as past. */
     val reminderAt: Long? = null,
+    /** Images shown above the title: file names in the app's own storage (NoteImages), in order. */
+    val images: List<String> = emptyList(),
 ) {
     val isChecklist: Boolean get() = checklist != null
     val isTrashed: Boolean get() = trashedAt != null
 
     /** Nothing worth keeping: an empty new note is discarded instead of saved. */
     val isBlank: Boolean
-        get() = title.isBlank() && body.isBlank() && checklist.orEmpty().all { it.text.isBlank() }
+        get() = title.isBlank() && body.isBlank() && checklist.orEmpty().all { it.text.isBlank() } && images.isEmpty()
 
     /** The note as plain text, for sharing and search. Checklists use "☐"/"☑" markers. */
     fun plainText(): String {
