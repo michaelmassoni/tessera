@@ -2,11 +2,13 @@ package io.github.michaelmassoni.tessera.podcasts
 
 import android.content.ComponentName
 import android.content.Context
+import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
+import io.github.michaelmassoni.tessera.core.player.Progress
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -15,14 +17,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-
-/** Where the episode playing is. Separate from [PlayerState] so the ticking only redraws progress. */
-data class Progress(
-    val positionMs: Long = 0,
-    val durationMs: Long = 0,
-) {
-    val fraction: Float get() = if (durationMs > 0) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
-}
 
 /** What the UI shows about playback. */
 data class PlayerState(
@@ -166,7 +160,7 @@ class PlayerConnection(
                 speed = player.playbackParameters.speed,
                 queue = (0 until player.mediaItemCount).map { player.getMediaItemAt(it).mediaId },
             )
-        _progress.value = Progress(player.currentPosition, player.duration.coerceAtLeast(0))
+        _progress.value = sample(player)
         // Position changes continuously while playing; poll it twice a second for the progress UI.
         ticker?.cancel()
         if (player.isPlaying) {
@@ -174,9 +168,19 @@ class PlayerConnection(
                 scope.launch {
                     while (isActive) {
                         delay(500)
-                        _progress.value = Progress(player.currentPosition, player.duration.coerceAtLeast(0))
+                        _progress.value = sample(player)
                     }
                 }
         }
     }
+
+    /** The position now, with what the seek bar needs to move smoothly until the next sample. */
+    private fun sample(player: Player): Progress =
+        Progress(
+            player.currentPosition,
+            player.duration.coerceAtLeast(0),
+            playing = player.isPlaying,
+            sampledAt = SystemClock.elapsedRealtime(),
+            speed = player.playbackParameters.speed,
+        )
 }

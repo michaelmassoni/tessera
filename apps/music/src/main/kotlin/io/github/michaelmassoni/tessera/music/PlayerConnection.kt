@@ -10,6 +10,7 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
+import io.github.michaelmassoni.tessera.core.player.Progress
 import io.github.michaelmassoni.tessera.music.engine.PlayingFrom
 import io.github.michaelmassoni.tessera.music.engine.SavedItem
 import io.github.michaelmassoni.tessera.music.engine.Song
@@ -30,24 +31,6 @@ data class QueueItem(
     val artist: String,
     val albumId: Long = 0,
 )
-
-/** Where the current track is. Separate from [PlaybackState] so the twice-a-second tick only redraws progress. */
-data class Progress(
-    val positionMs: Long = 0,
-    val durationMs: Long = 0,
-    /** Whether the position was moving when sampled, and when that was ([SystemClock.elapsedRealtime]). */
-    val playing: Boolean = false,
-    val sampledAt: Long = 0,
-) {
-    val fraction: Float get() = if (durationMs > 0) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
-
-    /** Where playback is at [now], carried on from the sample while playing, so the seek bar moves smoothly between samples. */
-    fun at(now: Long): Progress {
-        if (!playing || sampledAt <= 0 || now <= sampledAt) return this
-        val moved = positionMs + (now - sampledAt)
-        return copy(positionMs = if (durationMs > 0) moved.coerceAtMost(durationMs) else moved, sampledAt = now)
-    }
-}
 
 /** What the UI shows about playback. */
 data class PlaybackState(

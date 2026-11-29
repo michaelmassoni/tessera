@@ -26,6 +26,7 @@ build-logic/      convention plugins: tessera.android.application, .library, .co
 core/design       TesseraTheme (MaterialExpressiveTheme + dynamic color), shared components
 core/settings     settings screen, theme and icon settings, theme sync between apps
 core/cast         casting to Chromecasts and TVs without Play Services (Music, Podcasts)
+core/player       the player UI Music and Podcasts share: full-player sheet, output row, smooth progress
 scripts/          launcher-icons.sh (generates Colour/Light/Dark launcher icons), fastlane-images.sh and
                   fdroid-metadata.sh (F-Droid store listings and recipes; docs/fdroid.md)
 apps/<name>       one application module per app, package io.github.michaelmassoni.tessera.<name>

@@ -77,8 +77,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
+import io.github.michaelmassoni.tessera.core.player.PlayerOutputRow
+import io.github.michaelmassoni.tessera.core.player.Progress
 import io.github.michaelmassoni.tessera.music.PlaybackState
-import io.github.michaelmassoni.tessera.music.Progress
 import io.github.michaelmassoni.tessera.music.R
 import io.github.michaelmassoni.tessera.music.data.MusicRepository
 import io.github.michaelmassoni.tessera.music.engine.Library
@@ -408,7 +409,12 @@ fun FullPlayer(
                     )
                     SeekBar(progress, actions)
                     Controls(state, actions)
-                    OutputRow(castButton, castingTo, onQueue = { queue = true })
+                    PlayerOutputRow(
+                        castButton,
+                        castingTo?.let { stringResource(CastR.string.cast_casting_to, it) },
+                        stringResource(R.string.queue),
+                        onQueue = { queue = true },
+                    )
                     LyricsCard(
                         lyrics,
                         progress,
@@ -725,61 +731,6 @@ private object ArtCache : LruCache<String, ImageBitmap>(16 * 1024 * 1024) {
         key: String,
         value: ImageBitmap,
     ) = value.width * value.height * 4
-}
-
-/**
- * [progress], moved on every frame while playing. The player is sampled twice a second; between
- * samples the position is carried on from the last one, so the seek bar glides instead of jumping.
- */
-@Composable
-fun rememberSmoothProgress(progress: () -> Progress): () -> Progress {
-    val frame = remember { mutableLongStateOf(0L) }
-    val playing = progress().playing
-    LaunchedEffect(playing) {
-        while (playing) withFrameMillis { frame.longValue = SystemClock.elapsedRealtime() }
-    }
-    return remember(progress) {
-        {
-            frame.longValue // read, so whoever shows the position follows every frame
-            progress().at(SystemClock.elapsedRealtime())
-        }
-    }
-}
-
-/**
- * Under the controls, as in other players: where it's playing on the left (the Cast button, and
- * the device while casting) and the queue on the right.
- */
-@Composable
-private fun OutputRow(
-    castButton: @Composable () -> Unit,
-    castingTo: String?,
-    onQueue: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    // The buttons' icons line up with the title and seek bar, their touch targets reaching past them.
-    Row(
-        modifier.fillMaxWidth().layout { measurable, constraints ->
-            val extra = 24.dp.roundToPx()
-            val wider = constraints.copy(minWidth = constraints.minWidth + extra, maxWidth = constraints.maxWidth + extra)
-            val placeable = measurable.measure(wider)
-            layout(constraints.maxWidth, placeable.height) { placeable.place(-extra / 2, 0) }
-        },
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        castButton()
-        Text(
-            castingTo?.let { stringResource(CastR.string.cast_casting_to, it) }.orEmpty(),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.primary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        IconButton(onClick = onQueue) {
-            Icon(painterResource(DesignR.drawable.ic_queue_music), contentDescription = stringResource(R.string.queue))
-        }
-    }
 }
 
 /** How long a long title rests before (and between) scrolling. */

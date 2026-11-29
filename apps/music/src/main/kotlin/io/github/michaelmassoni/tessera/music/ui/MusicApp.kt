@@ -88,9 +88,11 @@ import io.github.michaelmassoni.tessera.core.cast.castingTo
 import io.github.michaelmassoni.tessera.core.design.TesseraSearchBar
 import io.github.michaelmassoni.tessera.core.design.TesseraSearchTopBar
 import io.github.michaelmassoni.tessera.core.design.keyboardVisible
+import io.github.michaelmassoni.tessera.core.player.PlayerSheet
+import io.github.michaelmassoni.tessera.core.player.Progress
+import io.github.michaelmassoni.tessera.core.player.rememberSmoothProgress
 import io.github.michaelmassoni.tessera.core.settings.LocalNetwork
 import io.github.michaelmassoni.tessera.music.PlaybackState
-import io.github.michaelmassoni.tessera.music.Progress
 import io.github.michaelmassoni.tessera.music.R
 import io.github.michaelmassoni.tessera.music.data.Connectivity
 import io.github.michaelmassoni.tessera.music.data.Downloads

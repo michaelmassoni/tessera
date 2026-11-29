@@ -7,7 +7,7 @@ import io.github.michaelmassoni.tessera.core.cast.CastIconButton
 import io.github.michaelmassoni.tessera.core.cast.CastState
 import io.github.michaelmassoni.tessera.core.design.TesseraPreviews
 import io.github.michaelmassoni.tessera.core.design.TesseraTheme
-import io.github.michaelmassoni.tessera.podcasts.Progress
+import io.github.michaelmassoni.tessera.core.player.Progress
 import io.github.michaelmassoni.tessera.podcasts.SleepTimer
 import io.github.michaelmassoni.tessera.podcasts.engine.Chapter
 import io.github.michaelmassoni.tessera.podcasts.engine.Episode

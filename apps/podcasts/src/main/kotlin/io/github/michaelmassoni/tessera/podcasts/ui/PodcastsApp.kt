@@ -36,7 +36,9 @@ import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
 import io.github.michaelmassoni.tessera.core.cast.CastButton
 import io.github.michaelmassoni.tessera.core.cast.castingTo
-import io.github.michaelmassoni.tessera.podcasts.Progress
+import io.github.michaelmassoni.tessera.core.player.PlayerSheet
+import io.github.michaelmassoni.tessera.core.player.Progress
+import io.github.michaelmassoni.tessera.core.player.rememberSmoothProgress
 import io.github.michaelmassoni.tessera.podcasts.R
 import io.github.michaelmassoni.tessera.podcasts.engine.PageKeys
 import io.github.michaelmassoni.tessera.core.design.R as DesignR
@@ -115,7 +117,7 @@ data class Screen(
 @Composable
 fun PodcastsApp(
     state: PodcastsState,
-    progress: () -> Progress,
+    sampledProgress: () -> Progress,
     actions: PodcastsActions,
     modifier: Modifier = Modifier,
     // Goes up when the app is opened from the media notification: the player opens.
@@ -123,6 +125,8 @@ fun PodcastsApp(
     initialScreen: Screen = Screen(),
     search: SearchModel = remember { SearchModel() },
 ) {
+    // Moved every frame between the player's samples, so the seek bar glides (Music does the same).
+    val progress = rememberSmoothProgress(sampledProgress)
     var screen by rememberSaveable(stateSaver = Screen.Saver) { mutableStateOf(initialScreen) }
     // Each tab and page keeps its scroll position while another is shown; a page closed for good forgets it.
     val saveable = rememberSaveableStateHolder()

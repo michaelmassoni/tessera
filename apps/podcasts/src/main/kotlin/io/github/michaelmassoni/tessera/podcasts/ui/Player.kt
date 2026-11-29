@@ -61,7 +61,9 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import io.github.michaelmassoni.tessera.podcasts.Progress
+import io.github.michaelmassoni.tessera.core.player.PlayerOutputRow
+import io.github.michaelmassoni.tessera.core.player.Progress
+import io.github.michaelmassoni.tessera.core.player.alignedToEdges
 import io.github.michaelmassoni.tessera.podcasts.R
 import io.github.michaelmassoni.tessera.podcasts.SleepTimer
 import io.github.michaelmassoni.tessera.podcasts.engine.Chapter
@@ -199,7 +201,12 @@ fun FullPlayer(
                         }
                         Seek(progress, actions, state.player.chapters, Modifier.padding(top = 16.dp))
                         Controls(state, actions)
-                        OutputRow(castButton, castingTo, onQueue = { upNext = true })
+                        PlayerOutputRow(
+                            castButton,
+                            castingTo?.let { stringResource(CastR.string.cast_casting_to, it) },
+                            stringResource(R.string.up_next),
+                            onQueue = { upNext = true },
+                        )
                     }
                 }
                 if (wide) {
@@ -423,36 +430,6 @@ private fun SleepButton(
     }
 }
 
-/**
- * Under the controls: where it's playing on the left (the Cast button, and the device while
- * casting) and Up Next on the right, the icons in line with the seek bar.
- */
-@Composable
-private fun OutputRow(
-    castButton: @Composable () -> Unit,
-    castingTo: String?,
-    onQueue: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Row(
-        modifier.fillMaxWidth().alignedToEdges(),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        castButton()
-        Text(
-            castingTo?.let { stringResource(CastR.string.cast_casting_to, it) }.orEmpty(),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.primary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        IconButton(onClick = onQueue) {
-            Icon(painterResource(DesignR.drawable.ic_queue_music), contentDescription = stringResource(R.string.up_next))
-        }
-    }
-}
-
 /** The episode's chapters: each with where it starts; the one playing marked; tap to go there. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -536,14 +513,5 @@ private fun UpNextSheet(
         }
     }
 }
-
-/** Widened by the buttons' padding, so the first and last icons line up with the seek bar's ends. */
-private fun Modifier.alignedToEdges(): Modifier =
-    layout { measurable, constraints ->
-        val extra = 24.dp.roundToPx()
-        val wider = constraints.copy(minWidth = constraints.minWidth + extra, maxWidth = constraints.maxWidth + extra)
-        val placeable = measurable.measure(wider)
-        layout(constraints.maxWidth, placeable.height) { placeable.place(-extra / 2, 0) }
-    }
 
 private val SIDE = 80.dp
