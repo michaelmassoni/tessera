@@ -9,9 +9,15 @@ here.
 At the maintainer's request, after the 2026-11-29 review. **Authenticator** replaces Google
 Authenticator: TOTP and HOTP codes, offline, stored encrypted with a key in the Android Keystore,
 in the suite's backups. **Wallet** replaces Google Wallet's loyalty cards and passes: a card's
-barcode shown full-brightness at the till. Neither uses the network. Whether either may use the
-camera to scan a QR code or barcode (Camera was dropped on 2026-11-19, but scanning isn't a
-camera app) is settled in each app's spec before it's built.
+barcode shown full-brightness at the till. Neither uses the network.
+
+Settled with the maintainer the same day: both **scan with the camera** by default (a scanner
+isn't a camera app, so the 2026-11-19 decision to drop Camera stands). Authenticator also takes a
+screenshot of a QR code or a key typed in, and imports from the common authenticators (Google
+Authenticator's transfer QR codes, Aegis, 2FAS and the like). Wallet also imports what it can from
+Google Wallet and opens "Add to Google Wallet" links and `.pkpass` files. The details, and what
+can't be done (Microsoft's work-account QR codes, passes held only on Google's servers), are in each
+app's spec.
 
 ## 2026-11-29: Screenshot tests also check accessibility (Accepted)
 
