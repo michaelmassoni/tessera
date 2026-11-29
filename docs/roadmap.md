@@ -21,10 +21,7 @@ Next, in this order:
 2. **Accessibility fixes** from `scripts/accessibility-report.sh` (69 findings in 38 previews on
    2026-11-29: 34 duplicate TalkBack labels, 20 low-contrast texts, 9 small touch targets, 5
    unlabelled items, 1 redundant description). Once the list is empty, make findings fail the build.
-3. **Feeds → Podcasts "listen later": waiting on the maintainer.** Feeds doesn't read audio
-   enclosures yet, and Podcasts can't take an episode from another app; every Podcasts episode
-   belongs to a subscribed show. Decide whether "listen later" subscribes to the show or allows
-   one-off episodes in Up Next.
+3. ~~Feeds → Podcasts "listen later"~~: dropped 2026-11-29 at the maintainer's request.
 
 **Needs checking on the maintainer's phone** (the emulator can't decode video): motion photo
 playback (Gallery 0.8.0), trimming a video from the middle (0.9.0, which re-encodes up to the first
@@ -101,7 +98,7 @@ Every P1 and P2 on this roadmap has shipped (except the real-phone checks above)
 | Calendar | ~~search events~~ (0.10) | |
 | Files | ~~background copies and moves, zip, bookmarks~~ (0.7), archives open in Files (0.8) | |
 | Podcasts | ~~new-episode notifications~~ (0.5) | |
-| Feeds | Works against yarr. ~~Swipe between articles~~ (0.4) | Listen later in Podcasts (waiting on the maintainer) |
+| Feeds | Works against yarr. ~~Swipe between articles~~ (0.4) | |
 | Notes | ~~links, colours, reminders~~ (0.5), ~~images~~ (0.7) | |
 | Contacts | ~~photos, merge duplicates, several addresses~~ (0.5), ~~share as a QR code~~ (0.7) | |
 | Gallery | ~~search~~ (0.6), ~~drag to select~~ (0.7), ~~motion photos~~ (0.8), ~~video trimming~~ (0.9), ~~shortcuts~~ (0.9.1) | Motion photos and mid-video trims on a real phone |
