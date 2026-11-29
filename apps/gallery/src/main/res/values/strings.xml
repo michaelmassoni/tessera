@@ -37,6 +37,7 @@
     <string name="limited_manage">Manage</string>
 
     <string name="cd_photo">Photo, %1$s</string>
+    <string name="cd_select">Select</string>
     <string name="cd_video">Video, %1$s, %2$s</string>
     <string name="cd_favorite">Favourite</string>
     <string name="action_back">Back</string>

@@ -83,6 +83,9 @@ interface GridActions {
 
     fun toggleDay(section: DaySection)
 
+    /** The whole selection at once (dragging across the grid). */
+    fun setSelection(ids: Set<Long>) {}
+
     fun clearSelection()
 
     fun shareSelection()
@@ -365,6 +368,7 @@ private fun CollectionScreen(
                     selection = state.selection,
                     onOpen = onOpen,
                     onToggle = actions::toggle,
+                    onSelect = actions::setSelection,
                     onToggleDay = if (pickMode) null else actions::toggleDay,
                     caption = if (trash) ({ captions[it.id] }) else null,
                     contentPadding = PaddingValues(bottom = 16.dp),

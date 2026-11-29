@@ -105,6 +105,8 @@ class GalleryViewModel(
             s.copy(selection = if (s.selection.containsAll(ids)) s.selection - ids.toSet() else s.selection + ids)
         }
 
+    fun setSelection(ids: Set<Long>) = _state.update { it.copy(selection = ids) }
+
     fun clearSelection() = _state.update { it.copy(selection = emptySet()) }
 
     fun selectedItems(): List<MediaItem> {

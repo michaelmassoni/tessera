@@ -303,6 +303,8 @@ class MainActivity : ComponentActivity() {
 
         override fun toggleDay(section: DaySection) = viewModel.toggleGroup(section.items.map { it.id })
 
+        override fun setSelection(ids: Set<Long>) = viewModel.setSelection(ids)
+
         override fun clearSelection() = viewModel.clearSelection()
 
         override fun shareSelection() = share(viewModel.selectedItems())
