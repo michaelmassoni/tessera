@@ -16,6 +16,11 @@
             <action android:name="android.intent.action.EDIT" />
             <data android:mimeType="video/*" />
         </intent>
+        <!-- The redirect watches for Google Photos after a camera (camera/CameraThumbnailService). -->
+        <package android:name="com.google.android.apps.photos" />
+        <intent>
+            <action android:name="android.media.action.STILL_IMAGE_CAMERA" />
+        </intent>
     </queries>
     <uses-permission
         android:name="android.permission.READ_EXTERNAL_STORAGE"
@@ -106,6 +111,22 @@
                 android:name="android.app.shortcuts"
                 android:resource="@xml/shortcuts" />
         </activity-alias>
+
+        <!-- Opt-in: opens Pixel Camera's thumbnail here instead of Google Photos (docs/gallery.md). Off
+             until the user turns it on in Android's accessibility settings; sees only which app is in
+             front, no window content. -->
+        <service
+            android:name=".camera.CameraThumbnailService"
+            android:exported="true"
+            android:label="@string/camera_service_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/camera_service" />
+        </service>
 
         <!-- Exported for system Settings > Apps > (app) > settings link. -->
         <activity

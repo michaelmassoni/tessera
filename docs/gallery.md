@@ -210,14 +210,30 @@ least a second long and names the copy.
 Long-press the icon for **Favourites** and **Videos**: each opens that album (the Albums tab under
 it, so Back goes to the albums).
 
-## Camera thumbnails (0.9.2)
+## Camera thumbnails (0.9.2, 0.10)
 
 Camera apps that hand the photo just taken to a gallery (`android.provider.action.REVIEW`, and the
-older `com.android.camera.action.REVIEW`) can open it in Gallery, as a VIEW does. **Pixel Camera
-can't:** it sends its thumbnail to Google Photos by package name, so Android never offers another
-app, and with Google Photos disabled it shows "Photos disabled". Only replacing or intercepting
-Google Photos itself works around that (a stand-in app under its name, an LSPosed hook), which a
-normal app can't do. Open Gallery from the launcher instead: the photo is first in Photos.
+older `com.android.camera.action.REVIEW`) can open it in Gallery, as a VIEW does. **Pixel Camera**
+sends its thumbnail to Google Photos by package name, so Android never offers another app, and with
+Google Photos disabled it shows "Photos disabled".
+
+**Open Pixel Camera photos here (0.10, opt-in):** an accessibility service
+(`camera/CameraThumbnailService`) that sees only window changes, which app and activity comes to the
+front, never window content (`canRetrieveWindowContent="false"`). When Google Photos' viewer, or
+Android's "Photos is paused" notice, comes up straight after a camera app, it covers the screen for a
+moment, goes Back out of Photos and opens the newest photo or video in `DCIM/Camera` in Gallery's
+viewer over all photos. Back from that viewer goes back to the camera (Gallery moves behind it), as
+from Google Photos. Not over the lock screen (the secure camera stays as it is). Settings > Camera
+shows whether it's on and Google Photos' state, and opens both places in Android's settings.
+
+- Google Photos must stay installed, **enabled or paused** (long-press its icon, Pause app). Paused
+  is best: Android's notice replaces Photos and Gallery takes over at once. Disabled or uninstalled
+  doesn't work: Pixel Camera then opens nothing for Gallery to catch.
+- Android 13+ greys out accessibility for apps installed outside an app store until "Allow
+  restricted settings" (App info, ⋮).
+- The approach is camera-to-gallery's (GPL-3.0, github.com/Mikhas-Rahulia/camera-to-gallery),
+  written afresh here. It depends on Pixel Camera's and Photos' behaviour and can break with their
+  updates.
 
 The trim screen's handles are kept out of Android's back gesture (`systemGestureExclusion`), so
 dragging the start handle from the left edge doesn't go back.

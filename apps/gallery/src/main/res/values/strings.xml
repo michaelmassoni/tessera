@@ -134,4 +134,19 @@
     <string name="no_matching_photos">No matching photos or videos</string>
     <string name="shortcut_favorites">Favourites</string>
     <string name="shortcut_videos">Videos</string>
+
+    <!-- Pixel Camera thumbnails (camera/CameraThumbnailService) -->
+    <string name="camera_service_label">Open Pixel Camera photos in Gallery</string>
+    <string name="camera_service_description">Pixel Camera always opens its thumbnail in Google Photos. With this on, Gallery sees when Google Photos comes up right after the camera, goes back out of it and shows the photo in Gallery instead. It sees only which app is in front, never what\'s on screen, and sends nothing anywhere. Google Photos has to stay installed (enabled or paused).</string>
+    <string name="settings_camera">Camera</string>
+    <string name="settings_camera_on">Pixel Camera photos open here</string>
+    <string name="settings_camera_off">Pixel Camera photos open in Google Photos</string>
+    <string name="camera_redirect">Open Pixel Camera photos here</string>
+    <string name="camera_redirect_on">On. Turn it off in Accessibility</string>
+    <string name="camera_redirect_off">Off. Turn on Gallery in Accessibility (Downloaded apps). If it\'s greyed out: Gallery\'s App info, ⋮, Allow restricted settings</string>
+    <string name="camera_photos">Google Photos</string>
+    <string name="camera_photos_on">Installed: it shows for a moment before Gallery takes over. Pause it (long-press its icon, Pause app) to skip it</string>
+    <string name="camera_photos_paused">Paused: Pixel Camera\'s photos come straight here</string>
+    <string name="camera_photos_disabled">Disabled: Pixel Camera then opens nothing. Enable it, then pause it (long-press its icon, Pause app)</string>
+    <string name="camera_photos_missing">Not installed: Pixel Camera then opens nothing, and Gallery can\'t take over</string>
 </resources>

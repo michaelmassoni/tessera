@@ -82,6 +82,11 @@ class MainActivity : ComponentActivity() {
     private var shortcutCollection by mutableStateOf<Collection?>(null)
     private var shortcutRequests by mutableIntStateOf(0)
 
+    // A camera's photo to open (Pixel Camera's thumbnail, through CameraThumbnailService); closing
+    // the viewer then goes back to the camera, as Google Photos does.
+    private var cameraItem by mutableStateOf<Long?>(null)
+    private var cameraRequests by mutableIntStateOf(0)
+
     private enum class Access { None, Partial, Full }
 
     private val observer =
@@ -169,6 +174,15 @@ class MainActivity : ComponentActivity() {
                                 pickMultiple = pickMultiple,
                                 openCollection = shortcutCollection,
                                 openRequests = shortcutRequests,
+                                openItem = cameraItem,
+                                openItemRequests = cameraRequests,
+                                onViewerClosed = {
+                                    if (cameraItem != null) {
+                                        cameraItem = null
+                                        // Back to the camera, Gallery kept as it was behind it.
+                                        moveTaskToBack(true)
+                                    }
+                                },
                             )
                         }
                     }
@@ -217,6 +231,11 @@ class MainActivity : ComponentActivity() {
                         bucketId = 0,
                         bucketName = "",
                     )
+            }
+
+            ACTION_CAMERA_ROLL -> {
+                cameraItem = intent.getLongExtra(EXTRA_ITEM, -1L)
+                cameraRequests++
             }
 
             ACTION_FAVORITES, ACTION_VIDEOS -> {
@@ -526,6 +545,10 @@ class MainActivity : ComponentActivity() {
     companion object {
         /** Older camera apps' "review the photo just taken". */
         private const val ACTION_CAMERA_REVIEW = "com.android.camera.action.REVIEW"
+
+        /** From CameraThumbnailService: open [EXTRA_ITEM] (a MediaStore id) in the viewer. */
+        const val ACTION_CAMERA_ROLL = "io.github.michaelmassoni.tessera.gallery.CAMERA_ROLL"
+        const val EXTRA_ITEM = "item"
 
         /** App shortcuts: open the Favourites or Videos album. */
         const val ACTION_FAVORITES = "io.github.michaelmassoni.tessera.gallery.FAVORITES"

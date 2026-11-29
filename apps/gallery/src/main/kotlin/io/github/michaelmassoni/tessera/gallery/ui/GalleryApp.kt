@@ -137,6 +137,11 @@ fun GalleryApp(
     // An album to open (an app shortcut: Favourites, Videos); [openRequests] goes up each time.
     openCollection: Collection? = null,
     openRequests: Int = 0,
+    // A photo to open in the viewer over all photos (a camera's just taken); [openItemRequests] goes up
+    // each time. [onViewerClosed] hears when that viewer closes.
+    openItem: Long? = null,
+    openItemRequests: Int = 0,
+    onViewerClosed: () -> Unit = {},
 ) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     // Saveable, so rotating or a wallpaper change (which recreates the activity) keeps your place.
@@ -148,6 +153,13 @@ fun GalleryApp(
         }
     }
     var viewing by rememberSaveable(stateSaver = ViewingSaver) { mutableStateOf<Pair<Collection, Long>?>(null) }
+    LaunchedEffect(openItemRequests) {
+        if (openItemRequests > 0 && openItem != null) {
+            tab = 0
+            album = null
+            viewing = Collection.All to openItem
+        }
+    }
     // The photo open in the editor, by id.
     var editing by rememberSaveable { mutableStateOf<Long?>(null) }
     // What's typed in the Photos tab's search bar.
@@ -241,7 +253,10 @@ fun GalleryApp(
         viewing?.let { (collection, id) ->
             val items = itemsOf(collection)
             val index = items.indexOfFirst { it.id == id }
-            BackHandler { viewing = null }
+            BackHandler {
+                viewing = null
+                onViewerClosed()
+            }
             TesseraTheme(darkTheme = true, dynamicColor = dynamicColor, pureBlack = true) {
                 Viewer(
                     items = items,
@@ -252,6 +267,7 @@ fun GalleryApp(
                         object : ViewerActions by viewerActions {
                             override fun close() {
                                 viewing = null
+                                onViewerClosed()
                             }
                         },
                 )
