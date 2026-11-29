@@ -31,6 +31,7 @@ core/barcode      scanning and drawing barcodes (CameraX + ZXing): Authenticator
 core/testing      test-only: the preview tester that adds accessibility checks to screenshot tests
 scripts/          launcher-icons.sh (generates Colour/Light/Dark launcher icons), fastlane-images.sh and
                   fdroid-metadata.sh (F-Droid store listings and recipes; docs/fdroid.md)
+                  release.sh (bump and tag), wait-ci.sh (wait for CI), emu.sh (drive the emulator)
 apps/<name>       one application module per app, package io.github.michaelmassoni.tessera.<name>
 docs/<name>.md    spec for each app, written before the implementation
 docs/decisions.md dated decision log
@@ -135,6 +136,31 @@ docs/decisions.md dated decision log
   or resources.
 - Run on an emulator where you can, and state plainly what wasn't verified on a device.
 - Never add `Co-Authored-By` trailers for Claude to commits.
+
+## Working efficiently
+
+Cost is (number of calls) × (conversation size). Keep both small.
+
+- **One task per session.** A feature, a release round or a bug fix, then stop. The next session
+  starts from this file, docs/roadmap.md, the app's spec and memory; don't carry finished work along.
+- **Batch.** Put independent commands in one call (chain with `&&`); don't spend a call on a single
+  tap, `ls` or `grep` that could ride along with the next step.
+- **Releases:** `scripts/release.sh bump <app> "<what's new>" [minor]` for each app, then the PR;
+  `scripts/wait-ci.sh pr <n>` before merging (it exits 0 only on a pass: never merge on a timeout
+  or an API error); then `scripts/release.sh tag <app>…` on main (20 s apart) and
+  `scripts/wait-ci.sh run <id>` for the release runs.
+- **Emulator:** drive it with `scripts/emu.sh`, several steps per call
+  (`start … wait 2 tap 540 1200 key BACK shot name`); `shot` saves a 540 px wide screenshot. Use
+  `dump` (the screen's text) instead of a screenshot when only text matters. Test the new behaviour
+  once, end to end; don't re-test what the unit and screenshot tests already cover.
+- **Screenshot goldens:** after a UI change, look at the phone-light image of the previews you
+  changed, not every variant.
+- **Reading code:** `grep -n` first, then `sed -n` the lines you need; don't read whole large files,
+  and don't re-read a file you've just edited.
+- **Edits:** use the Edit tool for multi-line changes; scripted perl/sed edits only for simple,
+  single-line substitutions (they fail silently on a quote or newline mismatch).
+- **Gradle:** `-q` and filter the output (`grep -E "^e:|FAIL|BUILD"`). Run one module's tasks while
+  iterating; run the full `check` once, before the PR.
 
 ## Local tooling (NixOS)
 
