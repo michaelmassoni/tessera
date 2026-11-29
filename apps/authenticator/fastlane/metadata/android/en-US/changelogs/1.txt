@@ -1,0 +1,1 @@
+First release: codes from QR codes, screenshots and typed keys; imports from Google Authenticator, Aegis, 2FAS, andOTP, FreeOTP+, Bitwarden and others; app lock.

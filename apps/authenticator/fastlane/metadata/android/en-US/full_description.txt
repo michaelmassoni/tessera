@@ -1,0 +1,10 @@
+The codes two-step verification asks for, with no account, no cloud and no network.
+
+* Scan a site's QR code with the camera, pick a screenshot of one, or type the key
+* Moves over from Google Authenticator: scan its Transfer accounts QR codes
+* Imports from Aegis, 2FAS, andOTP, FreeOTP+, Bitwarden, Proton Authenticator and Ente Auth, including encrypted Aegis and 2FAS backups
+* Time-based, counter-based and Steam codes
+* Lock with your fingerprint or screen lock; screenshots blocked
+* Accounts are encrypted on the phone and included in Tessera backups
+
+Part of Tessera, a suite of free apps that replace Google's defaults with Material 3 Expressive design, dynamic colour and dark mode. No ads, no tracking, no Google services. Licensed under GPL-3.0.

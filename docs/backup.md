@@ -28,6 +28,11 @@ and per app, through `<meta-data android:name="io.github.michaelmassoni.tessera.
 - Music: the queue (content URIs that only mean something on this phone).
 - Files: the trash index (paths on this phone; trashed files themselves aren't backed up).
 
+An app whose data can't be copied as it is implements `PortableBackup` on its `Application`: the
+backup then also holds a portable copy (`portable/`), handed back after a restore. Authenticator uses
+it because its accounts are sealed with a Keystore key that never leaves the phone; its portable copy
+is the accounts unencrypted (docs/authenticator.md).
+
 What isn't Tessera's own data isn't included: contacts, calendar events, messages and the call
 log live in Android's providers (Contacts can export vCards and Calendar can import ICS), and
 photos, music and files are the person's files already.

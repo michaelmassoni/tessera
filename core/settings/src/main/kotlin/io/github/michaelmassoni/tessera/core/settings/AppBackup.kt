@@ -55,26 +55,50 @@ class AppBackup(
 
     fun manifest() = BackupManifest(app.packageName, label, versionCode, System.currentTimeMillis())
 
-    fun write(out: OutputStream) = BackupArchive.write(out, manifest(), roots, exclude)
+    private val portable: PortableBackup? get() = app as? PortableBackup
+
+    fun write(out: OutputStream) {
+        val hook = portable ?: return BackupArchive.write(out, manifest(), roots, exclude)
+        val dir = File(app.cacheDir, PORTABLE_OUT).apply { deleteRecursively() }
+        try {
+            dir.mkdirs()
+            hook.exportPortable(dir)
+            BackupArchive.write(out, manifest(), roots + (PORTABLE to dir), exclude)
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
 
     /**
      * Replaces this app's data with [input]'s. Refuses another app's backup, or one from a newer
      * version of this app (its data may not read). The app should restart afterwards.
      */
-    fun restore(input: InputStream): BackupManifest =
-        BackupArchive
-            .restore(input, roots, File(app.cacheDir, "restore"), exclude) { m ->
+    fun restore(input: InputStream): BackupManifest {
+        val hook = portable
+        val dir = File(app.cacheDir, PORTABLE_IN).apply { deleteRecursively() }
+        val all = if (hook == null) roots else roots + (PORTABLE to dir)
+        return BackupArchive
+            .restore(input, all, File(app.cacheDir, "restore"), exclude) { m ->
                 if (m.app != app.packageName) throw RestoreRefused(RestoreRefused.Reason.OtherApp)
                 if (m.versionCode > versionCode) throw RestoreRefused(RestoreRefused.Reason.NewerVersion)
             }.also {
+                try {
+                    hook?.importPortable(dir)
+                } finally {
+                    dir.deleteRecursively()
+                }
                 File(app.noBackupFilesDir, RESTORED).createNewFile()
                 // Its first-run setup won't offer to restore again.
                 Setup.markRestored(app)
             }
+    }
 
     companion object {
         const val META_EXCLUDE = "io.github.michaelmassoni.tessera.BACKUP_EXCLUDE"
         private const val RESTORED = "tessera-restored"
+        private const val PORTABLE = "portable"
+        private const val PORTABLE_OUT = "backup-portable"
+        private const val PORTABLE_IN = "restore-portable"
 
         /**
          * True once after a restore (an app that keeps system state, like Clock's alarms, sets it

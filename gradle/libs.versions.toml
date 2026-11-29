@@ -24,6 +24,7 @@ kotlinx-serialization = "1.13.0"
 coil = "3.6.3"
 telephoto = "0.19.0"
 media3 = "1.11.1"
+camerax = "1.7.0"
 okhttp = "5.5.1"
 reorderable = "3.1.0"
 # Exception to "latest stable": androidx.pdf has no stable release. 1.0.0-beta01 (2026-08-26) is the
@@ -32,7 +33,7 @@ reorderable = "3.1.0"
 androidx-pdf = "1.0.0-beta01"
 glance = "1.2.0"
 work = "2.12.0"
-# QR codes for Contacts (Share as QR code). Apache-2.0, pure Java.
+# QR codes: Contacts (Share as QR code), Authenticator (scanning and Show QR code). Apache-2.0, pure Java.
 zxing = "3.5.4"
 exifinterface = "1.4.2"
 # HTML and feed XML parsing (Feeds): lenient with the broken markup many feeds serve.
@@ -89,6 +90,10 @@ pdf-compose = { module = "androidx.pdf:pdf-compose", version.ref = "androidx-pdf
 pdf-document-service = { module = "androidx.pdf:pdf-document-service", version.ref = "androidx-pdf" }
 okhttp = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }
 okhttp-mockwebserver = { module = "com.squareup.okhttp3:mockwebserver3", version.ref = "okhttp" }
+camera-core = { module = "androidx.camera:camera-core", version.ref = "camerax" }
+camera-camera2 = { module = "androidx.camera:camera-camera2", version.ref = "camerax" }
+camera-lifecycle = { module = "androidx.camera:camera-lifecycle", version.ref = "camerax" }
+camera-compose = { module = "androidx.camera:camera-compose", version.ref = "camerax" }
 media3-database = { module = "androidx.media3:media3-database", version.ref = "media3" }
 androidx-exifinterface = { module = "androidx.exifinterface:exifinterface", version.ref = "exifinterface" }
 jsoup = { module = "org.jsoup:jsoup", version.ref = "jsoup" }
