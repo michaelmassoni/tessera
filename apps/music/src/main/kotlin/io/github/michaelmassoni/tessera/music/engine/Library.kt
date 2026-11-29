@@ -181,19 +181,50 @@ object Library {
         return (hash and Long.MAX_VALUE).coerceAtLeast(1)
     }
 
+    /**
+     * Track artists. A song crediting several ("Lil Baby • Young Thug") counts for each of them, so
+     * each has their own page with their features on it; a name that also has songs of its own
+     * shares that artist's id, otherwise it gets one from the name ([trackArtistId]).
+     */
     fun artists(all: List<Song>): List<Artist> {
         val albums = albums(all)
-        return all
-            .groupBy { it.artistId }
-            .map { (id, songs) ->
+        // The id and name of each artist with songs of their own, by normalised name.
+        val solo = HashMap<String, Pair<Long, String>>()
+        all.forEach { s -> if (artistNames(s.artist).size <= 1) solo.putIfAbsent(normalize(s.artist.trim()), s.artistId to s.artist) }
+        val credits =
+            all.flatMap { s ->
+                val names = artistNames(s.artist)
+                if (names.size <= 1) {
+                    listOf(Triple(s.artistId, s.artist, s))
+                } else {
+                    names.map { n -> solo[normalize(n)]?.let { (id, name) -> Triple(id, name, s) } ?: Triple(trackArtistId(n), n, s) }
+                }
+            }
+        return credits
+            .groupBy { it.first }
+            .map { (id, entries) ->
+                val songs = entries.map { it.third }.distinctBy { it.id }
                 val albumIds = songs.map { it.albumId }.toSet()
                 Artist(
                     id = id,
-                    name = songs.first().artist,
+                    name = entries.first().second,
                     albums = albums.filter { it.id in albumIds }.sortedByDescending { it.year },
                     songs = songs(songs),
                 )
             }.sortedBy { sortKey(it.name) }
+    }
+
+    /** A song's artists as shown: "Lil Baby, Young Thug, Rylo Rodriguez" (see [artistNames]). */
+    fun artistLine(artist: String): String = artistNames(artist).joinToString(", ")
+
+    /** A stable id for a credited artist without songs of their own (FNV-1a of the name). */
+    fun trackArtistId(name: String): Long {
+        var hash = -0x340d631b7bdddcdbL
+        for (b in "artist/${normalize(name.trim())}".toByteArray()) {
+            hash = hash xor (b.toLong() and 0xff)
+            hash *= 0x100000001b3L
+        }
+        return (hash and Long.MAX_VALUE).coerceAtLeast(1)
     }
 
     /** Songs whose title, artist or album contains every word of [query]. */

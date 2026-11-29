@@ -80,14 +80,31 @@ class LibraryTest {
         assertEquals(emptyList<String>(), Library.artistNames(" "))
     }
 
-    @Test fun `each credited artist leads to their own page when the library has one`() {
+    @Test fun `each credited artist leads to their own page`() {
         val all = songs + song(7, "Duet", "Ana Moura • Charli XCX • Nobody", "Duets", 50)
         val artists = Library.artists(all)
         val credited = Library.creditedArtists(all.last(), all.last().artist, artists, Library.albumArtists(all))
         assertEquals(listOf("Ana Moura", "Charli XCX", "Nobody"), credited.map { it.first })
-        assertEquals(listOf("Ana Moura", "Charli xcx", null), credited.map { it.second?.name })
+        // Since 0.15 a featured-only artist has a page of their own too.
+        assertEquals(listOf("Ana Moura", "Charli xcx", "Nobody"), credited.map { it.second?.name })
         // One artist: the song's own artist id, as before.
         assertEquals(listOf("The Beatles"), Library.creditedArtists(songs[4], "The Beatles", artists, emptyList()).map { it.second?.name })
+    }
+
+    @Test fun `a song crediting several artists is on each of their pages`() {
+        val all = songs + song(7, "Duet", "Ana Moura • Nobody New", "Duets", 50)
+        val artists = Library.artists(all)
+        // Ana Moura keeps her own id and gains the duet; the new name gets a page of its own.
+        val ana = artists.first { it.name == "Ana Moura" }
+        assertEquals(songs[3].artistId, ana.id)
+        assertEquals(listOf("Árvore", "Duet"), ana.songs.map { it.title })
+        assertEquals(listOf("Casa Guilhermina", "Duets"), ana.albums.map { it.title }.sorted())
+        val nobody = artists.first { it.name == "Nobody New" }
+        assertEquals(Library.trackArtistId("nobody new"), nobody.id)
+        assertEquals(listOf("Duet"), nobody.songs.map { it.title })
+        // No page for the combined credit.
+        assertEquals(null, artists.firstOrNull { "•" in it.name })
+        assertEquals("Ana Moura, Nobody New", Library.artistLine("Ana Moura • Nobody New"))
     }
 
     @Test

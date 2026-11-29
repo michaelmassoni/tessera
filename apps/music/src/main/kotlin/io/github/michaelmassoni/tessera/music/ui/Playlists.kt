@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.michaelmassoni.tessera.core.design.TesseraTextField
 import io.github.michaelmassoni.tessera.music.R
+import io.github.michaelmassoni.tessera.music.engine.Library
 import io.github.michaelmassoni.tessera.music.engine.OfflineKind
 import io.github.michaelmassoni.tessera.music.engine.PlayingFrom
 import io.github.michaelmassoni.tessera.music.engine.Playlist
@@ -281,7 +282,7 @@ internal fun SongOptions(
     onArtist: ((Long) -> Unit)? = null,
 ) = SongsOptions(
     title = song.title,
-    subtitle = song.artist.ifBlank { stringResource(R.string.unknown_artist) },
+    subtitle = Library.artistLine(song.artist).ifBlank { stringResource(R.string.unknown_artist) },
     songs = listOf(song),
     playlists = playlists,
     actions = actions,

@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import io.github.michaelmassoni.tessera.music.R
 import io.github.michaelmassoni.tessera.music.engine.Album
 import io.github.michaelmassoni.tessera.music.engine.Artist
+import io.github.michaelmassoni.tessera.music.engine.Library
 import io.github.michaelmassoni.tessera.music.engine.SortOrder
 import io.github.michaelmassoni.tessera.core.design.R as DesignR
 
@@ -178,7 +179,7 @@ internal fun AlbumGrid(
                             overflow = TextOverflow.Ellipsis,
                         )
                         Text(
-                            album.artist,
+                            Library.artistLine(album.artist),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
@@ -203,7 +204,10 @@ internal fun AlbumList(
                 leadingContent = { AlbumArt(album.id, size = 56.dp, modifier = Modifier.sharedArt("album-${album.id}")) },
                 supportingContent = {
                     Text(
-                        listOfNotNull(album.artist.ifBlank { null }, album.year.takeIf { it > 0 }?.toString()).joinToString(" · "),
+                        listOfNotNull(
+                            Library.artistLine(album.artist).ifBlank { null },
+                            album.year.takeIf { it > 0 }?.toString(),
+                        ).joinToString(" · "),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )

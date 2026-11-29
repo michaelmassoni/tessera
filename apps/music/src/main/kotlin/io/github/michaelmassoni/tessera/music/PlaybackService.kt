@@ -38,6 +38,7 @@ import io.github.michaelmassoni.tessera.music.data.LikeStore
 import io.github.michaelmassoni.tessera.music.data.MusicSettings
 import io.github.michaelmassoni.tessera.music.data.PlayHistory
 import io.github.michaelmassoni.tessera.music.engine.BrowseTree
+import io.github.michaelmassoni.tessera.music.engine.Library
 import io.github.michaelmassoni.tessera.music.engine.PlayingFrom
 import io.github.michaelmassoni.tessera.music.engine.QueueOrder
 import io.github.michaelmassoni.tessera.music.engine.SavedItem
@@ -785,7 +786,7 @@ class PlaybackService : MediaLibraryService() {
                     MediaMetadata
                         .Builder()
                         .setTitle(item.title)
-                        .setArtist(item.artist)
+                        .setArtist(Library.artistLine(item.artist).ifEmpty { item.artist })
                         .setAlbumTitle(item.album)
                         .setExtras(
                             Bundle().apply {

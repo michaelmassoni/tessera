@@ -479,3 +479,18 @@ artists, the menu's **Go to artist** opens the same sheet.
 
 Album, artist and playlist grid captions sit inset from the cards' rounded corners, which clipped
 the first letter of the second line.
+
+## Every credited artist is an artist (0.15)
+
+A song crediting several artists (a server joins them, "Lil Baby • Young Thug"; tags use "; " or
+" / ") now counts for each of them in the Artists tab, Android Auto and search: each has a page
+listing their own songs and the ones they feature on, and their albums. A name that also has songs
+of its own shares that artist's page (and id); one that only features gets a page with an id made
+from the name (`Library.trackArtistId`). The combined credit no longer has a page of its own.
+"Album artists" (the Artists tab's chip) is unchanged: albums stay under the artist they're
+credited to.
+
+Everywhere a song's artists are shown (song rows, the mini player, the queue, the notification,
+Android Auto, the widget, album artists in grids and lists) they read "Lil Baby, Young Thug"
+(`Library.artistLine`): the player's media item carries the commas, so every screen that reads it
+agrees. The full player's artists sheet (0.14.5) now links every artist.

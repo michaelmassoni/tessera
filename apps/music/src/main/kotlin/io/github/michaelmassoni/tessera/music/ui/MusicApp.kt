@@ -383,7 +383,9 @@ fun MusicApp(
         }
     val playingArtists =
         remember(playback.songId, playback.artist, library.artists, library.albumArtists) {
-            Library.creditedArtists(library.byId[playback.songId], playback.artist, library.artists, library.albumArtists)
+            // The library song's own credit: the player's is already joined with commas for display.
+            val song = library.byId[playback.songId]
+            Library.creditedArtists(song, song?.artist ?: playback.artist, library.artists, library.albumArtists)
         }
     val playingSource =
         remember(playback.from, library.albums, library.artists, library.albumArtists, library.playlists) {
@@ -877,7 +879,7 @@ internal fun SongList(
             }
         }
         itemsIndexed(songs, key = { _, s -> s.id }) { i, song ->
-            val artist = song.artist.ifBlank { stringResource(R.string.unknown_artist) }
+            val artist = Library.artistLine(song.artist).ifBlank { stringResource(R.string.unknown_artist) }
             val explicit = if (song.explicit) ", " + stringResource(R.string.explicit) else ""
             val current = playingId != 0L && song.id == playingId
             val nowPlaying = if (current) ", " + stringResource(R.string.now_playing) else ""
@@ -964,7 +966,7 @@ private fun AlbumScreen(
     if (albumOptions) {
         SongsOptions(
             title = album.title,
-            subtitle = album.artist.ifBlank { stringResource(R.string.unknown_artist) },
+            subtitle = Library.artistLine(album.artist).ifBlank { stringResource(R.string.unknown_artist) },
             songs = album.songs,
             playlists = playlists,
             actions = actions,
@@ -994,7 +996,10 @@ private fun AlbumScreen(
                             AlbumArt(album.id, size = 200.dp, modifier = Modifier.sharedArt("album-${album.id}"))
                             Text(album.title, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
                             Text(
-                                listOfNotNull(album.artist.ifBlank { null }, album.year.takeIf { it > 0 }?.toString()).joinToString(" · "),
+                                listOfNotNull(
+                                    Library.artistLine(album.artist).ifBlank { null },
+                                    album.year.takeIf { it > 0 }?.toString(),
+                                ).joinToString(" · "),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
