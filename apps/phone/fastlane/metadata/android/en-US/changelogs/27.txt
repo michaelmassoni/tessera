@@ -1,0 +1,1 @@
+TalkBack: each call-back button says which call it's for, and avatar initials aren't read. TalkBack reads the theme choices in Settings as "Light theme" and "Dark theme".

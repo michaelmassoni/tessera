@@ -1,0 +1,1 @@
+TalkBack: Like buttons name their song, and the casting caption isn't read twice. Upcoming lyric lines are easier to read and easier to tap. TalkBack reads the theme choices in Settings as "Light theme" and "Dark theme".

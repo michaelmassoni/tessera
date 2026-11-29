@@ -1,0 +1,1 @@
+TalkBack announces how to show a hidden score instead of saying "tap". TalkBack reads the theme choices in Settings as "Light theme" and "Dark theme".

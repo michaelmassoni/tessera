@@ -71,7 +71,7 @@ many. P3 is nice to have.
 | Item | State | Notes |
 |------|-------|-------|
 | Real-phone pass | Music and Podcasts in Android Auto: ✅ 2026-11-26. Feeds against yarr: ✅ 2026-11-26. Music Cast: ✅. Phone calls: ✅ (experimental label dropped 2026-11-27). MMS sending: ✅ 2026-11-27. Still to do: MMS receiving; Phone call waiting, Bluetooth and proximity. | |
-| Accessibility audit | Partly | TalkBack quick actions done (#147). Since 2026-11-29 every preview is checked by Google's Accessibility Test Framework (`core:testing`; findings in `scripts/accessibility-report.sh`, not failing the build yet). Still to do: fix the findings, then TalkBack order and 200% font by hand on the phone. |
+| Accessibility audit | Partly | TalkBack quick actions done (#147). Every preview is checked by Google's Accessibility Test Framework (`core:testing`); since 2026-11-29 findings fail the build (#190). Still to do: TalkBack order and 200% font by hand on the phone. |
 | material3 | ✅ 1.5.0 stable (2026-11-26) | Was `1.5.0-rc01`. |
 | Compose 1.13 (BOM 2026.11.01) | ✅ 2026-11-26 | compileSdk 37.1. F-Droid recipes need `platforms;android-37.1`. |
 | `androidx.pdf` `1.0.0-beta01` (Files) | Pre-release | Still the newest on 2026-11-29 (no beta02 or stable). Stable when it ships, or accept the beta for Files 1.0 in `decisions.md`. |
@@ -84,9 +84,9 @@ many. P3 is nice to have.
 
 ## Apps
 
-Current versions on 2026-11-29: Calculator 0.4.2, Calendar 0.11.4, Clock 0.10.0, Contacts 0.7.0,
-Feeds 0.4.0, Files 0.8.4, Gallery 0.9.1, Messages 0.11.0, Music 0.15.0, Notes 0.7.0, Phone 0.11.1,
-Podcasts 0.6.0, Recorder 0.3.0, Sports 0.6.3, Tasks 0.6.2, Weather 0.8.5.
+Current versions on 2026-11-30: Authenticator 0.1.1, Calculator 0.4.3, Calendar 0.11.5, Clock 0.10.1,
+Contacts 0.7.1, Feeds 0.4.3, Files 0.8.5, Gallery 0.9.2, Messages 0.11.1, Music 0.15.1, Notes 0.7.1,
+Phone 0.11.2, Podcasts 0.6.1, Recorder 0.3.1, Sports 0.6.4, Tasks 0.6.3, Wallet 0.2.0, Weather 0.8.6.
 
 Every P1 and P2 on this roadmap has shipped (except the real-phone checks above).
 

@@ -1,0 +1,1 @@
+TalkBack: Remove buttons say which field they remove, favourites are marked, and avatar initials aren't read. TalkBack reads the theme choices in Settings as "Light theme" and "Dark theme".

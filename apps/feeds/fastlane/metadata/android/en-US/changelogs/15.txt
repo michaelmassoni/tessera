@@ -1,0 +1,1 @@
+The button at the end of an article says which site it opens ("Continue reading at <site>"). TalkBack reads the theme choices in Settings as "Light theme" and "Dark theme".

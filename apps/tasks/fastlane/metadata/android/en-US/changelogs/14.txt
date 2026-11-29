@@ -1,0 +1,1 @@
+TalkBack: Mark done and Star name their task. TalkBack reads the theme choices in Settings as "Light theme" and "Dark theme".
