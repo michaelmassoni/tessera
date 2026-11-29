@@ -1,0 +1,1 @@
+Open Pixel Camera photos here: an optional setting (Settings > Camera) that opens the photo you just took in Gallery instead of Google Photos. Keep Google Photos installed, and pause it (long-press its icon, Pause app) for the smoothest hand-off.

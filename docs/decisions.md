@@ -4,6 +4,17 @@ Newest first. Each entry records the date, the decision, the reason and its stat
 entries wait for the maintainer's sign-off. Agreed changes to the founding decisions are recorded
 here.
 
+## 2026-11-30: Gallery can take over Pixel Camera's thumbnail (Accepted)
+
+At the maintainer's request. Pixel Camera sends its thumbnail to Google Photos by package name, so no
+intent filter can catch it. Of the known workarounds, a stand-in app under Photos' package name can't
+be installed beside the Pixel's system Photos, and an LSPosed hook needs root, so Gallery 0.10 adds
+the third: an opt-in accessibility service, off until the user turns it on in Android's settings. It
+receives window-change events only (which app and activity is in front), with no window content and
+no network, and acts only on Google Photos (or Android's "paused" notice for it) straight after a
+camera app. Google Photos must stay installed, enabled or paused. Accessibility services are
+powerful, so the spec and the service's description say exactly what it sees. See docs/gallery.md.
+
 ## 2026-11-30: Wallet finds logos on Wikidata (Accepted)
 
 At the maintainer's request, Wallet 0.2 adds card pictures, and a logo found by the shop's name. The
