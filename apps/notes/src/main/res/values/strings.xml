@@ -65,6 +65,9 @@
     <string name="action_labels">Labels</string>
     <string name="action_share">Share</string>
     <string name="action_copy">Make a copy</string>
+    <string name="action_add_image">Add image</string>
+    <string name="action_remove_image">Remove image</string>
+    <string name="image_failed">Couldn\'t add an image</string>
     <string name="action_select_all">Select all</string>
     <string name="action_select">Select</string>
     <string name="export_failed">Couldn\'t save the file</string>
@@ -80,6 +83,10 @@
     <string name="item_hint">List item</string>
     <string name="add_item">Add item</string>
     <string name="remove_item">Remove item</string>
+    <plurals name="image_count">
+        <item quantity="one">%d image</item>
+        <item quantity="other">%d images</item>
+    </plurals>
     <plurals name="checked_items">
         <item quantity="one">%d checked item</item>
         <item quantity="other">%d checked items</item>
