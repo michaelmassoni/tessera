@@ -8,8 +8,8 @@ android {
 
     defaultConfig {
         applicationId = "io.github.michaelmassoni.tessera.music"
-        versionCode = 38
-        versionName = "0.15.0"
+        versionCode = 39
+        versionName = "0.15.1"
     }
 }
 

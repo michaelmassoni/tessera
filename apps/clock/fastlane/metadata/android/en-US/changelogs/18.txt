@@ -1,0 +1,1 @@
+TalkBack: each alarm's switch and each timer's buttons say which alarm or timer they're for, and a stopwatch lap is read as one line. TalkBack reads the theme choices in Settings as "Light theme" and "Dark theme".

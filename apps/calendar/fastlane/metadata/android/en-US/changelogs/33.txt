@@ -1,0 +1,1 @@
+TalkBack: each day offers "New event on <date>", the top bar's button is "Go to today", and all-day events in Schedule say their date. The current-time line runs under events instead of across their text, and other months' days are easier to read. TalkBack reads the theme choices in Settings as "Light theme" and "Dark theme".

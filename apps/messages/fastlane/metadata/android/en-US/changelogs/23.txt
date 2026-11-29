@@ -1,0 +1,1 @@
+TalkBack no longer reads avatar initials. TalkBack reads the theme choices in Settings as "Light theme" and "Dark theme".

@@ -1,0 +1,1 @@
+Tile notes are easier to read. TalkBack reads the theme choices in Settings as "Light theme" and "Dark theme".

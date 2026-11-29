@@ -1,0 +1,1 @@
+JSON exports that start with a byte-order mark now import. TalkBack reads the theme choices in Settings as "Light theme" and "Dark theme".
