@@ -4,6 +4,22 @@ Newest first. Each entry records the date, the decision, the reason and its stat
 entries wait for the maintainer's sign-off. Agreed changes to the founding decisions are recorded
 here.
 
+## 2026-11-29: Authenticator and Wallet join the suite (Accepted)
+
+At the maintainer's request, after the 2026-11-29 review. **Authenticator** replaces Google
+Authenticator: TOTP and HOTP codes, offline, stored encrypted with a key in the Android Keystore,
+in the suite's backups. **Wallet** replaces Google Wallet's loyalty cards and passes: a card's
+barcode shown full-brightness at the till. Neither uses the network. Whether either may use the
+camera to scan a QR code or barcode (Camera was dropped on 2026-11-19, but scanning isn't a
+camera app) is settled in each app's spec before it's built.
+
+## 2026-11-29: Screenshot tests also check accessibility (Accepted)
+
+Every preview's screenshot test also runs Google's Accessibility Test Framework
+(`roborazzi-accessibility-check`, Apache-2.0, test-only) through `core:testing`. Findings are
+written to reports rather than failing the build, because the first run found 69 across 38
+previews; once they're fixed, findings will fail the build.
+
 ## 2026-11-29: Gallery trims videos with Media3 Transformer (Accepted)
 
 The roadmap's video trimming uses `androidx.media3:media3-transformer`, the same Media3 release as

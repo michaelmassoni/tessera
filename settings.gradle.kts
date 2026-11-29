@@ -28,6 +28,7 @@ include(":core:settings")
 include(":core:dav")
 include(":core:cast")
 include(":core:player")
+include(":core:testing")
 
 include(":apps:calculator")
 include(":apps:clock")
