@@ -45,8 +45,9 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -271,17 +272,21 @@ private fun DayColumn(
                 }
             }.semantics {
                 contentDescription = newEventLabel
-                // TalkBack can't tap a time; its double tap starts an event at 9:00 that day.
-                onClick(newEventLabel) {
-                    actions.createAt(
-                        day
-                            .atTime(9, 0)
-                            .atZone(zone)
-                            .toInstant()
-                            .toEpochMilli(),
+                // TalkBack can't tap a time: an action starts an event at 9:00 that day. An action, not a
+                // click, so the whole day isn't announced as one big button.
+                customActions =
+                    listOf(
+                        CustomAccessibilityAction(newEventLabel) {
+                            actions.createAt(
+                                day
+                                    .atTime(9, 0)
+                                    .atZone(zone)
+                                    .toInstant()
+                                    .toEpochMilli(),
+                            )
+                            true
+                        },
                     )
-                    true
-                }
             },
     ) {
         val width = maxWidth

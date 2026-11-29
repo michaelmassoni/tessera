@@ -29,6 +29,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -191,9 +192,19 @@ fun GameCard(
                 status,
             )
         }
+    val scoreHidden = hidden && (game.state == GameState.Live || game.state == GameState.Final)
+    // TalkBack says "double tap to show the score" itself; the description just says it's hidden.
+    val clickLabel = if (scoreHidden) stringResource(R.string.show_score) else null
     Surface(
         onClick = onClick,
-        modifier = modifier.widthIn(max = 640.dp).fillMaxWidth().clearAndSetSemantics { contentDescription = "$league. $description" },
+        modifier =
+            modifier.widthIn(max = 640.dp).fillMaxWidth().clearAndSetSemantics {
+                contentDescription = "$league. $description"
+                onClick(clickLabel) {
+                    onClick()
+                    true
+                }
+            },
         shape = MaterialTheme.shapes.extraLarge,
         color = MaterialTheme.colorScheme.surfaceContainer,
     ) {

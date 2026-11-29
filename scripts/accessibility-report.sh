@@ -22,7 +22,7 @@ mkdir -p "$(dirname "$out")"
             echo "### $(basename "$f" .txt | sed 's/^io\.github\.michaelmassoni\.tessera\.//')"
             echo
             # One finding per line, without the framework's long preamble.
-            { grep -o 'View with bounds: [^.]*\.[^R]*Reported by [A-Za-z.]*' "$f" || true; } | sed 's/^/- /; s/ Reported by com\.google\.android\.apps\.common\.testing\.accessibility\.framework\.checks\./ (/; s/$/)/'
+            { grep -o 'View with bounds: .*Reported by [A-Za-z.]*' "$f" || true; } | sed 's/^/- /; s/ Reported by com\.google\.android\.apps\.common\.testing\.accessibility\.framework\.checks\./ (/; s/$/)/'
         done
     done
 } > "$out"

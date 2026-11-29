@@ -169,7 +169,7 @@ fun FullPlayer(
                                 onClick = { chaptersOpen = true },
                                 label = { Text(stringResource(R.string.chapters)) },
                                 leadingIcon = { Icon(painterResource(DesignR.drawable.ic_view_list), contentDescription = null) },
-                                modifier = Modifier.padding(bottom = 8.dp).minimumInteractiveComponentSize(),
+                                modifier = Modifier.padding(bottom = 8.dp),
                             )
                         }
                         Text(
@@ -179,8 +179,9 @@ fun FullPlayer(
                             textAlign = TextAlign.Center,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
+                            // A link to the show: at least 48 dp tall to tap.
                             modifier =
-                                Modifier.clickable(enabled = show != null) {
+                                Modifier.minimumInteractiveComponentSize().clickable(enabled = show != null) {
                                     onClose()
                                     show?.let { onOpenShow(it.id) }
                                 },

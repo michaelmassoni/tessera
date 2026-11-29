@@ -22,9 +22,11 @@ import java.io.File
 /**
  * Roborazzi's preview tester, plus Google's Accessibility Test Framework on every preview: after
  * the screenshot, the screen is checked for touch targets under 48 dp, missing labels, low
- * contrast and the like. Findings don't fail the build (yet): each preview's go to
- * `build/reports/accessibility/<preview>.txt`, the list the accessibility pass works from
- * (CLAUDE.md, Build and quality). A preview with none leaves no file.
+ * contrast and the like. A finding fails the preview's test, and is written to
+ * `build/reports/accessibility/<preview>.txt` (`scripts/accessibility-report.sh` lists them all).
+ * A module can accept a finding it can't fix in `accessibility-exceptions.txt`: one per line,
+ * `<preview> <check>` (the preview's name and the check's class, as the report shows them) and the
+ * reason after a `#`. Keep the list short; every entry needs its reason.
  */
 @OptIn(ExperimentalRoborazziApi::class, ExperimentalTestApi::class)
 class AccessibilityPreviewTester : ComposePreviewTester<AndroidPreviewJUnit4TestParameter> {
@@ -45,6 +47,12 @@ class AccessibilityPreviewTester : ComposePreviewTester<AndroidPreviewJUnit4Test
         val report = File(System.getProperty("user.dir"), "build/reports/accessibility/$name.txt")
         report.delete()
         val findings = mutableListOf<String>()
+        // The checks this module accepts for this preview (accessibility-exceptions.txt).
+        val accepted =
+            exceptions
+                .filter { (preview, _) -> name.contains(preview) }
+                .map { (_, check) -> check }
+                .toSet()
         try {
             // Drawn in a test of its own: the screenshot tester draws the preview its own way.
             runComposeUiTest {
@@ -55,7 +63,7 @@ class AccessibilityPreviewTester : ComposePreviewTester<AndroidPreviewJUnit4Test
                     try {
                         roots[i].checkRoboAccessibility(
                             RoborazziATFAccessibilityCheckOptions(
-                                checker = RoborazziATFAccessibilityChecker(AccessibilityCheckPreset.LATEST, NotTextContrastProblems),
+                                checker = RoborazziATFAccessibilityChecker(AccessibilityCheckPreset.LATEST, Suppressed(accepted)),
                                 failureLevel = RoborazziATFAccessibilityChecker.CheckLevel.Warning,
                             ),
                         )
@@ -71,11 +79,37 @@ class AccessibilityPreviewTester : ComposePreviewTester<AndroidPreviewJUnit4Test
         if (findings.isNotEmpty()) {
             report.parentFile?.mkdirs()
             report.writeText(findings.joinToString("\n\n"))
+            throw AssertionError("Accessibility findings in $name (CLAUDE.md, Build and quality):\n" + findings.joinToString("\n\n"))
         }
     }
 
     private companion object {
         const val MAX_NAME = 180
+
+        /** `<preview> <check>` pairs from the module's accessibility-exceptions.txt. */
+        val exceptions: List<Pair<String, String>> by lazy {
+            val file = File(System.getProperty("user.dir"), "accessibility-exceptions.txt")
+            if (!file.isFile) return@lazy emptyList()
+            file
+                .readLines()
+                .map { it.substringBefore('#').trim() }
+                .filter { it.isNotEmpty() }
+                .map { line -> line.split(Regex("\\s+")).let { it[0] to it.getOrElse(1) { "" } } }
+        }
+    }
+}
+
+/** What isn't reported: [NotTextContrastProblems], and the checks a module accepts for a preview. */
+private class Suppressed(
+    private val accepted: Set<String>,
+) : BaseMatcher<AccessibilityViewCheckResult>() {
+    override fun matches(item: Any?): Boolean {
+        val result = item as? AccessibilityViewCheckResult ?: return false
+        return NotTextContrastProblems.matches(result) || result.sourceCheckClass.simpleName in accepted
+    }
+
+    override fun describeTo(description: Description) {
+        description.appendText("suppressed findings")
     }
 }
 

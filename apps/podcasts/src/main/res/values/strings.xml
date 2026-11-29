@@ -18,7 +18,6 @@
     <string name="home_empty_title">Nothing here yet</string>
     <string name="home_empty_text">Follow shows to see their new episodes here</string>
     <string name="find_podcasts">Find podcasts</string>
-    <string name="reorder">Reorder</string>
     <string name="reorder_episode">Reorder %1$s</string>
     <string name="move_up">Move up</string>
     <string name="move_down">Move down</string>

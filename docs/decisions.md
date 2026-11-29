@@ -19,6 +19,12 @@ Other rules the pass settled: repeated buttons in a list name their item ("Play 
 "Mark <task> done"); a caption that repeats a button's label is hidden from TalkBack; empty text
 isn't left for TalkBack to land on; faded text stays at 4.5:1; avatar initials are decoration.
 
+With the list empty, findings now fail the build. A module accepts what it can't fix in
+`accessibility-exceptions.txt`, each with its reason. The first: Calendar's event grid, where a
+block's size is the event's length and its share of overlapping time (a 30-minute event, two
+overlapping events in a phone's week column), as in Google Calendar; every event is also a
+full-size row in Schedule and the day sheet.
+
 ## 2026-11-29: Wallet, core:barcode and card colours (Accepted)
 
 Wallet 0.1 (docs/wallet.md) as built:

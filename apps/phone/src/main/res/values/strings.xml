@@ -13,7 +13,6 @@
     <string name="empty_favourites">Star contacts to see them here</string>
     <string name="empty_recents">No recent calls</string>
     <string name="unknown_number">Unknown number</string>
-    <string name="call_back">Call %1$s</string>
     <string name="call_back_from">Call %1$s, from the %2$s call</string>
     <string name="call">Call</string>
     <string name="delete_digit">Delete</string>
