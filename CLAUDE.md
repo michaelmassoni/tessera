@@ -27,6 +27,7 @@ core/design       TesseraTheme (MaterialExpressiveTheme + dynamic color), shared
 core/settings     settings screen, theme and icon settings, theme sync between apps
 core/cast         casting to Chromecasts and TVs without Play Services (Music, Podcasts)
 core/player       the player UI Music and Podcasts share: full-player sheet, output row, smooth progress
+core/testing      test-only: the preview tester that adds accessibility checks to screenshot tests
 scripts/          launcher-icons.sh (generates Colour/Light/Dark launcher icons), fastlane-images.sh and
                   fdroid-metadata.sh (F-Droid store listings and recipes; docs/fdroid.md)
 apps/<name>       one application module per app, package io.github.michaelmassoni.tessera.<name>
@@ -56,6 +57,11 @@ docs/decisions.md dated decision log
   and use `TesseraTheme(dynamicColor = false)`. Goldens live in `<module>/screenshots/` and are
   committed. After an intended UI change, run `./gradlew recordRoborazziDebug`, **look at the
   new images**, and commit them. Diffs from a failing run are in `build/outputs/roborazzi/`.
+- **Accessibility checks:** the same tests run Google's Accessibility Test Framework on every
+  preview (`core:testing`, `AccessibilityPreviewTester`): touch targets, labels, contrast, duplicate
+  descriptions. Findings don't fail the build yet; they land in `<module>/build/reports/accessibility/`,
+  and `scripts/accessibility-report.sh` lists them all in `build/reports/accessibility.md`. Don't add
+  new ones.
 - **Release signing** comes only from environment variables: `TESSERA_KEYSTORE_FILE`,
   `TESSERA_KEYSTORE_PASSWORD`, `TESSERA_KEY_ALIAS`, `TESSERA_KEY_PASSWORD`. Without them,
   release APKs are unsigned, which is what F-Droid wants. Never commit a keystore.
@@ -146,5 +152,6 @@ gitignored.
 7. Recorder (added 2026-11-23 at the maintainer's request)
 8. Feeds (added 2026-11-26 at the maintainer's request)
 9. Podcasts (added 2026-11-25 at the maintainer's request)
+10. Authenticator, then Wallet (added 2026-11-29 at the maintainer's request)
 
 Out of scope: Keyboard, Launcher and Camera (dropped 2026-11-19, see docs/decisions.md), Maps, cloud Photos and Gmail-style services (no offline equivalent).

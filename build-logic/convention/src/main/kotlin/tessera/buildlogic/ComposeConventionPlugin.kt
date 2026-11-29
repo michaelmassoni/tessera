@@ -31,6 +31,10 @@ class ComposeConventionPlugin : Plugin<Project> {
                     enable.set(true)
                     packages.set(provider { listOf(requireNotNull(android.namespace)) })
                     includePrivatePreviews.set(true)
+                    // Screenshots plus accessibility checks on each preview (core:testing).
+                    testerQualifiedClassName.set("io.github.michaelmassoni.tessera.core.testing.AccessibilityPreviewTester")
+                    // The tester hands scanning to Roborazzi's own, which reads the options above.
+                    useScanOptionParametersInTester.set(true)
                     robolectricConfig.set(
                         mapOf(
                             "sdk" to "[${libs.version("sdk-target")}]",
@@ -57,6 +61,7 @@ class ComposeConventionPlugin : Plugin<Project> {
                 "testImplementation"(libs.library("roborazzi-junit-rule"))
                 "testImplementation"(libs.library("roborazzi-compose-preview-scanner-support"))
                 "testImplementation"(libs.library("composable-preview-scanner"))
+                "testImplementation"(project(":core:testing"))
             }
         }
 }

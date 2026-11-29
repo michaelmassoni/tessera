@@ -1,26 +1,34 @@
 # Roadmap to 1.0
 
-Written 2026-11-26 from each app's spec and a check of the code; updated 2026-11-27. It replaces
+Written 2026-11-26 from each app's spec and a check of the code; updated 2026-11-27 and 2026-11-29. It replaces
 [feature-gaps.md](feature-gaps.md) (2026-11-19/20), which is kept as a record. Strike items
 through when they ship, with the version.
 
 ## Next session: still to do
 
-Features the maintainer asked for on 2026-11-27 that haven't been built yet, in this order:
+The 2026-11-27 list shipped on 2026-11-29: ~~Feeds swipe between articles~~ (0.4.0),
+~~Recorder trim~~ (0.3.0), ~~Notes images~~ (0.7.0), ~~Gallery drag to select~~ (0.7.0),
+~~motion photos~~ (0.8.0), ~~video trimming~~ (0.9.0). The weak spots and additions from the
+2026-11-29 review shipped too: ~~Music: every credited artist is an artist~~ (0.15.0),
+~~`core:player` shared by Music and Podcasts~~ (Podcasts 0.5.5, smooth seek bar),
+~~Podcasts widget and Resume shortcut~~ (0.6.0), ~~app shortcuts~~ (Gallery 0.9.1, Files 0.8.4,
+Phone 0.11.1), ~~automated accessibility checks~~ (`core:testing`, see Suite-wide).
 
-1. **Feeds:** swipe between articles (left and right in the reader, following the list's order
-   and filter).
-2. **Recorder:** trim a recording (pick start and end on the waveform; save as a copy or replace).
-3. **Notes:** images in notes (attach from the photo picker; stored in app storage; shown in the
-   note and in the grid; included in backups).
-4. **Gallery:**
-   - video trimming (Media3 Transformer, saved as a new video);
-   - motion photos: press and hold a photo to play its motion part (the embedded MP4 in Pixel and
-     Samsung motion photos, found through the XMP `MicroVideoOffset` / `GCamera` data);
-   - tap, hold and drag across the grid to select many photos at once.
+Next, in this order:
 
-Each one ships as its own PR and release, as usual (spec section, version bump, changelog, goldens
-checked in both themes, `check`, emulator test).
+1. **New apps (agreed 2026-11-29): Authenticator, then Wallet.** Specs first
+   (`docs/authenticator.md`, `docs/wallet.md`), then the apps.
+2. **Accessibility fixes** from `scripts/accessibility-report.sh` (69 findings in 38 previews on
+   2026-11-29: 34 duplicate TalkBack labels, 20 low-contrast texts, 9 small touch targets, 5
+   unlabelled items, 1 redundant description). Once the list is empty, make findings fail the build.
+3. **Feeds → Podcasts "listen later": waiting on the maintainer.** Feeds doesn't read audio
+   enclosures yet, and Podcasts can't take an episode from another app; every Podcasts episode
+   belongs to a subscribed show. Decide whether "listen later" subscribes to the show or allows
+   one-off episodes in Up Next.
+
+**Needs checking on the maintainer's phone** (the emulator can't decode video): motion photo
+playback (Gallery 0.8.0), trimming a video from the middle (0.9.0, which re-encodes up to the first
+key frame), the Podcasts widget on a home screen.
 
 **Waiting on the maintainer's phone:** MMS receiving (sending works); Phone call waiting,
 Bluetooth and proximity; delivery reports and swipe to answer on a real carrier.
@@ -62,10 +70,10 @@ many. P3 is nice to have.
 | Item | State | Notes |
 |------|-------|-------|
 | Real-phone pass | Music and Podcasts in Android Auto: ✅ 2026-11-26. Feeds against yarr: ✅ 2026-11-26. Music Cast: ✅. Phone calls: ✅ (experimental label dropped 2026-11-27). MMS sending: ✅ 2026-11-27. Still to do: MMS receiving; Phone call waiting, Bluetooth and proximity. | |
-| Accessibility audit | Partly | TalkBack quick actions done (#147). A full pass (TalkBack order, 200% font, touch targets, app by app) is still to do. |
+| Accessibility audit | Partly | TalkBack quick actions done (#147). Since 2026-11-29 every preview is checked by Google's Accessibility Test Framework (`core:testing`; findings in `scripts/accessibility-report.sh`, not failing the build yet). Still to do: fix the findings, then TalkBack order and 200% font by hand on the phone. |
 | material3 | ✅ 1.5.0 stable (2026-11-26) | Was `1.5.0-rc01`. |
 | Compose 1.13 (BOM 2026.11.01) | ✅ 2026-11-26 | compileSdk 37.1. F-Droid recipes need `platforms;android-37.1`. |
-| `androidx.pdf` `1.0.0-beta01` (Files) | Pre-release | Stable when it ships, or accept the beta for Files 1.0 in `decisions.md`. |
+| `androidx.pdf` `1.0.0-beta01` (Files) | Pre-release | Still the newest on 2026-11-29 (no beta02 or stable). Stable when it ships, or accept the beta for Files 1.0 in `decisions.md`. |
 | Final icons | Commissioned | `scripts/launcher-icons.sh` turns each glyph into the Colour, Light, Dark and monochrome icons. |
 | Baseline profiles | On hold | Decided 2026-11-27. |
 | F-Droid submission | Ready, waiting | About 2027-02-19 (see above). |
@@ -75,9 +83,9 @@ many. P3 is nice to have.
 
 ## Apps
 
-Current versions on 2026-11-27: Calculator 0.4.2, Calendar 0.11.4, Clock 0.10.0, Contacts 0.7.0,
-Feeds 0.3.7, Files 0.8.3, Gallery 0.6.5, Messages 0.11.0, Music 0.14.4, Notes 0.6.3, Phone 0.11.0,
-Podcasts 0.5.4, Recorder 0.2.5, Sports 0.6.3, Tasks 0.6.2, Weather 0.8.5.
+Current versions on 2026-11-29: Calculator 0.4.2, Calendar 0.11.4, Clock 0.10.0, Contacts 0.7.0,
+Feeds 0.4.0, Files 0.8.4, Gallery 0.9.1, Messages 0.11.0, Music 0.15.0, Notes 0.7.0, Phone 0.11.1,
+Podcasts 0.6.0, Recorder 0.3.0, Sports 0.6.3, Tasks 0.6.2, Weather 0.8.5.
 
 Every P1 and P2 on this roadmap has shipped (except the real-phone checks above).
 
@@ -87,22 +95,22 @@ Every P1 and P2 on this roadmap has shipped (except the real-phone checks above)
 | Clock | ~~gradual alarm volume~~ (0.7), ~~New alarm shortcut~~ (0.10), ~~tiles~~ | |
 | Weather | Complete for its spec. Radar stays out (no free source). | |
 | Sports | Complete for its spec. WNBL has no source. | |
-| Recorder | | Trim a recording |
+| Recorder | ~~trim a recording~~ (0.3) | |
 | Tasks | Complete for daily and medication use. | |
 | Music | ~~Genres~~ (0.13; Folders removed in 0.13.2 at the maintainer's request), ~~offline downloads~~ (0.14), liked hearts, swipe the album art to skip | |
 | Calendar | ~~search events~~ (0.10) | |
 | Files | ~~background copies and moves, zip, bookmarks~~ (0.7), archives open in Files (0.8) | |
 | Podcasts | ~~new-episode notifications~~ (0.5) | |
-| Feeds | Works against yarr. | Swipe between articles |
-| Notes | ~~links, colours, reminders~~ (0.5) | Images |
+| Feeds | Works against yarr. ~~Swipe between articles~~ (0.4) | Listen later in Podcasts (waiting on the maintainer) |
+| Notes | ~~links, colours, reminders~~ (0.5), ~~images~~ (0.7) | |
 | Contacts | ~~photos, merge duplicates, several addresses~~ (0.5), ~~share as a QR code~~ (0.7) | |
-| Gallery | ~~search~~ (0.6) | Video trimming, motion photos, drag to select |
+| Gallery | ~~search~~ (0.6), ~~drag to select~~ (0.7), ~~motion photos~~ (0.8), ~~video trimming~~ (0.9), ~~shortcuts~~ (0.9.1) | Motion photos and mid-video trims on a real phone |
 | Messages | ~~search inside messages, contact photos~~ (0.7), ~~links~~ (0.9), ~~retry a failed SMS, delivery reports, select part of a message~~ (0.11) | MMS receiving on a real phone. RCS is out of scope (no open API). |
 | Phone | ~~recents search, reply with message, dual SIM~~ (0.9), ~~copy and paste~~ (0.10), ~~swipe to answer~~ (0.11) | Real-phone: call waiting, Bluetooth, proximity |
 
 ## Order
 
-1. **Next session list** above: Feeds, Recorder, Notes, Gallery.
+1. **Next session list** above: Authenticator, Wallet, accessibility fixes.
 2. **Real-phone checks:** MMS receiving; Phone call waiting, Bluetooth and proximity.
 3. **Suite polish:** full accessibility audit.
 4. **1.0 gate:** `androidx.pdf` stable (or the exception), final icons, F-Droid submission (about
