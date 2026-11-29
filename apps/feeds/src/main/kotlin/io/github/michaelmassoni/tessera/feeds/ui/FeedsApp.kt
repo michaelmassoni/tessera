@@ -187,6 +187,7 @@ fun FeedsApp(
                                 onOpen = ::open,
                                 onKeep = { keep = keep + it },
                                 openDrawer = openDrawer,
+                                onManage = { managing = true },
                                 modifier = Modifier.width(LIST_WIDTH),
                             )
                         }
@@ -208,7 +209,15 @@ fun FeedsApp(
 
                 else -> {
                     saveable.SaveableStateProvider(LIST_KEY) {
-                        ArticleList(state, actions, keep, onOpen = ::open, onKeep = { keep = keep + it }, openDrawer = openDrawer)
+                        ArticleList(
+                            state,
+                            actions,
+                            keep,
+                            onOpen = ::open,
+                            onKeep = { keep = keep + it },
+                            openDrawer = openDrawer,
+                            onManage = { managing = true },
+                        )
                     }
                 }
             }
@@ -340,6 +349,7 @@ private fun ArticleList(
     onOpen: (id: String, order: List<String>) -> Unit,
     onKeep: (Set<String>) -> Unit,
     openDrawer: (() -> Unit)?,
+    onManage: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val data = state.data
@@ -387,6 +397,13 @@ private fun ArticleList(
                         IconButton(onClick = { searching = true }) {
                             Icon(painterResource(DesignR.drawable.ic_search), contentDescription = stringResource(R.string.search))
                         }
+                        // Also in the drawer, but here they're one tap away.
+                        IconButton(onClick = onManage) {
+                            Icon(painterResource(DesignR.drawable.ic_tune), contentDescription = stringResource(R.string.manage_feeds))
+                        }
+                        IconButton(onClick = actions::openSettings) {
+                            Icon(painterResource(DesignR.drawable.ic_settings), contentDescription = stringResource(R.string.settings))
+                        }
                         IconButton(onClick = { menu = true }) {
                             Icon(painterResource(DesignR.drawable.ic_more_vert), contentDescription = stringResource(R.string.more))
                         }
@@ -415,13 +432,6 @@ private fun ArticleList(
                                 onClick = {
                                     menu = false
                                     actions.refresh()
-                                },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.settings)) },
-                                onClick = {
-                                    menu = false
-                                    actions.openSettings()
                                 },
                             )
                         }
