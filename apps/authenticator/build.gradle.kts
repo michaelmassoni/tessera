@@ -15,11 +15,6 @@ android {
 
 dependencies {
     implementation(libs.kotlinx.serialization.json)
-    // Scanning QR codes: CameraX's Compose viewfinder and ZXing (pure Java, Apache-2.0) to read
-    // them and draw an account's QR code (docs/decisions.md).
-    implementation(libs.camera.core)
-    implementation(libs.camera.camera2)
-    implementation(libs.camera.lifecycle)
-    implementation(libs.camera.compose)
-    implementation(libs.zxing.core)
+    // Scanning and drawing QR codes (CameraX and ZXing; docs/decisions.md).
+    implementation(project(":core:barcode"))
 }

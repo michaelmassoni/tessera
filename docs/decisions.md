@@ -4,6 +4,32 @@ Newest first. Each entry records the date, the decision, the reason and its stat
 entries wait for the maintainer's sign-off. Agreed changes to the founding decisions are recorded
 here.
 
+## 2026-11-29: Wallet, core:barcode and card colours (Accepted)
+
+Wallet 0.1 (docs/wallet.md) as built:
+
+- **core:barcode:** the second app to scan moved Authenticator's scanner (CameraX viewfinder, ZXing
+  reading from camera frames and pictures, the scan screen with its camera permission) and
+  Contacts' QR drawing into a shared module, as the 2026-11-29 Authenticator entry planned. It reads
+  and draws every ZXing type, turns camera frames upright so level bar codes read, keeps Codabar's
+  start and stop letters, and draws codes on whole pixels so stacked codes (PDF417) have no seams.
+  Authenticator and Contacts use it unchanged in behaviour.
+- **CSV** moved from Authenticator into `core:settings` (`Csv`), which Wallet's Catima import and
+  export also use.
+- **Card colours:** a pass's or Catima card's own colour is the issuer's brand, so it's drawn as
+  is, with black or white text, whichever has more contrast (WCAG). This is a third exception to
+  "don't hard-code colours" (CLAUDE.md). Cards without one take a theme container colour.
+- **Storage:** plain JSON in the app's files, in the suite backup. Loyalty numbers aren't secrets
+  (they're printed on the card), so no Keystore sealing; Android's cloud backup stays off as in the
+  other apps.
+- **"Add to Google Wallet" links** are read without checking the JWT's signature (that needs
+  Google's keys over the network, and Wallet has no network permission). Links that only name a
+  pass held on Google's servers are explained, not fetched.
+- **Google Wallet Takeout** isn't read: its format is unconfirmed. Moving cards one by one by
+  screenshot works today; a Takeout importer waits for a sample export from the maintainer.
+- **Catima's password-protected exports** (zip AES) aren't read in 0.1; Java's zip reader refuses
+  them and Wallet asks for an export without a password.
+
 ## 2026-11-29: Authenticator scans with CameraX and ZXing; its backups carry the keys unsealed (Accepted)
 
 Authenticator 0.1 (docs/authenticator.md) as built:

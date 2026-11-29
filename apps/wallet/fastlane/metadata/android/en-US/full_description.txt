@@ -1,0 +1,11 @@
+Your loyalty cards, tickets and passes, ready at the till, with no account, no cloud and no network.
+
+* Scan a card's barcode with the camera, pick a picture of one, or type the number
+* Opens "Add to Google Wallet" links and Apple Wallet passes (.pkpass) from email and the web
+* Moves over from Google Wallet one card at a time: screenshot the card, then choose the picture
+* Imports and exports Catima's format
+* QR, Aztec, Data Matrix, PDF417, Code 128, Code 39, Code 93, Codabar, EAN, UPC and ITF barcodes
+* Full brightness while a card is open, so the till reads it first time
+* Star the cards you use most; the ones you open come first
+
+Part of Tessera, a suite of free apps that replace Google's defaults with Material 3 Expressive design, dynamic colour and dark mode. No ads, no tracking, no Google services. Licensed under GPL-3.0.

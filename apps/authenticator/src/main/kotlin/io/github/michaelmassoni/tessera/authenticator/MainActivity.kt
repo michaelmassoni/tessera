@@ -21,17 +21,18 @@ import androidx.compose.runtime.setValue
 import androidx.core.content.IntentCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import com.google.zxing.BarcodeFormat
 import io.github.michaelmassoni.tessera.authenticator.data.Security
 import io.github.michaelmassoni.tessera.authenticator.data.Unlock
 import io.github.michaelmassoni.tessera.authenticator.engine.Account
 import io.github.michaelmassoni.tessera.authenticator.engine.Accounts
 import io.github.michaelmassoni.tessera.authenticator.engine.OtpUri
 import io.github.michaelmassoni.tessera.authenticator.engine.Scans
-import io.github.michaelmassoni.tessera.authenticator.scan.CameraScanner
-import io.github.michaelmassoni.tessera.authenticator.scan.QrReader
 import io.github.michaelmassoni.tessera.authenticator.ui.AuthActions
 import io.github.michaelmassoni.tessera.authenticator.ui.AuthenticatorApp
 import io.github.michaelmassoni.tessera.authenticator.ui.LockScreen
+import io.github.michaelmassoni.tessera.core.barcode.BarcodeReader
+import io.github.michaelmassoni.tessera.core.barcode.CameraScanner
 import io.github.michaelmassoni.tessera.core.settings.SetupGate
 import io.github.michaelmassoni.tessera.core.settings.SetupSpec
 import io.github.michaelmassoni.tessera.core.settings.setTesseraContent
@@ -80,7 +81,7 @@ class MainActivity : ComponentActivity() {
                         state = state,
                         actions = actions,
                         snackbar = snackbar,
-                        scanner = { CameraScanner(it) },
+                        scanner = { CameraScanner(it, QR_ONLY) },
                         microsoft = microsoft,
                         onMicrosoftSeen = { microsoft = false },
                         scanRequests = scanRequests,
@@ -153,7 +154,7 @@ class MainActivity : ComponentActivity() {
 
     private fun readImage(uri: Uri) {
         lifecycleScope.launch {
-            val texts = withContext(Dispatchers.Default) { QrReader.fromImage(this@MainActivity, uri) }
+            val texts = withContext(Dispatchers.Default) { BarcodeReader.fromImage(this@MainActivity, uri, QR_ONLY).map { it.text } }
             if (texts.isEmpty()) snackbar.showSnackbar(getString(R.string.no_qr_found)) else addScanned(texts)
         }
     }
@@ -248,6 +249,7 @@ class MainActivity : ComponentActivity() {
     companion object {
         /** From the launcher shortcut: open the scanner. */
         const val ACTION_SCAN = "io.github.michaelmassoni.tessera.authenticator.SCAN"
+        private val QR_ONLY = setOf(BarcodeFormat.QR_CODE)
         private const val STATE_LOCKED = "locked"
         private const val EXTRA_IS_SENSITIVE = "android.content.extra.IS_SENSITIVE"
     }

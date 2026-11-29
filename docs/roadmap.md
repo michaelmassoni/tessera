@@ -17,7 +17,8 @@ Phone 0.11.1), ~~automated accessibility checks~~ (`core:testing`, see Suite-wid
 Next, in this order:
 
 1. **New apps (agreed 2026-11-29): Authenticator, then Wallet.** Specs first
-   (`docs/authenticator.md`, `docs/wallet.md`), then the apps. Authenticator 0.1 done 2026-11-29; Wallet next.
+   (`docs/authenticator.md`, `docs/wallet.md`), then the apps. Authenticator 0.1 and Wallet 0.1 done
+   2026-11-29. Wallet waits on a Google Wallet Takeout sample for a Takeout importer.
 2. **Accessibility fixes** from `scripts/accessibility-report.sh` (69 findings in 38 previews on
    2026-11-29: 34 duplicate TalkBack labels, 20 low-contrast texts, 9 small touch targets, 5
    unlabelled items, 1 redundant description). Once the list is empty, make findings fail the build.

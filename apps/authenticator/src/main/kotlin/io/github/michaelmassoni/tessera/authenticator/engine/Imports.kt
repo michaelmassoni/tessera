@@ -1,5 +1,6 @@
 package io.github.michaelmassoni.tessera.authenticator.engine
 
+import io.github.michaelmassoni.tessera.core.settings.Csv
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -64,7 +65,7 @@ object Imports {
         newId: () -> String = { UUID.randomUUID().toString() },
     ): Imported {
         val ctx = Ctx(now, newId)
-        val root = runCatching { json.parseToJsonElement(text.trim().removePrefix("")) }.getOrNull()
+        val root = runCatching { json.parseToJsonElement(text.trim().removePrefix("\uFEFF")) }.getOrNull()
         val result =
             when {
                 root is JsonObject && "db" in root && "header" in root -> aegis(root, password, ctx)
@@ -393,49 +394,4 @@ object Imports {
     private val JsonElement?.int get() = (this as? JsonPrimitive)?.intOrNull
     private val JsonElement?.long get() = (this as? JsonPrimitive)?.longOrNull
     private val JsonElement?.bool get() = (this as? JsonPrimitive)?.booleanOrNull
-}
-
-/** Enough CSV for exports: quoted fields, doubled quotes, commas and newlines inside quotes. */
-object Csv {
-    fun parse(text: String): List<List<String>> {
-        val rows = mutableListOf<List<String>>()
-        var row = mutableListOf<String>()
-        val field = StringBuilder()
-        var quoted = false
-        var i = 0
-        while (i < text.length) {
-            val c = text[i]
-            when {
-                quoted && c == '"' && text.getOrNull(i + 1) == '"' -> {
-                    field.append('"')
-                    i++
-                }
-
-                c == '"' -> {
-                    quoted = !quoted
-                }
-
-                !quoted && c == ',' -> {
-                    row += field.toString()
-                    field.clear()
-                }
-
-                !quoted && (c == '\n' || c == '\r') -> {
-                    if (c == '\r' && text.getOrNull(i + 1) == '\n') i++
-                    row += field.toString()
-                    field.clear()
-                    if (row.any { it.isNotEmpty() }) rows += row
-                    row = mutableListOf()
-                }
-
-                else -> {
-                    field.append(c)
-                }
-            }
-            i++
-        }
-        row += field.toString()
-        if (row.any { it.isNotEmpty() }) rows += row
-        return rows
-    }
 }

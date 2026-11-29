@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="barcode_viewfinder">Camera view</string>
+    <string name="barcode_torch_on">Turn on torch</string>
+    <string name="barcode_torch_off">Turn off torch</string>
+    <string name="barcode_back">Back</string>
+    <string name="barcode_camera_needed">Scanning needs the camera</string>
+    <string name="barcode_allow_camera">Allow camera</string>
+    <string name="barcode_open_settings">Open settings</string>
+</resources>

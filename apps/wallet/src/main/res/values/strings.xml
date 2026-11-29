@@ -1,0 +1,150 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Wallet</string>
+
+    <!-- Cards -->
+    <string name="search_hint">Search cards</string>
+    <string name="settings">Settings</string>
+    <string name="add_card">Add card</string>
+    <string name="close_menu">Close menu</string>
+    <string name="scan_barcode">Scan barcode</string>
+    <string name="choose_picture">Choose picture</string>
+    <string name="enter_manually">Enter manually</string>
+    <string name="empty_title">No cards yet</string>
+    <string name="empty_text">Add a loyalty card by scanning its barcode, choosing a picture of it, or typing its number.</string>
+    <string name="no_matches">No matching cards</string>
+    <string name="starred">Starred</string>
+    <string name="choose_card">Choose a card</string>
+
+    <!-- Card -->
+    <string name="back">Back</string>
+    <string name="star">Star</string>
+    <string name="unstar">Remove star</string>
+    <string name="edit">Edit</string>
+    <string name="more_options">More options</string>
+    <string name="delete">Delete</string>
+    <string name="delete_title">Delete %1$s?</string>
+    <string name="delete_text">The card is removed from this phone. The shop keeps your membership.</string>
+    <string name="cancel">Cancel</string>
+    <string name="barcode_of">Barcode for %1$s, %2$s</string>
+    <string name="copy_number">copy the number</string>
+    <string name="copied">Copied</string>
+    <string name="expiry">Expires</string>
+    <string name="expiry_none">Doesn\'t expire</string>
+    <string name="note">Note</string>
+
+    <!-- Edit -->
+    <string name="new_card">New card</string>
+    <string name="edit_card">Edit card</string>
+    <string name="card_name">Name</string>
+    <string name="card_name_hint">The shop or programme</string>
+    <string name="card_number">Card number</string>
+    <string name="barcode_type">Barcode type</string>
+    <string name="number_shown">Number shown</string>
+    <string name="number_shown_hint">Printed under the barcode, if it differs from the card number</string>
+    <string name="colour">Colour</string>
+    <string name="colour_theme">Theme colour</string>
+    <string name="colour_own">Own colour</string>
+    <string name="clear">Clear</string>
+    <string name="ok">OK</string>
+    <string name="add">Add</string>
+    <string name="save">Save</string>
+    <string name="problem_no_name">Give the card a name</string>
+    <string name="problem_no_number">Enter the card number</string>
+    <string name="problem_digits">%1$s takes digits only</string>
+    <string name="problem_length">Digits needed for %1$s: %2$d or %3$d</string>
+    <string name="problem_odd">%1$s takes an even number of digits</string>
+    <string name="problem_cant_draw">This number can\'t be shown as %1$s. Choose another barcode type or No barcode.</string>
+
+    <!-- Barcode types -->
+    <string name="format_none">No barcode</string>
+    <string name="format_qr">QR code</string>
+    <string name="format_aztec">Aztec</string>
+    <string name="format_data_matrix">Data Matrix</string>
+    <string name="format_pdf417">PDF417</string>
+    <string name="format_code128">Code 128</string>
+    <string name="format_code39">Code 39</string>
+    <string name="format_code93">Code 93</string>
+    <string name="format_codabar">Codabar</string>
+    <string name="format_ean13">EAN-13</string>
+    <string name="format_ean8">EAN-8</string>
+    <string name="format_upca">UPC-A</string>
+    <string name="format_upce">UPC-E</string>
+    <string name="format_itf">ITF</string>
+
+    <!-- Pass details Wallet labels itself -->
+    <string name="field_member">Member</string>
+    <string name="field_points">Points</string>
+    <string name="field_balance">Balance</string>
+    <string name="field_card_number">Card number</string>
+    <string name="field_pin">PIN</string>
+    <string name="field_provider">From</string>
+    <string name="field_venue">Venue</string>
+    <string name="field_section">Section</string>
+    <string name="field_row">Row</string>
+    <string name="field_seat">Seat</string>
+    <string name="field_gate">Gate</string>
+    <string name="field_holder">Ticket holder</string>
+    <string name="field_passenger">Passenger</string>
+    <string name="field_boarding">Boarding group</string>
+    <string name="field_confirmation">Booking reference</string>
+    <string name="field_from">Departs</string>
+    <string name="field_to">Arrives</string>
+
+    <!-- Scan -->
+    <string name="scan_hint">Point at the card\'s barcode</string>
+    <string name="camera_needed_text">Allow the camera, or add the card another way.</string>
+    <string name="no_barcode_found">No barcode found in that picture</string>
+
+    <!-- Links and passes -->
+    <plurals name="add_passes_title">
+        <item quantity="one">Add this pass?</item>
+        <item quantity="other">Add %1$d passes?</item>
+    </plurals>
+    <plurals name="some_on_server">
+        <item quantity="one">1 more pass is kept on Google\'s servers and can\'t be added.</item>
+        <item quantity="other">%1$d more passes are kept on Google\'s servers and can\'t be added.</item>
+    </plurals>
+    <string name="on_server_title">This pass is kept by Google</string>
+    <string name="on_server_text">The link only names a pass stored on Google\'s servers, so Wallet can\'t read it. Ask the issuer for the card number or an Apple Wallet pass, or open the pass in Google Wallet, take a screenshot and use Choose picture.</string>
+    <string name="no_link">No Google Wallet link found</string>
+    <string name="link_unreadable">That Google Wallet link can\'t be read</string>
+    <string name="pass_unreadable">That pass can\'t be read</string>
+    <string name="added_card">Added %1$s</string>
+    <plurals name="added_cards">
+        <item quantity="one">Added %1$d card</item>
+        <item quantity="other">Added %1$d cards</item>
+    </plurals>
+    <string name="already_added">Already in Wallet</string>
+    <string name="save_failed">Couldn\'t save. Try again.</string>
+
+    <!-- Settings -->
+    <string name="settings_display">Display</string>
+    <string name="settings_brighten">Brighten screen for barcodes</string>
+    <string name="settings_brighten_summary">Full brightness while a card is open, so tills can read it</string>
+    <string name="settings_brighten_on">Brightens for barcodes</string>
+    <string name="settings_brighten_off">Normal brightness</string>
+    <string name="settings_links">Open Google Wallet links</string>
+    <string name="settings_links_summary">Let Wallet open \"Add to Google Wallet\" links: in Open by default, add pay.google.com</string>
+    <string name="import_cards">Import cards</string>
+    <string name="import_summary">From a Catima export (.zip or .csv) or Apple Wallet passes (.pkpass)</string>
+    <string name="export_cards">Export cards</string>
+    <string name="export_summary">As a Catima export, which Catima and Wallet can import</string>
+    <string name="export_file_name">Wallet cards.zip</string>
+    <string name="export_failed">Couldn\'t export. Try again.</string>
+    <string name="import_failed">That file can\'t be read</string>
+    <string name="import_encrypted">Password-protected exports can\'t be read yet. Export from Catima again without a password.</string>
+    <string name="import_nothing">No cards in that file</string>
+    <plurals name="imported">
+        <item quantity="one">Imported %1$d card</item>
+        <item quantity="other">Imported %1$d cards</item>
+    </plurals>
+    <plurals name="imported_skipped">
+        <item quantity="one">Imported %1$d, skipped %2$d already here</item>
+        <item quantity="other">Imported %1$d, skipped %2$d already here</item>
+    </plurals>
+    <plurals name="exported">
+        <item quantity="one">Exported %1$d card</item>
+        <item quantity="other">Exported %1$d cards</item>
+    </plurals>
+</resources>
