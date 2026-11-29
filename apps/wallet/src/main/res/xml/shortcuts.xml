@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Long-press the app icon: "Scan barcode". -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_scan"
+        android:shortcutId="scan"
+        android:shortcutShortLabel="@string/scan_barcode">
+        <intent
+            android:action="io.github.michaelmassoni.tessera.wallet.SCAN"
+            android:targetClass="io.github.michaelmassoni.tessera.wallet.MainActivity"
+            android:targetPackage="io.github.michaelmassoni.tessera.wallet" />
+    </shortcut>
+</shortcuts>

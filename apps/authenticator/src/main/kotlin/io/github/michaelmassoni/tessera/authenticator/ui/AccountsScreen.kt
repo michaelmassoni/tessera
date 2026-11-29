@@ -63,6 +63,7 @@ import io.github.michaelmassoni.tessera.authenticator.engine.Otp
 import io.github.michaelmassoni.tessera.authenticator.engine.OtpType
 import io.github.michaelmassoni.tessera.authenticator.engine.OtpUri
 import io.github.michaelmassoni.tessera.core.design.TesseraSearchTopBar
+import io.github.michaelmassoni.tessera.core.barcode.R as BarcodeR
 import io.github.michaelmassoni.tessera.core.design.R as DesignR
 
 /** The accounts and their codes (docs/authenticator.md, Accounts). */
@@ -134,7 +135,7 @@ internal fun AccountsScreen(
                             onScan()
                         },
                         text = { Text(stringResource(R.string.scan_qr)) },
-                        icon = { Icon(painterResource(R.drawable.ic_qr_code_scanner), null) },
+                        icon = { Icon(painterResource(BarcodeR.drawable.ic_qr_code_scanner), null) },
                     )
                     FloatingActionButtonMenuItem(
                         onClick = {

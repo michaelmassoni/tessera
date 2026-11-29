@@ -1,4 +1,4 @@
-package io.github.michaelmassoni.tessera.authenticator.scan
+package io.github.michaelmassoni.tessera.core.barcode
 
 import android.util.Size
 import androidx.camera.compose.CameraXViewfinder
@@ -25,18 +25,26 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import io.github.michaelmassoni.tessera.authenticator.R
-import io.github.michaelmassoni.tessera.authenticator.ui.ScannerSlot
+import com.google.zxing.BarcodeFormat
 import kotlinx.coroutines.awaitCancellation
 import java.util.concurrent.Executors
 
+/** What the camera view gets from [ScannerScreen]: where to draw, the torch, and where to send each code. */
+class ScannerSlot(
+    val modifier: Modifier,
+    val torch: Boolean,
+    val onCode: (Barcode) -> Unit,
+    val onTorchAvailable: (Boolean) -> Unit,
+)
+
 /**
- * The back camera through CameraX's Compose viewfinder, each frame read for a QR code. Bound to
- * the screen's lifecycle, so the camera is released when the screen goes.
+ * The back camera through CameraX's Compose viewfinder, each frame read for a barcode of
+ * [formats]. Bound to the screen's lifecycle, so the camera is released when the screen goes.
  */
 @Composable
 fun CameraScanner(
     slot: ScannerSlot,
+    formats: Set<BarcodeFormat>,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -46,7 +54,7 @@ fun CameraScanner(
     val onCode by rememberUpdatedState(slot.onCode)
     val onTorchAvailable by rememberUpdatedState(slot.onTorchAvailable)
 
-    LaunchedEffect(owner) {
+    LaunchedEffect(owner, formats) {
         val provider = ProcessCameraProvider.awaitInstance(context)
         val preview = Preview.Builder().build().apply { setSurfaceProvider { request = it } }
         val main = ContextCompat.getMainExecutor(context)
@@ -62,7 +70,7 @@ fun CameraScanner(
                             ResolutionStrategy(Size(1280, 720), ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER),
                         ).build(),
                 ).build()
-        analysis.setAnalyzer(worker, QrReader.Analyzer { text -> main.execute { onCode(text) } })
+        analysis.setAnalyzer(worker, BarcodeReader.Analyzer(formats) { code -> main.execute { onCode(code) } })
         try {
             camera =
                 runCatching { provider.bindToLifecycle(owner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis) }
@@ -78,15 +86,11 @@ fun CameraScanner(
     LaunchedEffect(camera, slot.torch) {
         camera?.takeIf { it.cameraInfo.hasFlashUnit() }?.cameraControl?.enableTorch(slot.torch)
     }
-    val description = stringResource(R.string.viewfinder)
+    val description = stringResource(R.string.barcode_viewfinder)
     request?.let {
         CameraXViewfinder(
             surfaceRequest = it,
-            modifier =
-                slot.modifier.then(modifier).semantics {
-                    contentDescription =
-                        description
-                },
+            modifier = slot.modifier.then(modifier).semantics { contentDescription = description },
         )
     }
 }

@@ -62,14 +62,8 @@
     <string name="scan_title">Scan QR code</string>
     <string name="scan_hint">Point at the QR code</string>
     <string name="scan_transfer">QR codes scanned: %1$d of %2$d</string>
-    <string name="torch_on">Turn on torch</string>
-    <string name="torch_off">Turn off torch</string>
     <string name="back">Back</string>
-    <string name="camera_needed">Scanning needs the camera</string>
     <string name="camera_needed_text">Allow the camera, or add the account another way.</string>
-    <string name="allow_camera">Allow camera</string>
-    <string name="open_settings">Open settings</string>
-    <string name="viewfinder">Camera view</string>
 
     <!-- Enter key / Edit -->
     <string name="enter_title">Enter key</string>

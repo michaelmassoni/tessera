@@ -18,6 +18,7 @@ import androidx.compose.ui.res.stringResource
 import io.github.michaelmassoni.tessera.authenticator.R
 import io.github.michaelmassoni.tessera.authenticator.data.VaultState
 import io.github.michaelmassoni.tessera.authenticator.engine.Account
+import io.github.michaelmassoni.tessera.core.barcode.ScannerSlot
 import kotlinx.coroutines.delay
 
 /** What the screens ask for. */

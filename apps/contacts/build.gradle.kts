@@ -15,5 +15,5 @@ android {
 dependencies {
     implementation(project(":core:dav"))
     implementation(libs.work.runtime)
-    implementation(libs.zxing.core)
+    implementation(project(":core:barcode"))
 }

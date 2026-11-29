@@ -1,0 +1,1 @@
+First release: loyalty cards and passes from the camera, pictures, typed numbers, "Add to Google Wallet" links, Apple Wallet passes and Catima exports; full brightness at the till.

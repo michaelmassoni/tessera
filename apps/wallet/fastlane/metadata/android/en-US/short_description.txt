@@ -1,0 +1,1 @@
+Loyalty cards and passes, offline, from a barcode, a link or a pass file

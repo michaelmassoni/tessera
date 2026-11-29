@@ -27,6 +27,7 @@ core/design       TesseraTheme (MaterialExpressiveTheme + dynamic color), shared
 core/settings     settings screen, theme and icon settings, theme sync between apps
 core/cast         casting to Chromecasts and TVs without Play Services (Music, Podcasts)
 core/player       the player UI Music and Podcasts share: full-player sheet, output row, smooth progress
+core/barcode      scanning and drawing barcodes (CameraX + ZXing): Authenticator, Wallet, Contacts
 core/testing      test-only: the preview tester that adds accessibility checks to screenshot tests
 scripts/          launcher-icons.sh (generates Colour/Light/Dark launcher icons), fastlane-images.sh and
                   fdroid-metadata.sh (F-Droid store listings and recipes; docs/fdroid.md)
@@ -75,9 +76,9 @@ docs/decisions.md dated decision log
 
 - Wrap every screen in `TesseraTheme`. Use Material 3 / Expressive components and
   `MaterialTheme` tokens (colorScheme, typography, shapes, motionScheme).
-- Don't hard-code colors in UI code. The exceptions are launcher icon backgrounds and Notes'
-  note colours (tinted onto the theme; docs/decisions.md); the
-  monochrome layer covers themed icons.
+- Don't hard-code colors in UI code. The exceptions are launcher icon backgrounds, Notes' note
+  colours (tinted onto the theme) and Wallet's card colours (an issuer's own, with black or white
+  text; docs/decisions.md); the monochrome layer covers themed icons.
 - Don't build a custom widget that duplicates a Material component.
 - Required in every app: dynamic color, dark mode, edge-to-edge (`enableEdgeToEdge()` with
   insets handled by Scaffold or `WindowInsets`), predictive back (don't intercept back without

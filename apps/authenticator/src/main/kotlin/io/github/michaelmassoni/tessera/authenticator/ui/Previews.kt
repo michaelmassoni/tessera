@@ -101,7 +101,8 @@ private fun Scan(
             onEnterKey = {},
             onScreenshot = {},
             onBack = {},
-            viewfinder = { modifier, _, _ -> Box(modifier.background(MaterialTheme.colorScheme.surfaceContainerHighest)) },
+            onCode = {},
+            viewfinder = { Box(it.modifier.background(MaterialTheme.colorScheme.surfaceContainerHighest)) },
         )
     }
 }
