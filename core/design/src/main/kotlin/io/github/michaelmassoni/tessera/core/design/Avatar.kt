@@ -22,6 +22,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -95,6 +96,8 @@ fun Avatar(
                     Initials.of(name),
                     color = content,
                     style = MaterialTheme.typography.titleMedium.copy(fontSize = (size.value * 0.4f).sp),
+                    // Decoration beside the name: TalkBack reading "A L" before "Ada Lovelace" is noise.
+                    modifier = Modifier.clearAndSetSemantics {},
                 )
             }
         }

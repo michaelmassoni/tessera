@@ -45,6 +45,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -273,7 +274,10 @@ private fun DayCell(
                 color =
                     when {
                         isToday -> scheme.onPrimary
-                        !inMonth -> scheme.onSurfaceVariant.copy(alpha = 0.6f)
+
+                        // Other months' days: the quieter colour, still readable (4.5:1).
+                        !inMonth -> scheme.onSurfaceVariant
+
                         else -> scheme.onSurface
                     },
             )
@@ -338,7 +342,9 @@ fun EventList(
                     )
                 }
             }
-            items(events, key = { "${prefix}e$day-${it.eventId}-${it.begin}" }) { EventRow(it, onOpen) }
+            items(events, key = {
+                "${prefix}e$day-${it.eventId}-${it.begin}"
+            }) { EventRow(it, onOpen, dayLabel = day.format(DateTimeFormatter.ofPattern(pattern, locale))) }
         }
         section(days, "h")
         if (past.isNotEmpty()) {
@@ -367,6 +373,8 @@ fun EventList(
 private fun EventRow(
     event: Instance,
     onOpen: (Instance) -> Unit,
+    // Read out with all-day events: one that spans days is otherwise the same row on each.
+    dayLabel: String,
 ) {
     val context = LocalContext.current
     val time =
@@ -395,7 +403,8 @@ private fun EventRow(
                 overflow = TextOverflow.Ellipsis,
             )
         },
-        modifier = Modifier.padding(horizontal = 8.dp),
+        modifier =
+            Modifier.padding(horizontal = 8.dp).semantics { if (event.allDay) stateDescription = dayLabel },
     ) {
         Text(event.title.ifBlank { stringResource(R.string.untitled) }, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }

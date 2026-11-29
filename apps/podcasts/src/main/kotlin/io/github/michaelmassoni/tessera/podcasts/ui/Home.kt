@@ -157,7 +157,7 @@ fun HomeScreen(
                                     ) {
                                         Icon(
                                             painterResource(DesignR.drawable.ic_drag_indicator),
-                                            contentDescription = stringResource(R.string.reorder),
+                                            contentDescription = stringResource(R.string.reorder_episode, episode.title),
                                         )
                                     }
                                 },

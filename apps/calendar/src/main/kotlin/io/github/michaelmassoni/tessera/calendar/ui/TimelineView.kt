@@ -46,6 +46,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -60,6 +61,8 @@ import kotlinx.coroutines.delay
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import java.time.format.TextStyle
 import java.time.temporal.ChronoUnit
 
@@ -242,7 +245,12 @@ private fun DayColumn(
             value = clock().let { it.hour * 60 + it.minute }
         }
     }
-    val newEventLabel = stringResource(R.string.new_event)
+    val locale = LocalConfiguration.current.locales[0]
+    val newEventLabel =
+        stringResource(
+            R.string.new_event_on,
+            day.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale)),
+        )
     BoxWithConstraints(
         modifier
             .height(HourHeight * 24)
@@ -261,23 +269,23 @@ private fun DayColumn(
                             .toEpochMilli(),
                     )
                 }
-            }.semantics { contentDescription = newEventLabel },
+            }.semantics {
+                contentDescription = newEventLabel
+                // TalkBack can't tap a time; its double tap starts an event at 9:00 that day.
+                onClick(newEventLabel) {
+                    actions.createAt(
+                        day
+                            .atTime(9, 0)
+                            .atZone(zone)
+                            .toInstant()
+                            .toEpochMilli(),
+                    )
+                    true
+                }
+            },
     ) {
         val width = maxWidth
-        blocks.forEach { b ->
-            val top = HourHeight * (b.startMinute / 60f)
-            val height = HourHeight * ((b.endMinute - b.startMinute) / 60f)
-            EventBlock(
-                b.instance,
-                showTime = b.endMinute - b.startMinute >= 45,
-                modifier =
-                    Modifier
-                        .offset(x = width * b.column / b.columns, y = top)
-                        .width(width / b.columns)
-                        .height(height)
-                        .padding(horizontal = 1.dp, vertical = 1.dp),
-            ) { actions.open(b.instance) }
-        }
+        // The now line under the events: drawn over them it crosses their text.
         if (today) {
             val y = HourHeight * (nowMinute / 60f)
             Box(
@@ -294,6 +302,20 @@ private fun DayColumn(
                     .clip(CircleShape)
                     .background(now),
             )
+        }
+        blocks.forEach { b ->
+            val top = HourHeight * (b.startMinute / 60f)
+            val height = HourHeight * ((b.endMinute - b.startMinute) / 60f)
+            EventBlock(
+                b.instance,
+                showTime = b.endMinute - b.startMinute >= 45,
+                modifier =
+                    Modifier
+                        .offset(x = width * b.column / b.columns, y = top)
+                        .width(width / b.columns)
+                        .height(height)
+                        .padding(horizontal = 1.dp, vertical = 1.dp),
+            ) { actions.open(b.instance) }
         }
     }
 }

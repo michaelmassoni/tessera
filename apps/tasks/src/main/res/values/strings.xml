@@ -60,6 +60,12 @@
     <string name="unstar">Remove star</string>
     <string name="mark_done">Mark done</string>
     <string name="mark_not_done">Mark not done</string>
+    <string name="mark_task_done">Mark %1$s done</string>
+    <string name="mark_task_not_done">Mark %1$s not done</string>
+    <string name="star_task">Star %1$s</string>
+    <string name="unstar_task">Remove star from %1$s</string>
+    <string name="star_new_task">Star the new task</string>
+    <string name="unstar_new_task">Don\'t star the new task</string>
     <string name="done">Done</string>
     <string name="snooze">Snooze 10 min</string>
     <plurals name="completed_count">

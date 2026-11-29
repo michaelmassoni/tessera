@@ -70,7 +70,7 @@
     <string name="trim_selected">%1$s selected</string>
     <string name="trim_waveform_description">Waveform. Keeping %1$s to %2$s</string>
     <string name="trim_range">Part to keep</string>
-    <string name="waveform_description">Waveform, %1$s long, at %2$s. Tap to move.</string>
+    <string name="waveform_description">Waveform, %1$s long, at %2$s</string>
 
     <!-- Notification, tile, shortcut -->
     <string name="channel_recording">Recording</string>

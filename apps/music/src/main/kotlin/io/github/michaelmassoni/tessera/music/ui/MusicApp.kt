@@ -920,7 +920,7 @@ internal fun SongList(
                         IconToggleButton(checked = liked, onCheckedChange = { actions.setLiked(song.id, it) }) {
                             Icon(
                                 painterResource(if (liked) DesignR.drawable.ic_favorite_filled else DesignR.drawable.ic_favorite),
-                                contentDescription = stringResource(R.string.like),
+                                contentDescription = stringResource(R.string.like_song, song.title),
                                 tint = if (liked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(20.dp),
                             )

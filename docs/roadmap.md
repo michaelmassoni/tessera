@@ -22,6 +22,11 @@ Next, in this order:
 2. **Accessibility fixes** from `scripts/accessibility-report.sh` (69 findings in 38 previews on
    2026-11-29: 34 duplicate TalkBack labels, 20 low-contrast texts, 9 small touch targets, 5
    unlabelled items, 1 redundant description). Once the list is empty, make findings fail the build.
+   **In progress (branch `accessibility`, 2026-11-29):** per-item TalkBack labels across the apps,
+   contrast and touch-target fixes, and `core:testing` no longer reports text contrast on disabled
+   controls or text fields (decision 2026-11-29). Left: re-record screenshots, re-run the report,
+   settle Calendar's week view on phones (overlapping events split a ~50 dp column below 48 dp),
+   then make findings fail the build.
 3. ~~Feeds → Podcasts "listen later"~~: dropped 2026-11-29 at the maintainer's request.
 
 **Needs checking on the maintainer's phone** (the emulator can't decode video): motion photo

@@ -10,7 +10,13 @@ import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziATFAccessibilityCheckOptions
 import com.github.takahirom.roborazzi.RoborazziATFAccessibilityChecker
 import com.github.takahirom.roborazzi.checkRoboAccessibility
+import com.google.android.apps.common.testing.accessibility.framework.AccessibilityCheckPreset
+import com.google.android.apps.common.testing.accessibility.framework.AccessibilityViewCheckResult
+import com.google.android.apps.common.testing.accessibility.framework.checks.TextContrastCheck
 import com.google.android.apps.common.testing.accessibility.framework.integrations.espresso.AccessibilityViewCheckException
+import com.google.android.apps.common.testing.accessibility.framework.uielement.ViewHierarchyElement
+import org.hamcrest.BaseMatcher
+import org.hamcrest.Description
 import java.io.File
 
 /**
@@ -48,7 +54,10 @@ class AccessibilityPreviewTester : ComposePreviewTester<AndroidPreviewJUnit4Test
                 for (i in roots.fetchSemanticsNodes().indices) {
                     try {
                         roots[i].checkRoboAccessibility(
-                            RoborazziATFAccessibilityCheckOptions(failureLevel = RoborazziATFAccessibilityChecker.CheckLevel.Warning),
+                            RoborazziATFAccessibilityCheckOptions(
+                                checker = RoborazziATFAccessibilityChecker(AccessibilityCheckPreset.LATEST, NotTextContrastProblems),
+                                failureLevel = RoborazziATFAccessibilityChecker.CheckLevel.Warning,
+                            ),
                         )
                     } catch (e: AccessibilityViewCheckException) {
                         findings += e.message.orEmpty()
@@ -68,4 +77,34 @@ class AccessibilityPreviewTester : ComposePreviewTester<AndroidPreviewJUnit4Test
     private companion object {
         const val MAX_NAME = 180
     }
+}
+
+/**
+ * Text contrast findings that aren't contrast problems (docs/decisions.md, 2026-11-29):
+ * - Text in a disabled control. WCAG 1.4.3 exempts inactive components, and Material draws them
+ *   faded on purpose.
+ * - Text fields. The framework estimates text colour from the field's pixels, and in an outlined
+ *   field the border (Material's `outline`, 3:1 as a control boundary should be) outweighs short
+ *   text; the label and text themselves are `onSurfaceVariant` and `onSurface`.
+ */
+private object NotTextContrastProblems : BaseMatcher<AccessibilityViewCheckResult>() {
+    override fun matches(item: Any?): Boolean {
+        val result = item as? AccessibilityViewCheckResult ?: return false
+        if (result.sourceCheckClass != TextContrastCheck::class.java) return false
+        var element: ViewHierarchyElement? = result.element
+        while (element != null) {
+            if (element.isDisabled || element.isTextField) return true
+            element = element.parentView
+        }
+        return false
+    }
+
+    override fun describeTo(description: Description) {
+        description.appendText("text contrast in a disabled control or a text field")
+    }
+
+    private val ViewHierarchyElement.isDisabled get() = !isEnabled
+
+    private val ViewHierarchyElement.isTextField
+        get() = isEditable == true || className?.toString() == "android.widget.EditText"
 }

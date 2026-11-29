@@ -61,7 +61,7 @@ internal fun CompressDialog(
     val valid = name.text.isNotBlank() && '/' !in name.text
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.action_compress)) },
+        title = { Text(stringResource(R.string.compress_title)) },
         text = {
             Column {
                 TesseraTextField(

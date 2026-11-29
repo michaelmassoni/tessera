@@ -57,6 +57,8 @@ import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -349,10 +351,13 @@ private fun AppearanceSection(
             )
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
             modes.forEachIndexed { i, (mode, label, iconRes) ->
+                // "Light theme", not just "Light": the launcher icon offers a Light too.
+                val spoken = stringResource(R.string.settings_theme_option, stringResource(label))
                 SegmentedButton(
                     selected = theme.mode == mode,
                     onClick = { actions.setTheme(theme.copy(mode = mode)) },
                     shape = SegmentedButtonDefaults.itemShape(i, modes.size),
+                    modifier = Modifier.semantics { contentDescription = spoken },
                     icon = { Icon(painterResource(iconRes), contentDescription = null) },
                 ) { Text(stringResource(label)) }
             }

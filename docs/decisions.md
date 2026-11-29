@@ -4,6 +4,21 @@ Newest first. Each entry records the date, the decision, the reason and its stat
 entries wait for the maintainer's sign-off. Agreed changes to the founding decisions are recorded
 here.
 
+## 2026-11-29: Accessibility findings: what counts (Accepted)
+
+The accessibility pass (roadmap) fixes findings in the apps rather than hiding them, with two
+exceptions `core:testing` stops reporting, because they aren't contrast problems:
+
+- **Text in a disabled control.** WCAG 1.4.3 exempts inactive components; Material fades them on
+  purpose (Recorder's Save before a trim, Sign in before the fields are filled).
+- **Text fields.** The framework estimates text colour from pixels, and in an outlined field the
+  border (`outline`, 3:1 as a control boundary should be) outweighs short text. The label and text
+  are `onSurfaceVariant` and `onSurface`, well over 4.5:1.
+
+Other rules the pass settled: repeated buttons in a list name their item ("Play <episode>",
+"Mark <task> done"); a caption that repeats a button's label is hidden from TalkBack; empty text
+isn't left for TalkBack to land on; faded text stays at 4.5:1; avatar initials are decoration.
+
 ## 2026-11-29: Wallet, core:barcode and card colours (Accepted)
 
 Wallet 0.1 (docs/wallet.md) as built:

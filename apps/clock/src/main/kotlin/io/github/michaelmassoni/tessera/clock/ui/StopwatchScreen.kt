@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -31,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.michaelmassoni.tessera.clock.R
@@ -149,7 +151,7 @@ private fun LapList(
                     else -> ""
                 }
             Row(
-                Modifier.fillMaxWidth().padding(vertical = 12.dp, horizontal = 8.dp),
+                Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.padding(vertical = 12.dp, horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
@@ -157,12 +159,17 @@ private fun LapList(
                     style = MaterialTheme.typography.bodyLarge,
                     modifier = Modifier.weight(1f),
                 )
-                Text(
-                    note,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.weight(1f),
-                )
+                // No empty text for TalkBack to land on when the lap is neither fastest nor slowest.
+                if (note.isEmpty()) {
+                    Spacer(Modifier.weight(1f))
+                } else {
+                    Text(
+                        note,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
                 Text(
                     DurationFormat.stopwatch(laps[index]),
                     style = MaterialTheme.typography.bodyLarge,

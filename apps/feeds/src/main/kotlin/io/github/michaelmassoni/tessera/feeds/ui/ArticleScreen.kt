@@ -65,6 +65,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import coil3.compose.AsyncImage
 import io.github.michaelmassoni.tessera.feeds.R
 import io.github.michaelmassoni.tessera.feeds.engine.Article
@@ -217,7 +218,25 @@ fun ArticleScreen(
                                     contentDescription = null,
                                     modifier = Modifier.size(18.dp),
                                 )
-                                Text(stringResource(R.string.open_in_browser), modifier = Modifier.padding(start = 8.dp))
+                                // Names the site: the top bar already has a plain "Open in browser".
+                                val host =
+                                    remember(article.link) {
+                                        article.link
+                                            .toUri()
+                                            .host
+                                            .orEmpty()
+                                            .removePrefix("www.")
+                                    }
+                                Text(
+                                    if (host.isEmpty()) {
+                                        stringResource(
+                                            R.string.open_in_browser,
+                                        )
+                                    } else {
+                                        stringResource(R.string.continue_at, host)
+                                    },
+                                    modifier = Modifier.padding(start = 8.dp),
+                                )
                             }
                         }
                     }

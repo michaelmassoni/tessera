@@ -224,7 +224,7 @@ fun TileView(
                         Text(
                             it,
                             style = MaterialTheme.typography.bodyMedium,
-                            color = content.copy(alpha = 0.8f),
+                            color = content,
                             textAlign = if (centred) TextAlign.Center else TextAlign.Start,
                         )
                     }

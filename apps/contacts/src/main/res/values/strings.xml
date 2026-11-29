@@ -11,6 +11,7 @@
     <string name="search_hint">Search contacts</string>
     <string name="clear_search">Clear search</string>
     <string name="favourites">Favourites</string>
+    <string name="favourite_contact">%1$s, favourite</string>
     <string name="create_contact">Create contact</string>
     <string name="empty_contacts">No contacts yet</string>
     <string name="empty_search">No matching contacts</string>
@@ -66,7 +67,7 @@
     <string name="add_email">Add email</string>
     <string name="add_address">Add address</string>
     <string name="add_birthday">Add birthday</string>
-    <string name="remove_field">Remove</string>
+    <string name="remove_field">Remove %1$s</string>
     <string name="field_type">Label</string>
     <string name="save_to">Save to</string>
     <string name="discard_title">Discard changes?</string>

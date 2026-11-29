@@ -232,7 +232,19 @@ private fun LabeledList(
                     modifier = Modifier.weight(1f).then(if (index == focusIndex) Modifier.focusRequester(focus) else Modifier),
                 )
                 IconButton(onClick = { onChange(items.filterIndexed { i, _ -> i != index }) }) {
-                    Icon(painterResource(DesignR.drawable.ic_close), contentDescription = stringResource(R.string.remove_field))
+                    Icon(
+                        painterResource(
+                            DesignR.drawable.ic_close,
+                        ),
+                        contentDescription =
+                            stringResource(
+                                R.string.remove_field,
+                                listOf(fieldLabel, item.value)
+                                    .filter {
+                                        it.isNotBlank()
+                                    }.joinToString(" "),
+                            ),
+                    )
                 }
             }
             TypeMenu(item.type, item.label, types, typeLabel) { t ->
@@ -330,7 +342,10 @@ private fun BirthdayField(
                 )
             }
             IconButton(onClick = { onChange("") }) {
-                Icon(painterResource(DesignR.drawable.ic_close), contentDescription = stringResource(R.string.remove_field))
+                Icon(
+                    painterResource(DesignR.drawable.ic_close),
+                    contentDescription = stringResource(R.string.remove_field, stringResource(R.string.field_birthday)),
+                )
             }
         }
     }

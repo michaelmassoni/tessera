@@ -33,6 +33,10 @@
     <string name="alarm_default_label">Alarm</string>
     <string name="alarm_on">Alarm on</string>
     <string name="alarm_off">Alarm off</string>
+    <string name="alarm_switch">Alarm at %1$s</string>
+    <string name="timer_delete">Delete timer %1$s</string>
+    <string name="timer_reset">Reset timer %1$s</string>
+    <string name="timer_add_minute">Add a minute to timer %1$s</string>
     <string name="alarm_snoozed_until">Snoozed until %1$s</string>
     <string name="alarm_skipping">Skipping %1$s</string>
     <string name="alarm_skip_next">Skip next alarm</string>

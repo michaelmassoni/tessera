@@ -40,6 +40,7 @@ import androidx.compose.material3.SliderState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -168,7 +169,7 @@ fun FullPlayer(
                                 onClick = { chaptersOpen = true },
                                 label = { Text(stringResource(R.string.chapters)) },
                                 leadingIcon = { Icon(painterResource(DesignR.drawable.ic_view_list), contentDescription = null) },
-                                modifier = Modifier.padding(bottom = 8.dp),
+                                modifier = Modifier.padding(bottom = 8.dp).minimumInteractiveComponentSize(),
                             )
                         }
                         Text(

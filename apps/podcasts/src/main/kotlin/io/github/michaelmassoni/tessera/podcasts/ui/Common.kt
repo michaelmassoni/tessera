@@ -136,8 +136,15 @@ fun PlayButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     buffering: Boolean = false,
+    // The episode, in lists: a column of bare "Play" buttons doesn't say which is which.
+    name: String? = null,
 ) {
-    val label = stringResource(if (playing) R.string.pause else R.string.play)
+    val label =
+        when {
+            name == null -> stringResource(if (playing) R.string.pause else R.string.play)
+            playing -> stringResource(R.string.pause_episode, name)
+            else -> stringResource(R.string.play_episode, name)
+        }
     IconButton(onClick = onClick, modifier = modifier) {
         Box(contentAlignment = Alignment.Center) {
             if (buffering) {
@@ -291,6 +298,7 @@ fun EpisodeRow(
                     progress = if (started) Episodes.progress(episode, state) else 0f,
                     buffering = current && player.buffering,
                     onClick = { if (current) actions.togglePlay() else actions.play(episode) },
+                    name = episode.title,
                     modifier = Modifier.semantics { if (progressLabel.isNotEmpty()) contentDescription = progressLabel },
                 )
                 DownloadButton(
@@ -328,7 +336,10 @@ fun EpisodeMenu(
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
         IconButton(onClick = { open = true }) {
-            Icon(painterResource(DesignR.drawable.ic_more_vert), contentDescription = stringResource(R.string.more_options))
+            Icon(
+                painterResource(DesignR.drawable.ic_more_vert),
+                contentDescription = stringResource(R.string.more_options_for, episode.title),
+            )
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             @Composable
