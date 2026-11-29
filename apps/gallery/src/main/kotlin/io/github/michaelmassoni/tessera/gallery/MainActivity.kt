@@ -40,6 +40,7 @@ import io.github.michaelmassoni.tessera.core.settings.setTesseraContent
 import io.github.michaelmassoni.tessera.gallery.data.EditorIO
 import io.github.michaelmassoni.tessera.gallery.data.ExifDetails
 import io.github.michaelmassoni.tessera.gallery.data.MediaRepository
+import io.github.michaelmassoni.tessera.gallery.data.MotionPhotos
 import io.github.michaelmassoni.tessera.gallery.engine.AlbumTarget
 import io.github.michaelmassoni.tessera.gallery.engine.DaySection
 import io.github.michaelmassoni.tessera.gallery.engine.EditState
@@ -55,6 +56,7 @@ import io.github.michaelmassoni.tessera.gallery.ui.WallpaperTarget
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.io.IOException
 
 /** MediaStore changes arrive one file at a time; reload once they settle. */
@@ -62,6 +64,7 @@ private const val CHANGE_DELAY_MS = 500L
 
 class MainActivity : ComponentActivity() {
     private val repository by lazy { MediaRepository(contentResolver) }
+    private val motionPhotos by lazy { MotionPhotos(this) }
     private val viewModel: GalleryViewModel by viewModels {
         viewModelFactory { initializer { GalleryViewModel(repository, Dispatchers.IO) } }
     }
@@ -440,6 +443,10 @@ class MainActivity : ComponentActivity() {
         }
 
         override fun exif(item: MediaItem): ExifDetails? = repository.exif(item.uri.toUri())
+
+        override fun isMotionPhoto(item: MediaItem): Boolean = motionPhotos.isMotionPhoto(item.uri.toUri(), "${item.uri}:${item.modified}")
+
+        override fun motionVideo(item: MediaItem): File? = motionPhotos.video(item.uri.toUri(), "${item.uri}:${item.modified}")
     }
 
     private inner class EditorImpl : EditorActions {

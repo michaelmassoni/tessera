@@ -1,5 +1,6 @@
 package io.github.michaelmassoni.tessera.gallery.ui
 
+import android.net.Uri
 import android.text.format.DateUtils
 import android.text.format.Formatter
 import androidx.activity.compose.LocalActivity
@@ -35,10 +36,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -53,6 +56,7 @@ import androidx.core.net.toUri
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
@@ -66,8 +70,10 @@ import io.github.michaelmassoni.tessera.gallery.engine.AlbumTarget
 import io.github.michaelmassoni.tessera.gallery.engine.MediaItem
 import io.github.michaelmassoni.tessera.gallery.engine.formatDuration
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.saket.telephoto.zoomable.coil3.ZoomableAsyncImage
+import java.io.File
 import androidx.media3.common.MediaItem as Media3Item
 import io.github.michaelmassoni.tessera.core.design.R as DesignR
 
@@ -95,6 +101,12 @@ interface ViewerActions {
     fun rotate(item: MediaItem)
 
     fun exif(item: MediaItem): ExifDetails?
+
+    /** Whether [item] is a motion photo (read from its XMP; call off the main thread). */
+    fun isMotionPhoto(item: MediaItem): Boolean = false
+
+    /** A motion photo's video, ready to play, or null (call off the main thread). */
+    fun motionVideo(item: MediaItem): File? = null
 }
 
 /**
@@ -121,6 +133,11 @@ fun Viewer(
     var wallpaper by rememberSaveable { mutableStateOf(false) }
     SystemBars(visible = controls)
     val current = items[pager.currentPage.coerceIn(0, items.lastIndex)]
+    // The current photo is a motion photo: a Play button joins the controls (holding the photo also plays it).
+    val currentMotion by produceState(false, current.uri, current.modified) {
+        value = !current.isVideo && withContext(Dispatchers.IO) { actions.isMotionPhoto(current) }
+    }
+    var motionRequests by remember { mutableIntStateOf(0) }
 
     Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         // Items run newest first, so older ones sit to the right: swipe left for older, as the grid
@@ -143,11 +160,12 @@ fun Viewer(
                             .memoryCacheKey("${item.uri}:${item.modified}")
                             .build()
                     }
-                ZoomableAsyncImage(
-                    model = request,
-                    contentDescription = item.name,
-                    modifier = Modifier.fillMaxSize(),
-                    onClick = { controls = !controls },
+                PhotoPage(
+                    item,
+                    request,
+                    actions,
+                    playRequests = if (page == pager.currentPage) motionRequests else 0,
+                    onTap = { controls = !controls },
                 )
             }
         }
@@ -173,6 +191,9 @@ fun Viewer(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.8f),
                     )
+                }
+                if (currentMotion) {
+                    ViewerButton(DesignR.drawable.ic_play_circle, stringResource(R.string.action_play_motion)) { motionRequests++ }
                 }
                 if (!trashMode) {
                     ViewerButton(DesignR.drawable.ic_info, stringResource(R.string.action_info)) { info = true }
@@ -383,5 +404,73 @@ private fun WallpaperSheet(
                 ) { Text(stringResource(label)) }
             }
         }
+    }
+}
+
+/**
+ * A photo, zoomable. Holding it (or the Play button, through [playRequests]) plays a motion
+ * photo's video over it once, then the photo shows again; a tap stops it.
+ */
+@Composable
+private fun PhotoPage(
+    item: MediaItem,
+    request: ImageRequest,
+    actions: ViewerActions,
+    playRequests: Int,
+    onTap: () -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    var video by remember(item.uri, item.modified) { mutableStateOf<File?>(null) }
+
+    fun play() {
+        scope.launch { video = withContext(Dispatchers.IO) { actions.motionVideo(item) } }
+    }
+    LaunchedEffect(playRequests) { if (playRequests > 0) play() }
+    Box(Modifier.fillMaxSize()) {
+        ZoomableAsyncImage(
+            model = request,
+            contentDescription = item.name,
+            modifier = Modifier.fillMaxSize(),
+            onClick = { onTap() },
+            onLongClick = { play() },
+        )
+        video?.let { file -> MotionVideo(file, onDone = { video = null }) }
+    }
+}
+
+/** A motion photo's video, played once from the start over the photo. */
+@androidx.annotation.OptIn(markerClass = [UnstableApi::class])
+@Composable
+private fun MotionVideo(
+    file: File,
+    onDone: () -> Unit,
+) {
+    val context = LocalContext.current
+    val done by rememberUpdatedState(onDone)
+    val player =
+        remember(file) {
+            ExoPlayer.Builder(context).build().apply {
+                setMediaItem(Media3Item.fromUri(Uri.fromFile(file)))
+                addListener(
+                    object : Player.Listener {
+                        override fun onPlaybackStateChanged(state: Int) {
+                            if (state == Player.STATE_ENDED) done()
+                        }
+
+                        override fun onPlayerError(error: PlaybackException) = done()
+                    },
+                )
+                playWhenReady = true
+                prepare()
+            }
+        }
+    DisposableEffect(player) { onDispose { player.release() } }
+    androidx.lifecycle.compose.LifecycleResumeEffect(player) { onPauseOrDispose { done() } }
+    Box(
+        Modifier
+            .fillMaxSize()
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { done() },
+    ) {
+        ContentFrame(player, modifier = Modifier.fillMaxSize())
     }
 }

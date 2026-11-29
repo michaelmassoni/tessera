@@ -166,3 +166,26 @@ itself, faster the closer the finger, so a run can go past the screen. `DragSele
 The grid handles the long press (the items only take taps), and reads the drag in the Initial
 pointer pass, before the grid's own scrolling, so a selecting drag never scrolls the grid by hand
 and a plain swipe still scrolls. TalkBack keeps "Select" as each photo's long-press action.
+
+## Motion photos (0.8)
+
+Pixel and Samsung "motion photos" are JPEGs with a short MP4 stored after the image. In the
+viewer, **press and hold** a motion photo to play its video over it, once, then the photo shows
+again; a tap stops it early. A motion photo also gets a **Play motion** button in the top bar
+(also TalkBack's way in). Sound plays as recorded.
+
+Where the video starts (`MotionPhoto`, pure, unit tested):
+
+- **Android motion photo format** (current Pixels, and Samsung since about 2022): the XMP's
+  `Container:Directory` lists the items after the image; the `MotionPhoto` item's `Item:Length`,
+  plus anything stored after it, is its distance from the end of the file.
+- **Older Pixel format:** `GCamera:MicroVideo="1"` and `GCamera:MicroVideoOffset`, the distance
+  from the end.
+- **Older Samsung files** (no XMP entry): the video follows a `MotionPhoto_Data` marker. Finding
+  it means reading the whole file (up to 48 MB), so it's only looked for when the photo is held,
+  and these photos don't get the Play button.
+
+The XMP is read from the first 256 KB of the file, off the main thread, for the photo on screen
+only (cached per version, so swiping back doesn't read it again). On playing, the video is copied
+once into the cache (`cache/motion`) after checking it starts like an MP4 (`ftyp`), and played
+from there with ExoPlayer. The photo itself, editing and sharing are unchanged.

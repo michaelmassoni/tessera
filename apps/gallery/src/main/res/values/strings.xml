@@ -87,6 +87,7 @@
     <string name="wallpaper_failed">Couldn\'t set the wallpaper</string>
     <string name="action_info">Info</string>
     <string name="action_play">Play</string>
+    <string name="action_play_motion">Play motion</string>
     <string name="action_pause">Pause</string>
     <string name="action_done">Done</string>
     <string name="settings">Settings</string>
