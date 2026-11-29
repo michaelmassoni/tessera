@@ -26,16 +26,26 @@ object PkPass {
     fun read(
         bytes: ByteArray,
         now: Long = System.currentTimeMillis(),
-    ): List<Card> {
-        val entries = runCatching { unzip(bytes) }.getOrNull() ?: return emptyList()
+    ): List<Card> = readWithPictures(bytes, now).cards
+
+    /** The passes in [bytes] with their logos (`logo.png`, else `icon.png`; the sharper `@2x` first). */
+    fun readWithPictures(
+        bytes: ByteArray,
+        now: Long = System.currentTimeMillis(),
+    ): Imported.Cards {
+        val entries = runCatching { unzip(bytes) }.getOrNull() ?: return Imported.Cards(emptyList())
         entries["pass.json"]?.let { pass ->
-            return listOfNotNull(runCatching { card(pass, strings(entries), now) }.getOrNull())
+            val card = runCatching { card(pass, strings(entries), now) }.getOrNull() ?: return Imported.Cards(emptyList())
+            val logo = listOf("logo@2x.png", "logo.png", "icon@2x.png", "icon.png").firstNotNullOfOrNull { entries[it] }
+            return Imported.Cards(listOf(card), if (logo == null) emptyMap() else mapOf(card.id to Pictures(logo = logo)))
         }
-        return entries
-            .filterKeys { it.endsWith(".pkpass", ignoreCase = true) }
-            .toSortedMap()
-            .values
-            .flatMap { read(it, now) }
+        val passes =
+            entries
+                .filterKeys { it.endsWith(".pkpass", ignoreCase = true) }
+                .toSortedMap()
+                .values
+                .map { readWithPictures(it, now) }
+        return Imported.Cards(passes.flatMap { it.cards }, passes.fold(emptyMap()) { all, p -> all + p.pictures })
     }
 
     private fun unzip(bytes: ByteArray): Map<String, ByteArray> {

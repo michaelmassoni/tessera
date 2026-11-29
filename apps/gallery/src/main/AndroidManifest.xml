@@ -32,8 +32,13 @@
         <activity
             android:name=".MainActivity"
             android:exported="true">
+            <!-- VIEW, and the "review" a camera app sends when its thumbnail is tapped (MediaStore
+                 ACTION_REVIEW, and the older com.android.camera one). Pixel Camera sends its thumbnail
+                 to Google Photos by name, so it can't open here (docs/gallery.md). -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
+                <action android:name="android.provider.action.REVIEW" />
+                <action android:name="com.android.camera.action.REVIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="content" />

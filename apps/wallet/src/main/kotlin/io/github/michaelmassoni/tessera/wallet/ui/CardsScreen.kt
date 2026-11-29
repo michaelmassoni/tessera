@@ -52,7 +52,7 @@ import io.github.michaelmassoni.tessera.wallet.engine.Cards
 import io.github.michaelmassoni.tessera.core.design.R as DesignR
 
 /** The ways to add a card (the add menu, and the empty list). */
-internal enum class AddWay { Scan, Picture, Manual }
+internal enum class AddWay { Scan, Picture, Manual, PasteLink }
 
 /** The cards (docs/wallet.md, Cards). [cards] is null until they're read. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -169,6 +169,7 @@ internal fun addWayLabel(way: AddWay): String =
             AddWay.Scan -> R.string.scan_barcode
             AddWay.Picture -> R.string.choose_picture
             AddWay.Manual -> R.string.enter_manually
+            AddWay.PasteLink -> R.string.paste_link
         },
     )
 
@@ -177,6 +178,7 @@ internal fun addWayIcon(way: AddWay): Int =
         AddWay.Scan -> R.drawable.ic_barcode_scanner
         AddWay.Picture -> DesignR.drawable.ic_image
         AddWay.Manual -> DesignR.drawable.ic_keyboard
+        AddWay.PasteLink -> DesignR.drawable.ic_content_paste
     }
 
 /** One card in the grid, card-shaped: its colour, name and the end of its number. */
@@ -203,6 +205,7 @@ internal fun CardTile(
     ) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.Top) {
+                rememberPicture(card.logo)?.let { LogoBadge(it, Modifier.padding(end = 12.dp)) }
                 Text(
                     card.name,
                     style = MaterialTheme.typography.titleMedium,

@@ -1,9 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- docs/wallet.md: the camera to scan barcodes (asked when scanning). No network and no
+    <!-- docs/wallet.md: the camera to scan barcodes and photograph cards (asked when used). No
          storage permission (the photo picker and SAF). -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Only for Find logo, when the user asks: Wikidata and Wikimedia Commons (docs/wallet.md). -->
+    <uses-permission android:name="android.permission.INTERNET" />
 
     <uses-feature
         android:name="android.hardware.camera.any"
@@ -97,6 +99,17 @@
                 android:name="android.app.shortcuts"
                 android:resource="@xml/shortcuts" />
         </activity-alias>
+
+        <!-- Hands the camera app a file to write a card photo to (Take photo). -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.photos"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/photo_paths" />
+        </provider>
 
         <!-- Exported for system Settings > Apps > (app) > settings link. -->
         <activity

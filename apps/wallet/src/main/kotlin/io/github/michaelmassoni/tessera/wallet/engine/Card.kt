@@ -61,6 +61,10 @@ data class Card(
     /** When the card was last opened, epoch millis. */
     val lastUsed: Long = 0,
     val addedAt: Long = 0,
+    /** Picture files in the app's card images (data/CardImages): the shop's logo, the card's two sides. */
+    val logo: String? = null,
+    val front: String? = null,
+    val back: String? = null,
 ) {
     /** What's printed under the barcode. */
     val displayNumber: String get() = shown.ifBlank { number }
@@ -148,4 +152,13 @@ internal fun parseColor(text: String?): Int? {
         return (0xFF shl 24) or (r.toInt().coerceIn(0, 255) shl 16) or (g.toInt().coerceIn(0, 255) shl 8) or b.toInt().coerceIn(0, 255)
     }
     return null
+}
+
+/** A new card's pictures as image files (PNG or JPEG), from a pass or an import, not yet saved. */
+class Pictures(
+    val logo: ByteArray? = null,
+    val front: ByteArray? = null,
+    val back: ByteArray? = null,
+) {
+    val isEmpty: Boolean get() = logo == null && front == null && back == null
 }

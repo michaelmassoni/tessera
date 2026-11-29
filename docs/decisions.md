@@ -4,6 +4,15 @@ Newest first. Each entry records the date, the decision, the reason and its stat
 entries wait for the maintainer's sign-off. Agreed changes to the founding decisions are recorded
 here.
 
+## 2026-11-30: Wallet finds logos on Wikidata (Accepted)
+
+At the maintainer's request, Wallet 0.2 adds card pictures, and a logo found by the shop's name. The
+maintainer chose Wikidata over a bundled icon set (Simple Icons: offline but mostly tech brands, few
+retailers) and over photos only. So Wallet gets the `INTERNET` permission, used only by Find logo:
+the name searched for goes to Wikidata and the logo comes from Wikimedia Commons, both run by the
+non-profit Wikimedia Foundation, with no key or account. Nothing else in Wallet uses the network;
+logos in Google Wallet links (on issuers' servers) aren't fetched. See docs/wallet.md, Logos.
+
 ## 2026-11-29: Accessibility findings: what counts (Accepted)
 
 The accessibility pass (roadmap) fixes findings in the apps rather than hiding them, with two

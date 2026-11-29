@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -117,7 +118,12 @@ internal fun TrimScreen(
                     end = e
                 },
                 enabled = !busy,
-                modifier = Modifier.fillMaxWidth().widthIn(max = 720.dp).semantics { contentDescription = rangeLabel },
+                // Near the screen's edges: keep Android's back swipe from taking the handles.
+                modifier =
+                    Modifier.fillMaxWidth().widthIn(max = 720.dp).systemGestureExclusion().semantics {
+                        contentDescription =
+                            rangeLabel
+                    },
             )
             Row(Modifier.fillMaxWidth().widthIn(max = 720.dp)) {
                 Text(Durations.clock(start), style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))

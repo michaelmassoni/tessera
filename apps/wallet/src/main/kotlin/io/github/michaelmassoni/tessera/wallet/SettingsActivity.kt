@@ -1,6 +1,8 @@
 package io.github.michaelmassoni.tessera.wallet
 
 import android.content.Intent
+import android.content.pm.verify.domain.DomainVerificationManager
+import android.content.pm.verify.domain.DomainVerificationUserState
 import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -15,11 +17,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.core.net.toUri
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import io.github.michaelmassoni.tessera.core.settings.InfoSetting
 import io.github.michaelmassoni.tessera.core.settings.LauncherIcon
 import io.github.michaelmassoni.tessera.core.settings.SettingsCategory
 import io.github.michaelmassoni.tessera.core.settings.SwitchSetting
 import io.github.michaelmassoni.tessera.core.settings.TesseraSettingsActivity
+import io.github.michaelmassoni.tessera.wallet.data.CardImages
 import io.github.michaelmassoni.tessera.wallet.data.Display
 import io.github.michaelmassoni.tessera.wallet.engine.Cards
 import io.github.michaelmassoni.tessera.wallet.engine.Catima
@@ -30,6 +34,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class SettingsActivity : TesseraSettingsActivity() {
+    private companion object {
+        const val WALLET_HOST = "pay.google.com"
+        const val GOOGLE_WALLET = "com.google.android.apps.walletnfcrel"
+    }
+
     override val launcherIcon =
         LauncherIcon.of(
             glyph = R.drawable.ic_launcher_foreground,
@@ -60,18 +69,46 @@ class SettingsActivity : TesseraSettingsActivity() {
                         display.brighten = it
                     },
                 )
-                // Android 12+ sends web links to the browser until the app is allowed to open them.
+                // Android sends pay.google.com links to Google Wallet, which is verified for them, or to the
+                // browser; Wallet opens them only once allowed in Open by default (docs/wallet.md).
+                var linksOn by remember { mutableStateOf(opensWalletLinks()) }
+                // Back from Android's settings, where it may have changed.
+                LifecycleResumeEffect(Unit) {
+                    linksOn = opensWalletLinks()
+                    onPauseOrDispose {}
+                }
                 InfoSetting(
                     title = stringResource(R.string.settings_links),
-                    summary = stringResource(R.string.settings_links_summary),
-                    onClick = {
-                        startActivity(
-                            Intent(Settings.ACTION_APP_OPEN_BY_DEFAULT_SETTINGS, "package:$packageName".toUri()),
-                        )
-                    },
+                    summary = stringResource(if (linksOn) R.string.settings_links_on else R.string.settings_links_summary),
+                    onClick = { openByDefault(packageName) },
                 )
+                if (!linksOn) {
+                    InfoSetting(
+                        title = stringResource(R.string.settings_google_wallet_links),
+                        summary = stringResource(R.string.settings_google_wallet_links_summary),
+                        onClick = { openByDefault(GOOGLE_WALLET) },
+                    )
+                }
             },
         )
+    }
+
+    /** Whether Android lets Wallet open pay.google.com links (the user added them, or no app is verified). */
+    private fun opensWalletLinks(): Boolean =
+        runCatching {
+            val state = getSystemService(DomainVerificationManager::class.java).getDomainVerificationUserState(packageName)
+            state?.isLinkHandlingAllowed == true &&
+                state.hostToStateMap[WALLET_HOST].let {
+                    it == DomainVerificationUserState.DOMAIN_STATE_SELECTED ||
+                        it == DomainVerificationUserState.DOMAIN_STATE_VERIFIED
+                }
+        }.getOrDefault(false)
+
+    /** An app's Open by default page; its general app info if Android has no such page for it. */
+    private fun openByDefault(pkg: String) {
+        val uri = "package:$pkg".toUri()
+        runCatching { startActivity(Intent(Settings.ACTION_APP_OPEN_BY_DEFAULT_SETTINGS, uri)) }
+            .recoverCatching { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, uri)) }
     }
 
     override val importExport: @Composable ColumnScope.() -> Unit = {
@@ -106,8 +143,11 @@ class SettingsActivity : TesseraSettingsActivity() {
                             var added = 0
                             val ok =
                                 withContext(Dispatchers.IO) {
+                                    val images = CardImages(context)
                                     cards.update { list ->
-                                        val (merged, _) = Cards.merge(list, result.cards)
+                                        // Pictures saved only for the cards not already here.
+                                        val fresh = result.cards.filterNot { c -> list.any { it.sameAs(c) } }
+                                        val (merged, _) = Cards.merge(list, images.attach(fresh, result.pictures))
                                         added = merged.size - list.size
                                         merged
                                     }
@@ -134,7 +174,13 @@ class SettingsActivity : TesseraSettingsActivity() {
                         withContext(Dispatchers.IO) {
                             runCatching {
                                 val all = Cards.sorted(cards.all())
-                                val bytes = Catima.write(all) { d -> d.field?.let { labels.getValue(it) } ?: d.label }
+                                val images = CardImages(context)
+                                val bytes =
+                                    Catima.write(
+                                        all,
+                                        detailLabel = { d -> d.field?.let { labels.getValue(it) } ?: d.label },
+                                        pictures = images::pictures,
+                                    )
                                 contentResolver.openOutputStream(uri, "wt")?.use { it.write(bytes) } ?: error("No output")
                                 all.size
                             }.getOrNull()

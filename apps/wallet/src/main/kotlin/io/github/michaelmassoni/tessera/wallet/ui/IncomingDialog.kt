@@ -15,11 +15,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.michaelmassoni.tessera.wallet.R
 import io.github.michaelmassoni.tessera.wallet.engine.Card
+import io.github.michaelmassoni.tessera.wallet.engine.Pictures
 
 /** Passes from a link or file, waiting to be added; [onServer] more it only named. */
 data class Incoming(
     val cards: List<Card>,
     val onServer: Int = 0,
+    /** Logos that came with the passes, by card id. */
+    val pictures: Map<String, Pictures> = emptyMap(),
 )
 
 /** "Add 2 passes?" with their names; or, when the link only named passes, why nothing can be added. */

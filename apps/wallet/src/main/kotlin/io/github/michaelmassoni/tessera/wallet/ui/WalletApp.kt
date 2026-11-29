@@ -24,6 +24,7 @@ import io.github.michaelmassoni.tessera.core.barcode.DrawableFormats
 import io.github.michaelmassoni.tessera.core.barcode.ScannerSlot
 import io.github.michaelmassoni.tessera.wallet.R
 import io.github.michaelmassoni.tessera.wallet.engine.Card
+import io.github.michaelmassoni.tessera.wallet.engine.Pictures
 
 /** What the screens ask for. */
 interface WalletActions {
@@ -35,8 +36,14 @@ interface WalletActions {
     /** A card was opened: it moves up the list. */
     fun opened(card: Card)
 
-    /** Adds passes from a link or file, saying so in a snackbar. */
-    fun add(cards: List<Card>)
+    /** Adds passes from a link or file, and the pictures that came with them, saying so in a snackbar. */
+    fun add(
+        cards: List<Card>,
+        pictures: Map<String, Pictures> = emptyMap(),
+    )
+
+    /** Reads an "Add to Google Wallet" link from the clipboard. */
+    fun pasteLink()
 
     /** Opens the photo picker; its first barcode comes back as `picked`. */
     fun choosePicture()
@@ -107,6 +114,7 @@ fun WalletApp(
             AddWay.Scan -> go(SCAN)
             AddWay.Picture -> actions.choosePicture()
             AddWay.Manual -> startNew(null)
+            AddWay.PasteLink -> actions.pasteLink()
         }
 
     @Composable
@@ -223,7 +231,7 @@ fun WalletApp(
         IncomingDialog(
             incoming = it,
             onAdd = { list ->
-                actions.add(list)
+                actions.add(list, it.pictures)
                 onIncomingSeen()
             },
             onDismiss = onIncomingSeen,
