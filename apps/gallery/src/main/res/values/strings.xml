@@ -132,4 +132,6 @@
     <!-- Search (docs/gallery.md, Search). -->
     <string name="search_hint">Search your photos</string>
     <string name="no_matching_photos">No matching photos or videos</string>
+    <string name="shortcut_favorites">Favourites</string>
+    <string name="shortcut_videos">Videos</string>
 </resources>

@@ -202,3 +202,7 @@ No network or media permissions are requested; all-files access already covers m
 ## First run
 
 See [setup.md](setup.md) for what files asks for the first time it opens.
+
+## App shortcut (0.8.4)
+
+Long-press the icon for **Downloads**, which opens the Downloads folder.

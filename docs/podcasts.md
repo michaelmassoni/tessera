@@ -236,3 +236,13 @@ The player is sampled twice a second; between samples the seek bar and times now
 last sample at the playback speed, every frame, so they glide instead of stepping (as Music's do).
 The full-player sheet, the row under the controls (Cast and Up next) and this smoothing now live in
 `core:player`, shared with Music.
+
+## Widget and Resume shortcut (0.6)
+
+- **Now playing widget** (4×1, resizable sideways): the loaded episode's cover, title and show,
+  with back 15 s, play/pause and forward 15 s; tapping it opens the app. The buttons are media
+  button presses to Media3's receiver, so they work with the app closed and resume Up Next. The
+  playback service saves what's loaded as it changes and redraws the widget; the cover comes
+  through `ArtProvider`, which fetches it once and keeps it scaled down in the cache. With nothing
+  loaded it says "Nothing playing · Tap to open Podcasts".
+- **Resume** app shortcut (long-press the icon): opens the player and plays what's loaded.

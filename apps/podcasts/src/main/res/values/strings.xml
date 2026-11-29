@@ -61,6 +61,10 @@
     <!-- Episodes -->
     <string name="play">Play</string>
     <string name="pause">Pause</string>
+    <string name="widget_name">Now playing</string>
+    <string name="widget_description">The episode playing, with play, pause and skip</string>
+    <string name="widget_nothing_playing">Nothing playing</string>
+    <string name="widget_tap_to_open">Tap to open Podcasts</string>
     <string name="download">Download</string>
     <string name="cancel_download">Cancel download</string>
     <string name="downloading">Downloading</string>
@@ -141,4 +145,5 @@
     <string name="settings_on">On</string>
     <string name="settings_off">Off</string>
     <string name="settings_new_episodes_summary">When a show you follow has a new episode</string>
+    <string name="shortcut_resume">Resume</string>
 </resources>

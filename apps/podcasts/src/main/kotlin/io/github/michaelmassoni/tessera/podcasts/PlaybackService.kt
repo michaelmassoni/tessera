@@ -40,6 +40,7 @@ import io.github.michaelmassoni.tessera.podcasts.data.Net
 import io.github.michaelmassoni.tessera.podcasts.data.Podcasts
 import io.github.michaelmassoni.tessera.podcasts.engine.BrowseTree
 import io.github.michaelmassoni.tessera.podcasts.engine.Episodes
+import io.github.michaelmassoni.tessera.podcasts.widget.NowPlaying
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -373,6 +374,15 @@ class PlaybackService : MediaLibraryService() {
             events: Player.Events,
         ) {
             if (events.contains(Player.EVENT_TIMELINE_CHANGED)) saveUpNext(player)
+            if (events.containsAny(
+                    Player.EVENT_MEDIA_ITEM_TRANSITION,
+                    Player.EVENT_IS_PLAYING_CHANGED,
+                    Player.EVENT_MEDIA_METADATA_CHANGED,
+                    Player.EVENT_TIMELINE_CHANGED,
+                )
+            ) {
+                NowPlaying.publish(this@PlaybackService, player)
+            }
             if (events.contains(Player.EVENT_POSITION_DISCONTINUITY) && player.currentMediaItem?.mediaId == currentId) {
                 lastPositionMs = player.currentPosition
             }

@@ -204,3 +204,8 @@ frames as they are (a trim from the start is instant), otherwise it re-encodes o
 first key frame. A progress bar shows while it saves; Back or Close cancels. "Saved as a new
 video" or "Couldn't trim this video" confirms. `VideoTrim` (pure, unit tested) keeps the range at
 least a second long and names the copy.
+
+## App shortcuts (0.9.1)
+
+Long-press the icon for **Favourites** and **Videos**: each opens that album (the Albums tab under
+it, so Back goes to the albums).

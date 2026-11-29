@@ -131,6 +131,15 @@ class PlayerConnection(
         to: Int,
     ) = withController { c -> c.moveMediaItem(from, to) }
 
+    /** Plays what's loaded (Up Next's first episode), unless it's playing already. */
+    fun resume() =
+        withController { c ->
+            if (!c.isPlaying) {
+                if (c.playerError != null) c.prepare()
+                c.play()
+            }
+        }
+
     fun togglePlay() =
         withController { c ->
             if (c.isPlaying) {
