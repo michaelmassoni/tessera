@@ -7,8 +7,8 @@ android {
 
     defaultConfig {
         applicationId = "io.github.michaelmassoni.tessera.gallery"
-        versionCode = 21
-        versionName = "0.8.0"
+        versionCode = 22
+        versionName = "0.9.0"
     }
 }
 
@@ -19,5 +19,6 @@ dependencies {
     implementation(libs.telephoto.zoomable.image.coil3)
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.ui.compose)
+    implementation(libs.media3.transformer)
     implementation(libs.androidx.exifinterface)
 }

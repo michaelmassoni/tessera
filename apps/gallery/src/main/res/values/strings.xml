@@ -88,6 +88,13 @@
     <string name="action_info">Info</string>
     <string name="action_play">Play</string>
     <string name="action_play_motion">Play motion</string>
+    <string name="trim">Trim</string>
+    <string name="close_trim">Close trim</string>
+    <string name="trim_range">Part to keep</string>
+    <string name="trim_selected">%1$s selected</string>
+    <string name="trim_save_copy">Save as copy</string>
+    <string name="trim_saved">Saved as a new video</string>
+    <string name="trim_failed">Couldn\'t trim this video</string>
     <string name="action_pause">Pause</string>
     <string name="action_done">Done</string>
     <string name="settings">Settings</string>

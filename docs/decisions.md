@@ -4,6 +4,15 @@ Newest first. Each entry records the date, the decision, the reason and its stat
 entries wait for the maintainer's sign-off. Agreed changes to the founding decisions are recorded
 here.
 
+## 2026-11-29: Gallery trims videos with Media3 Transformer (Accepted)
+
+The roadmap's video trimming uses `androidx.media3:media3-transformer`, the same Media3 release as
+the players (Apache-2.0, no Play Services). It runs with trim optimisation on, which Media3 still
+marks `@ExperimentalApi`: the frames are copied as they are where the cut allows, and only the
+stretch up to the first key frame is re-encoded. Without it every trim would re-encode the whole
+video (slower, and a generation of quality lost). If a later Media3 changes the API, trimming falls
+back to a plain re-encode. Saving always makes a new video; the original is never changed.
+
 ## 2026-11-27: F-Droid with reproducible builds; GitHub releases stay (Accepted)
 
 The maintainer asked for F-Droid releases while keeping Obtainium working. F-Droid will publish our

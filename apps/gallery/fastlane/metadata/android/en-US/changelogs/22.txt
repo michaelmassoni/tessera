@@ -1,0 +1,1 @@
+Trim a video: pick the part to keep and save it as a new video beside the original.
