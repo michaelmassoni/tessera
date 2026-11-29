@@ -1,0 +1,1 @@
+Trim a recording: pick the part to keep on the waveform, then save it as a copy or replace the original.

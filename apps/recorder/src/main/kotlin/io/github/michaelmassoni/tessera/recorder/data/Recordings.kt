@@ -11,6 +11,7 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
 import io.github.michaelmassoni.tessera.recorder.engine.Names
+import io.github.michaelmassoni.tessera.recorder.engine.Trim
 import io.github.michaelmassoni.tessera.recorder.engine.Waveform
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -95,6 +96,43 @@ class Recordings(
         val name = Names.fileName(clean, takenNames() - recording.fileName)
         val values = ContentValues().apply { put(MediaStore.MediaColumns.DISPLAY_NAME, name) }
         return runCatching { resolver.update(recording.uri, values, null, null) > 0 }.getOrDefault(false)
+    }
+
+    /**
+     * Trims [recording] to [startMs]..[endMs]: into a new recording titled [copyTitle], or over
+     * the original when [copyTitle] is null. The cut is written to a cache file first, so a
+     * failure leaves the original as it was. Returns the recording written, or null.
+     */
+    fun trim(
+        recording: Recording,
+        startMs: Long,
+        endMs: Long,
+        copyTitle: String?,
+    ): Uri? {
+        val tmp = File(context.cacheDir, "trim-${recording.id}.m4a")
+        try {
+            if (!AudioTrim.cut(context, recording.uri, startMs, endMs, tmp)) return null
+            val wave = waveform(recording.id)?.let { Trim.waveform(it, startMs, endMs) }
+            val target = if (copyTitle == null) recording.uri else create(copyTitle) ?: return null
+            val ok =
+                runCatching {
+                    resolver.openOutputStream(target, "wt")?.use { out -> tmp.inputStream().use { it.copyTo(out) } } != null
+                }.getOrDefault(false)
+            if (!ok) {
+                if (copyTitle != null) delete(target)
+                return null
+            }
+            if (copyTitle != null) {
+                publish(target, wave ?: Waveform(ByteArray(0)))
+            } else if (wave != null) {
+                saveWaveform(recording.id, wave)
+            } else {
+                waveFile(recording.id).delete()
+            }
+            return target
+        } finally {
+            tmp.delete()
+        }
     }
 
     /** Moves to the system trash (kept 30 days); [untrash] brings it back. */

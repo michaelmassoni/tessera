@@ -9,7 +9,7 @@ it records, and a list of recordings to play back, rename, share and delete. Rec
 with the screen off or in another app. Fully offline: no network permission.
 
 Out of scope for v0.1: transcription (it would need a large on-device speech model, such as
-whisper.cpp; possible later), editing (trim, cut), noise reduction, recording calls (Android
+whisper.cpp; possible later), cutting out the middle (trimming came in 0.3), noise reduction, recording calls (Android
 doesn't allow it), widgets.
 
 ## Where recordings live
@@ -47,7 +47,7 @@ recording without one (deleted app data) shows a plain progress bar.
   (the notification brings it back); the home list shows a "Recording 3:12" bar to return.
 - **Player:** title (tap to rename), date, the recording's waveform with the played part
   coloured, drag or tap the waveform to seek, play/pause, back 10 s / forward 10 s, speed (0.5×,
-  0.75×, 1×, 1.25×, 1.5×, 2×), share, delete. Playback stops when leaving the player.
+  0.75×, 1×, 1.25×, 1.5×, 2×), trim (0.3), share, delete. Playback stops when leaving the player.
 - **Settings:** quality; the shared Tessera settings (theme, icon, backup).
 
 ## Recording in the background
@@ -93,3 +93,24 @@ pauses.
 The record button announces "Record" / "Stop recording"; elapsed time is a live region every 10 s,
 not every second. The waveform has a description ("Waveform, 3 minutes 12 seconds, at 1:05") and
 seeking works with the play controls for those who can't drag. 48 dp targets; text to 200%.
+
+## Trim (0.3)
+
+The player's **Trim** button (shown for recordings over a second long) opens the trim screen: the
+waveform with the part kept in the accent colour and the cut parts faint, and a Material range
+slider under it to set the start and end (each end is a separate TalkBack slider, "Range start"
+and "Range end"). The times of both ends and the length kept show under it. Play plays the
+selection from its start and stops at its end. The result is at least a second long
+(`Trim.clamp`).
+
+- **Save as copy** writes a new recording, "Recording 23 Nov 10.42 (trimmed)", beside the original.
+- **Replace** asks first ("The parts outside the selection are deleted. This can't be undone."),
+  then writes over the original, which keeps its name and place in the list.
+
+The cut doesn't re-encode: `MediaExtractor` reads the AAC frames and `MediaMuxer` copies those that
+start inside the range into a new MP4, so it's fast, loses no quality and needs no new
+dependency. Every AAC frame stands alone, so the cut lands within one frame (about 23 ms) of the
+chosen time. The result goes to a cache file first; only once it's complete is it copied into the
+new recording or over the original, so a failure leaves the original untouched ("Couldn't trim
+this recording"). The waveform sidecar is cut to the same range (`Trim.waveform`), and the player
+reloads a replaced recording (its size changed).

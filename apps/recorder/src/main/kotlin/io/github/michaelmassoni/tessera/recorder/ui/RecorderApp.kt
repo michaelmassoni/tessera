@@ -47,6 +47,15 @@ interface RecorderActions {
     fun openSettings()
 
     fun waveform(recording: Recording): Waveform?
+
+    /** Trims [recording] to [startMs]..[endMs], into a new recording or over it; [done] says whether it worked. */
+    fun trim(
+        recording: Recording,
+        startMs: Long,
+        endMs: Long,
+        asCopy: Boolean,
+        done: (Boolean) -> Unit,
+    ) = done(false)
 }
 
 /** The player's side of playback, so previews can stand in for MediaPlayer. */
@@ -108,7 +117,16 @@ fun RecorderApp(
             DisposableEffect(key) { onDispose { saveable.removeState(key) } }
             saveable.SaveableStateProvider(key) {
                 player(open) { playback, controls ->
-                    PlayerScreen(open, actions.waveform(open), playback, controls, actions, onBack = { openId = null }, modifier = modifier)
+                    PlayerScreen(
+                        open,
+                        actions.waveform(open),
+                        playback,
+                        controls,
+                        actions,
+                        onBack = { openId = null },
+                        modifier = modifier,
+                        snackbar = snackbar,
+                    )
                 }
             }
         }

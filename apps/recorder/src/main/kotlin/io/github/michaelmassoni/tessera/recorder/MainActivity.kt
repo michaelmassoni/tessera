@@ -165,6 +165,28 @@ class MainActivity : ComponentActivity() {
         override fun openSettings() = startActivity(Intent(this@MainActivity, SettingsActivity::class.java))
 
         override fun waveform(recording: Recording): Waveform? = waves.getOrPut(recording.id) { recordings.waveform(recording.id) }
+
+        override fun trim(
+            recording: Recording,
+            startMs: Long,
+            endMs: Long,
+            asCopy: Boolean,
+            done: (Boolean) -> Unit,
+        ) {
+            lifecycleScope.launch {
+                val copyTitle = if (asCopy) getString(R.string.trimmed_title, recording.title) else null
+                val written = withContext(Dispatchers.IO) { recordings.trim(recording, startMs, endMs, copyTitle) }
+                waves.remove(recording.id)
+                done(written != null)
+                val message =
+                    when {
+                        written == null -> R.string.trim_failed
+                        asCopy -> R.string.trim_saved_copy
+                        else -> R.string.trimmed
+                    }
+                snackbar.showSnackbar(getString(message))
+            }
+        }
     }
 
     companion object {
