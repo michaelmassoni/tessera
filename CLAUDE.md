@@ -182,5 +182,6 @@ gitignored.
 8. Feeds (added 2026-11-26 at the maintainer's request)
 9. Podcasts (added 2026-11-25 at the maintainer's request)
 10. Authenticator, then Wallet (added 2026-11-29 at the maintainer's request)
+11. Health (added 2026-12-01 at the maintainer's request)
 
 Out of scope: Keyboard, Launcher and Camera (dropped 2026-11-19, see docs/decisions.md), Maps, cloud Photos and Gmail-style services (no offline equivalent).

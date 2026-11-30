@@ -26,6 +26,9 @@ Next, in this order:
    **Done 2026-11-29:** all fixed but Calendar's event grid (accepted in
    `apps/calendar/accessibility-exceptions.txt`); findings now fail the build.
 3. ~~Feeds → Podcasts "listen later"~~: dropped 2026-11-29 at the maintainer's request.
+4. **Health (agreed 2026-12-01).** 0.1 built 2026-12-01 (`docs/health.md`): Health Connect
+   dashboard, phone step counting, own measurements, habits with reminders. Next for it: the list
+   under "Roadmap after 0.1" in the spec, starting with the widget.
 
 **Needs checking on the maintainer's phone** (the emulator can't decode video): motion photo
 playback (Gallery 0.8.0), trimming a video from the middle (0.9.0, which re-encodes up to the first

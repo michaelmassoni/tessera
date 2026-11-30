@@ -4,6 +4,20 @@ Newest first. Each entry records the date, the decision, the reason and its stat
 entries wait for the maintainer's sign-off. Agreed changes to the founding decisions are recorded
 here.
 
+## 2026-12-01: Health joins the suite; Money, Scanner and a family tree app don't (Accepted)
+
+At the maintainer's request, the suite now goes beyond the apps a phone ships with. **Health**
+replaces Google's health app so health data stays off Google's servers: a dashboard of Health
+Connect records (steps, sleep, heart rate, weight and more) with habits tracked beside them. It
+reads and writes Health Connect, Android's on-device store, so other apps share the same records;
+it counts steps with the phone's own sensor; it has no network access. It uses AndroidX's
+Health Connect client (`androidx.health.connect:connect-client` 1.1.0, stable, Apache 2.0). See
+docs/health.md.
+
+Considered the same day and dropped: **Money** (the maintainer uses a self-hosted Actual Budget,
+whose sync protocol would be a large client to build and maintain), **Scanner** (camera apps
+already read QR codes and documents) and a **family tree** app (outside the suite's purpose).
+
 ## 2026-11-30: Gallery can take over Pixel Camera's thumbnail (Accepted)
 
 At the maintainer's request. Pixel Camera sends its thumbnail to Google Photos by package name, so no
