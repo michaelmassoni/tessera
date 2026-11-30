@@ -1,0 +1,14 @@
+Your health at a glance, with nothing sent anywhere: steps, sleep, heart rate, weight, blood pressure and more from Health Connect, Android's on-device health store, with habits tracked beside them.
+
+* Today: your habits to tick off, and a tile for each measurement compared with your usual
+* Charts for a week, a month or a year, and every record with the app it came from
+* Counts steps with the phone's own sensor, no watch or account needed
+* Enter weight, blood pressure, sleep, resting heart rate, blood glucose, oxygen and temperature by hand
+* Your own measurements for anything else: mood, energy, pain, water
+* Habits every day, on certain days or a number of days a week, with streaks, a history grid and reminders
+* Habits that tick themselves when you walk enough steps or sleep long enough
+* Exports your habits and measurements as CSV
+
+No internet access, no account, no ads, no analytics. Health Connect's records stay in Health Connect, where other apps you allow can use them too.
+
+Part of Tessera, a suite of free apps that replace Google's defaults with Material 3 Expressive design, dynamic colour and dark mode. No ads, no tracking, no Google services. Licensed under GPL-3.0.

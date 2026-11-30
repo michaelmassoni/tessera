@@ -1,0 +1,1 @@
+First release: a dashboard of steps, sleep, weight and more from Health Connect, step counting with the phone, your own measurements, and habits with streaks and reminders.

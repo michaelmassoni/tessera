@@ -1,0 +1,273 @@
+package io.github.michaelmassoni.tessera.health
+
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.core.net.toUri
+import androidx.health.connect.client.PermissionController
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import io.github.michaelmassoni.tessera.core.settings.SetupGate
+import io.github.michaelmassoni.tessera.core.settings.SetupSpec
+import io.github.michaelmassoni.tessera.core.settings.setTesseraContent
+import io.github.michaelmassoni.tessera.health.data.Availability
+import io.github.michaelmassoni.tessera.health.data.Connect
+import io.github.michaelmassoni.tessera.health.data.Entry
+import io.github.michaelmassoni.tessera.health.data.PhoneSteps
+import io.github.michaelmassoni.tessera.health.engine.CustomEntry
+import io.github.michaelmassoni.tessera.health.engine.CustomType
+import io.github.michaelmassoni.tessera.health.engine.Habit
+import io.github.michaelmassoni.tessera.health.engine.HealthData
+import io.github.michaelmassoni.tessera.health.engine.Metric
+import io.github.michaelmassoni.tessera.health.engine.Series
+import io.github.michaelmassoni.tessera.health.engine.Units
+import io.github.michaelmassoni.tessera.health.reminders.HabitReminders
+import io.github.michaelmassoni.tessera.health.ui.ConnectState
+import io.github.michaelmassoni.tessera.health.ui.HealthActions
+import io.github.michaelmassoni.tessera.health.ui.HealthApp
+import io.github.michaelmassoni.tessera.health.ui.HealthState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.time.LocalDate
+
+class MainActivity : ComponentActivity() {
+    private val snackbar = SnackbarHostState()
+    private val connect by lazy { Connect(this) }
+    private var connectState by mutableStateOf(ConnectState.Loading)
+    private var readable by mutableStateOf(emptySet<Metric>())
+    private var series by mutableStateOf(emptyMap<Metric, Series>())
+    private var othersWriteSteps by mutableStateOf(true)
+    private var today by mutableStateOf(LocalDate.now())
+    private var openHabit by mutableStateOf<String?>(null)
+
+    private val askHealthConnect =
+        registerForActivityResult(PermissionController.createRequestPermissionResultContract()) { refresh() }
+
+    private val askActivity =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (granted) {
+                startCounting()
+            } else {
+                say(R.string.steps_permission_denied)
+            }
+        }
+
+    private val askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        lifecycleScope.launch(Dispatchers.IO) { healthStore.load() }
+        if (savedInstanceState == null) handle(intent)
+        val actions = Actions()
+        setTesseraContent {
+            SetupGate(SetupSpec(offerRestore = true)) {
+                val data by healthStore.data.collectAsStateWithLifecycle()
+                val loaded = data ?: HealthData()
+                HealthApp(
+                    state =
+                        HealthState(
+                            today = today,
+                            data = loaded,
+                            units = loaded.prefs.units ?: Units.forCountry(LocalConfiguration.current.locales[0].country),
+                            connect = connectState,
+                            readable = readable,
+                            series = series,
+                            offerSteps =
+                                data != null && loaded.prefs.countSteps == null && !othersWriteSteps &&
+                                    PhoneSteps.hasSensor(this),
+                        ),
+                    actions = actions,
+                    snackbar = snackbar,
+                    openHabit = openHabit,
+                    onOpenHabitSeen = { openHabit = null },
+                )
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        today = LocalDate.now()
+        refresh()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handle(intent)
+    }
+
+    private fun handle(intent: Intent?) {
+        intent?.getStringExtra(EXTRA_HABIT)?.let { openHabit = it }
+    }
+
+    /** Reads what Health may read, and every series, again. */
+    private fun refresh() {
+        lifecycleScope.launch {
+            val (state, metrics, loaded, others) =
+                withContext(Dispatchers.IO) {
+                    when (connect.availability()) {
+                        Availability.NeedsInstall -> {
+                            Quad(ConnectState.NeedsInstall, emptySet(), emptyMap(), true)
+                        }
+
+                        Availability.Unavailable -> {
+                            Quad(ConnectState.Unavailable, emptySet(), emptyMap(), true)
+                        }
+
+                        Availability.Available -> {
+                            // Steps counted since the last read show straight away.
+                            if (healthStore.current().prefs.countSteps == true) PhoneSteps.record(this@MainActivity)
+                            val metrics = connect.readable()
+                            Quad(
+                                if (metrics.isEmpty()) ConnectState.NeedsPermission else ConnectState.Ready,
+                                metrics,
+                                connect.load(metrics),
+                                Metric.Steps !in metrics || connect.othersWriteSteps(),
+                            )
+                        }
+                    }
+                }
+            connectState = state
+            readable = metrics
+            series = loaded
+            othersWriteSteps = others
+        }
+    }
+
+    private data class Quad(
+        val state: ConnectState,
+        val metrics: Set<Metric>,
+        val series: Map<Metric, Series>,
+        val othersWriteSteps: Boolean,
+    )
+
+    private fun say(message: Int) {
+        lifecycleScope.launch { snackbar.showSnackbar(getString(message)) }
+    }
+
+    private fun change(transform: (HealthData) -> HealthData) {
+        lifecycleScope.launch {
+            val ok = withContext(Dispatchers.IO) { healthStore.update(transform) }
+            if (!ok) snackbar.showSnackbar(getString(R.string.save_failed))
+        }
+    }
+
+    private fun startCounting() {
+        lifecycleScope.launch {
+            withContext(Dispatchers.IO) {
+                // Once saved, so the worker sees it on.
+                healthStore.update { it.copy(prefs = it.prefs.copy(countSteps = true)) }
+                PhoneSteps.sync(this@MainActivity)
+            }
+            refresh()
+        }
+    }
+
+    private inner class Actions : HealthActions {
+        override fun connect() {
+            when (connect.availability()) {
+                Availability.Available -> {
+                    lifecycleScope.launch {
+                        val perms = withContext(Dispatchers.IO) { connect.permissions() }
+                        askHealthConnect.launch(perms)
+                    }
+                }
+
+                Availability.NeedsInstall -> {
+                    runCatching {
+                        startActivity(
+                            Intent(
+                                Intent.ACTION_VIEW,
+                                "market://details?id=$HEALTH_CONNECT_PACKAGE&url=healthconnect%3A%2F%2Fonboarding".toUri(),
+                            ),
+                        )
+                    }.onFailure { say(R.string.no_app_store) }
+                }
+
+                Availability.Unavailable -> {}
+            }
+        }
+
+        override fun save(entry: Entry) {
+            lifecycleScope.launch {
+                val ok = withContext(Dispatchers.IO) { connect.save(entry) }
+                if (ok) refresh() else snackbar.showSnackbar(getString(R.string.save_failed_connect))
+            }
+        }
+
+        override fun delete(
+            metric: Metric,
+            clientId: String,
+        ) {
+            lifecycleScope.launch {
+                val ok = withContext(Dispatchers.IO) { connect.delete(metric, clientId) }
+                if (ok) refresh() else snackbar.showSnackbar(getString(R.string.save_failed_connect))
+            }
+        }
+
+        override fun saveCustom(entry: CustomEntry) = change { it.saveEntry(entry) }
+
+        override fun deleteCustom(id: String) = change { it.deleteEntry(id) }
+
+        override fun saveCustomType(type: CustomType) = change { it.saveCustomType(type) }
+
+        override fun checkIn(
+            habitId: String,
+            date: LocalDate,
+            delta: Int,
+        ) = change { it.checkIn(habitId, date, delta) }
+
+        override fun saveHabit(habit: Habit) {
+            change { it.saveHabit(habit) }
+            HabitReminders.schedule(this@MainActivity, habit)
+            if (habit.reminder != null &&
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+            ) {
+                askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+
+        override fun deleteHabit(id: String) {
+            change { it.deleteHabit(id) }
+            HabitReminders.cancel(this@MainActivity, id)
+        }
+
+        override fun countSteps(on: Boolean) {
+            when {
+                !on -> {
+                    change { it.copy(prefs = it.prefs.copy(countSteps = false)) }
+                    lifecycleScope.launch(Dispatchers.IO) { PhoneSteps.sync(this@MainActivity) }
+                }
+
+                PhoneSteps.permitted(this@MainActivity) -> {
+                    startCounting()
+                }
+
+                else -> {
+                    askActivity.launch(Manifest.permission.ACTIVITY_RECOGNITION)
+                }
+            }
+        }
+
+        override fun openSettings() {
+            startActivity(Intent(this@MainActivity, SettingsActivity::class.java))
+        }
+    }
+
+    companion object {
+        /** From a habit reminder: the habit to open. */
+        const val EXTRA_HABIT = "io.github.michaelmassoni.tessera.health.HABIT"
+        const val HEALTH_CONNECT_PACKAGE = "com.google.android.apps.healthdata"
+    }
+}

@@ -1,0 +1,233 @@
+package io.github.michaelmassoni.tessera.health.ui
+
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import io.github.michaelmassoni.tessera.core.design.TesseraPreviews
+import io.github.michaelmassoni.tessera.core.design.TesseraTheme
+import io.github.michaelmassoni.tessera.health.data.Entry
+import io.github.michaelmassoni.tessera.health.engine.CheckIn
+import io.github.michaelmassoni.tessera.health.engine.CustomEntry
+import io.github.michaelmassoni.tessera.health.engine.CustomType
+import io.github.michaelmassoni.tessera.health.engine.Day
+import io.github.michaelmassoni.tessera.health.engine.Habit
+import io.github.michaelmassoni.tessera.health.engine.HealthData
+import io.github.michaelmassoni.tessera.health.engine.Kind
+import io.github.michaelmassoni.tessera.health.engine.Metric
+import io.github.michaelmassoni.tessera.health.engine.Prefs
+import io.github.michaelmassoni.tessera.health.engine.Reading
+import io.github.michaelmassoni.tessera.health.engine.Schedule
+import io.github.michaelmassoni.tessera.health.engine.Series
+import io.github.michaelmassoni.tessera.health.engine.Summaries
+import io.github.michaelmassoni.tessera.health.engine.Units
+import java.time.LocalDate
+import java.time.ZoneOffset
+import kotlin.math.sin
+
+private val today = LocalDate.of(2026, 12, 1)
+private const val OFFSET = 36_000
+
+private fun millis(
+    date: LocalDate,
+    hour: Int,
+) = date.atTime(hour, 0).toInstant(ZoneOffset.ofTotalSeconds(OFFSET)).toEpochMilli()
+
+private val steps = Series((0L..60).associate { today.minusDays(it) to Day(if (it == 0L) 6240.0 else 7000 + 2500 * sin(it.toDouble())) })
+
+private val weightReadings =
+    (0L..40 step 3).map { back ->
+        val date = today.minusDays(back)
+        Reading("w$back", millis(date, 7), millis(date, 7), OFFSET, 74.0 + back * 0.04 + sin(back.toDouble()) * 0.3, clientId = "w$back")
+    }
+
+private val pressureReadings =
+    (1L..20 step 4).map { back ->
+        val date = today.minusDays(back)
+        Reading("bp$back", millis(date, 8), millis(date, 8), OFFSET, 118.0 + back % 7, 78.0 + back % 5, clientId = "bp$back")
+    }
+
+private val sleepReadings =
+    (0L..20).map { back ->
+        val end = millis(today.minusDays(back), 7)
+        val hours = 7 + sin(back.toDouble()) * 0.8
+        Reading("s$back", end - (hours * 3_600_000).toLong(), end, OFFSET, hours, clientId = "s$back")
+    }
+
+private val habits =
+    listOf(
+        Habit.create("read", "Read 20 minutes", Schedule.Daily, today.minusWeeks(10)).copy(reminder = 21 * 60),
+        Habit.create("stretch", "Stretch", Schedule.Weekdays(setOf(1, 2, 3, 4, 5)), today.minusWeeks(6)),
+        Habit.create("water", "Glass of water", Schedule.Daily, today.minusWeeks(3), target = 8),
+        Habit.create("run", "Run", Schedule.PerWeek(3), today.minusWeeks(8)),
+    )
+
+private val checkIns =
+    (1L..70).flatMap { back ->
+        val day = today.minusDays(back).toEpochDay()
+        listOfNotNull(
+            CheckIn("read", day).takeIf { back % 9 != 0L },
+            CheckIn("stretch", day).takeIf { back % 4 != 0L },
+            CheckIn("water", day, 8).takeIf { back < 21 },
+            CheckIn("run", day).takeIf { back % 3 == 0L },
+        )
+    } + listOf(CheckIn("read", today.toEpochDay()), CheckIn("water", today.toEpochDay(), 3))
+
+private val mood = CustomType("mood", "Mood", scale = true)
+
+private val sampleData =
+    HealthData(
+        habits = habits,
+        checkIns = checkIns,
+        customTypes = listOf(mood),
+        customEntries = (0L..12).map { CustomEntry("m$it", "mood", millis(today.minusDays(it), 20), OFFSET, (3 + it % 3).toDouble()) },
+        prefs = Prefs(countSteps = true),
+    )
+
+private fun series(
+    readings: List<Reading>,
+    kind: Kind,
+) = Series(Summaries.daily(readings, kind), readings.sortedByDescending { it.start })
+
+private val sample =
+    HealthState(
+        today = today,
+        data = sampleData,
+        units = Units(),
+        connect = ConnectState.Ready,
+        readable = Metric.entries.toSet(),
+        series =
+            mapOf(
+                Metric.Steps to steps,
+                Metric.Weight to series(weightReadings, Kind.Reading),
+                Metric.BloodPressure to series(pressureReadings, Kind.Reading),
+                Metric.Sleep to series(sleepReadings, Kind.Sleep),
+            ),
+    )
+
+private object NoActions : HealthActions {
+    override fun connect() = Unit
+
+    override fun save(entry: Entry) = Unit
+
+    override fun delete(
+        metric: Metric,
+        clientId: String,
+    ) = Unit
+
+    override fun saveCustom(entry: CustomEntry) = Unit
+
+    override fun deleteCustom(id: String) = Unit
+
+    override fun saveCustomType(type: CustomType) = Unit
+
+    override fun checkIn(
+        habitId: String,
+        date: LocalDate,
+        delta: Int,
+    ) = Unit
+
+    override fun saveHabit(habit: Habit) = Unit
+
+    override fun deleteHabit(id: String) = Unit
+
+    override fun countSteps(on: Boolean) = Unit
+
+    override fun openSettings() = Unit
+}
+
+@Composable
+private fun App(
+    state: HealthState = sample,
+    key: String = TODAY,
+) {
+    TesseraTheme(dynamicColor = false) {
+        HealthApp(state = state, actions = NoActions, snackbar = remember { SnackbarHostState() }, initialKey = key)
+    }
+}
+
+@TesseraPreviews
+@Composable
+private fun TodayPreview() = App()
+
+@TesseraPreviews
+@Composable
+private fun TodayFirstRunPreview() =
+    App(
+        HealthState(
+            today = today,
+            data = HealthData(),
+            units = Units(),
+            connect = ConnectState.Ready,
+            readable = Metric.entries.toSet(),
+            series = mapOf(Metric.Steps to Series(mapOf(today to Day(1204.0)))),
+            offerSteps = true,
+        ),
+    )
+
+@TesseraPreviews
+@Composable
+private fun TodayNoHealthConnectPreview() =
+    App(HealthState(today = today, data = sampleData.copy(habits = emptyList()), units = Units(), connect = ConnectState.NeedsInstall))
+
+@TesseraPreviews
+@Composable
+private fun StepsPreview() = App(key = SERIES + Metric.Steps.key)
+
+@TesseraPreviews
+@Composable
+private fun WeightPreview() = App(key = SERIES + Metric.Weight.key)
+
+@TesseraPreviews
+@Composable
+private fun BloodPressurePreview() = App(key = SERIES + Metric.BloodPressure.key)
+
+@TesseraPreviews
+@Composable
+private fun SleepPreview() = App(key = SERIES + Metric.Sleep.key)
+
+@TesseraPreviews
+@Composable
+private fun HabitsPreview() = App(key = HABITS)
+
+@TesseraPreviews
+@Composable
+private fun HabitPreview() = App(key = HABIT + "read")
+
+@TesseraPreviews
+@Composable
+private fun HabitEditPreview() = App(key = EDIT_HABIT + "stretch")
+
+@TesseraPreviews
+@Composable
+private fun EntryWeightPreview() {
+    TesseraTheme(dynamicColor = false) {
+        Surface { EntryForm(EntryTarget(Metric.Weight.key), sample, {}, {}, { _, _ -> }, {}, now = millis(today, 9)) }
+    }
+}
+
+@TesseraPreviews
+@Composable
+private fun EntryBloodPressurePreview() {
+    TesseraTheme(dynamicColor = false) {
+        Surface {
+            EntryForm(
+                EntryTarget(Metric.BloodPressure.key, pressureReadings.first()),
+                sample,
+                {},
+                {},
+                { _, _ -> },
+                {},
+                now = millis(today, 9),
+            )
+        }
+    }
+}
+
+@TesseraPreviews
+@Composable
+private fun EntryMoodPreview() {
+    TesseraTheme(dynamicColor = false) {
+        Surface { EntryForm(EntryTarget(mood.key), sample, {}, {}, { _, _ -> }, {}, now = millis(today, 9)) }
+    }
+}

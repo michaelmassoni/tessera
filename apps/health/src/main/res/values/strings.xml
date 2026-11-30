@@ -1,0 +1,214 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Health</string>
+
+    <!-- Today -->
+    <string name="today">Today</string>
+    <string name="settings">Settings</string>
+    <string name="add">Add</string>
+    <string name="close_menu">Close menu</string>
+    <string name="add_other">Other measurement</string>
+    <string name="new_habit">New habit</string>
+    <string name="habits">Habits</string>
+    <string name="all_habits">All habits</string>
+    <string name="no_habits">No habits yet. Add one to tick off each day.</string>
+    <string name="no_habits_today">Nothing due today</string>
+    <string name="habit_count">%1$s %2$d/%3$d</string>
+    <string name="done_today">Done today</string>
+    <string name="not_done_today">Not done today</string>
+    <string name="no_data">No data</string>
+    <string name="above_usual">Above your usual</string>
+    <string name="below_usual">Below your usual</string>
+    <string name="as_usual">About your usual</string>
+    <string name="connect_title">Connect to Health Connect</string>
+    <string name="connect_text">Health keeps steps, sleep, weight and the rest in Health Connect, on this phone. Allow Health to read and write them to see them here.</string>
+    <string name="connect">Connect</string>
+    <string name="no_connect_title">Health Connect isn\'t on this phone</string>
+    <string name="install_connect_text">On this version of Android, Health Connect is a separate app. Install it to keep steps, sleep and weight here. Habits and your own measurements work without it.</string>
+    <string name="no_connect_text">Habits and your own measurements work without it.</string>
+    <string name="install_connect">Install</string>
+    <string name="no_app_store">No app store on this phone</string>
+    <string name="count_steps_title">Count steps with this phone?</string>
+    <string name="count_steps_text">Your phone can count steps by itself, at low power, without a watch or another app. The steps go to Health Connect on this phone.</string>
+    <string name="count_steps">Count steps</string>
+    <string name="not_now">Not now</string>
+    <string name="steps_permission_denied">Steps need the physical activity permission</string>
+    <string name="save_failed">Couldn\'t save</string>
+    <string name="save_failed_connect">Couldn\'t save to Health Connect</string>
+
+    <!-- Metrics -->
+    <string name="metric_steps">Steps</string>
+    <string name="metric_sleep">Sleep</string>
+    <string name="metric_resting_heart_rate">Resting heart rate</string>
+    <string name="metric_weight">Weight</string>
+    <string name="metric_blood_pressure">Blood pressure</string>
+    <string name="metric_body_fat">Body fat</string>
+    <string name="metric_blood_glucose">Blood glucose</string>
+    <string name="metric_oxygen">Blood oxygen</string>
+    <string name="metric_temperature">Body temperature</string>
+    <string name="metric_distance">Distance</string>
+    <string name="metric_active_calories">Active calories</string>
+    <string name="unit_hours">h</string>
+    <string name="unit_bpm">bpm</string>
+    <string name="unit_kg">kg</string>
+    <string name="unit_lb">lb</string>
+    <string name="unit_mmhg">mmHg</string>
+    <string name="unit_mmol">mmol/L</string>
+    <string name="unit_mg_dl">mg/dL</string>
+    <string name="unit_km">km</string>
+    <string name="unit_mi">mi</string>
+    <string name="unit_kcal">kcal</string>
+    <string name="duration_minutes">%1$d min</string>
+    <string name="duration_hours">%1$d h</string>
+    <string name="duration_hours_minutes">%1$d h %2$d min</string>
+    <string name="scale_value">%1$d of 5</string>
+    <plurals name="steps">
+        <item quantity="one">%1$s step</item>
+        <item quantity="other">%1$s steps</item>
+    </plurals>
+
+    <!-- Metric -->
+    <string name="back">Back</string>
+    <string name="span_week">Week</string>
+    <string name="span_month">Month</string>
+    <string name="span_year">Year</string>
+    <string name="average">Average</string>
+    <string name="average_a_day">Average a day</string>
+    <string name="lowest">Lowest</string>
+    <string name="highest">Highest</string>
+    <string name="chart_description">Chart. Average %1$s, lowest %2$s, highest %3$s</string>
+    <string name="records">Records</string>
+    <string name="days">Days</string>
+    <string name="entered_here">Entered in Health</string>
+    <string name="add_record">Add %1$s</string>
+
+    <!-- Entry -->
+    <string name="value">Value</string>
+    <string name="systolic">Systolic</string>
+    <string name="diastolic">Diastolic</string>
+    <string name="value_invalid">Enter a number that makes sense here</string>
+    <string name="measured">Measured</string>
+    <string name="went_to_bed">Went to sleep</string>
+    <string name="woke_up">Woke up</string>
+    <string name="sleep_order">Waking up comes after going to sleep</string>
+    <string name="save">Save</string>
+    <string name="delete">Delete</string>
+    <string name="cancel">Cancel</string>
+    <string name="ok">OK</string>
+    <string name="new_measurement">New measurement</string>
+    <string name="new_measurement_text">Track anything Health Connect has no place for: mood, energy, pain, water.</string>
+    <string name="measurement_name">Name</string>
+    <string name="scale_1_to_5">A scale of 1 to 5</string>
+    <string name="unit_optional">Unit (optional)</string>
+    <string name="with_decimals">Decimals</string>
+
+    <!-- Habits -->
+    <string name="archived">Archived</string>
+    <plurals name="streak">
+        <item quantity="one">%1$d in a row</item>
+        <item quantity="other">%1$d in a row</item>
+    </plurals>
+    <string name="mark_done_named">Mark %1$s done</string>
+    <string name="mark_not_done_named">Mark %1$s not done</string>
+    <string name="edit">Edit</string>
+    <string name="more_options">More options</string>
+    <string name="archive">Archive</string>
+    <string name="unarchive">Unarchive</string>
+    <string name="check_in">Add a check-in</string>
+    <string name="check_in_less">Take back a check-in</string>
+    <string name="current_streak">Streak</string>
+    <string name="best_streak">Best</string>
+    <string name="last_30_days">Last 30 days</string>
+    <string name="history">History</string>
+    <string name="reminder_at">Reminder at %1$s</string>
+    <plurals name="days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
+    <plurals name="weeks">
+        <item quantity="one">%1$d week</item>
+        <item quantity="other">%1$d weeks</item>
+    </plurals>
+    <string name="delete_habit_title">Delete %1$s?</string>
+    <string name="delete_habit_text">The habit and all its check-ins are removed. To keep its history, archive it instead.</string>
+    <string name="edit_habit">Edit habit</string>
+    <string name="habit_name">Name</string>
+    <string name="name_needed">Give the habit a name</string>
+    <string name="how_often">How often</string>
+    <string name="schedule_daily">Every day</string>
+    <string name="schedule_weekdays">On certain days</string>
+    <string name="schedule_times_a_week">A number of days a week</string>
+    <plurals name="schedule_per_week">
+        <item quantity="one">%1$d day a week</item>
+        <item quantity="other">%1$d days a week</item>
+    </plurals>
+    <string name="days_a_week">Days a week</string>
+    <string name="times_a_day">Times a day</string>
+    <string name="decrease">Fewer: %1$s</string>
+    <string name="increase">More: %1$s</string>
+    <string name="reminder">Reminder</string>
+    <string name="remind_me">Remind me</string>
+    <string name="change_time">Change time</string>
+    <string name="on">On</string>
+    <string name="off">Off</string>
+    <string name="auto_done">Done by itself</string>
+    <string name="auto_done_text">Ticks itself off when Health Connect shows the goal was met.</string>
+    <string name="auto_none">Only when I tick it</string>
+    <string name="auto_steps">When I walk enough steps</string>
+    <string name="auto_sleep">When I sleep long enough</string>
+    <string name="at_least_steps">At least this many steps</string>
+    <string name="at_least_hours">At least this many hours</string>
+
+    <!-- Reminders -->
+    <string name="channel_habits">Habit reminders</string>
+    <string name="channel_habits_description">A reminder at the time set for each habit, if it isn\'t done yet</string>
+    <string name="reminder_text">Not done yet today</string>
+    <string name="mark_done">Done</string>
+
+    <!-- Privacy (Health Connect's rationale screen) -->
+    <string name="privacy_title">Health and your data</string>
+    <string name="privacy_1">Health shows the health data on this phone: steps, sleep, heart rate, weight and the other records in Health Connect, and the habits and measurements you add.</string>
+    <string name="privacy_2">Nothing leaves the phone. Health has no internet access, no account, no ads and no analytics. It reads Health Connect only to show your data to you, and writes only what you enter or what the phone counts.</string>
+    <string name="privacy_3">Your habits and measurements are kept in Health\'s own storage and in Tessera\'s backups, which you make and keep yourself. Health Connect\'s records stay in Health Connect.</string>
+    <string name="privacy_4">You can take back Health\'s access at any time in Health Connect\'s settings. Health is free software, licensed under the GPL-3.0.</string>
+
+    <!-- Settings -->
+    <string name="settings_goals">Goals</string>
+    <string name="settings_step_goal">Daily steps</string>
+    <string name="settings_sleep_goal">Sleep</string>
+    <string name="settings_sources">Data sources</string>
+    <string name="settings_sources_summary">Health Connect</string>
+    <string name="settings_counting_steps">Counting steps on this phone</string>
+    <string name="count_steps_setting">Count steps on this phone</string>
+    <string name="count_steps_setting_summary">The phone\'s own step counter, read every 15 minutes. Turn off if a watch or another app counts them.</string>
+    <string name="settings_health_connect">Health Connect</string>
+    <string name="settings_health_connect_summary">Which apps write which records, Health\'s permissions, and exporting everything</string>
+    <string name="settings_privacy">Where your data goes</string>
+    <string name="settings_privacy_summary">Health keeps everything on the phone. Data from a Google or Fitbit watch, or Samsung Health, has already gone to their servers through their app before it reaches Health Connect. To keep it off them, count steps with the phone, enter readings by hand, or use a watch whose app needs no account (Gadgetbridge supports many).</string>
+    <string name="settings_units">Units</string>
+    <string name="kilograms">Kilograms</string>
+    <string name="pounds">Pounds</string>
+    <string name="celsius">Celsius</string>
+    <string name="fahrenheit">Fahrenheit</string>
+    <string name="kilometres">Kilometres</string>
+    <string name="miles">Miles</string>
+    <string name="settings_measurements">Measurements</string>
+    <plurals name="measurement_count">
+        <item quantity="one">%1$d of your own</item>
+        <item quantity="other">%1$d of your own</item>
+    </plurals>
+    <string name="no_measurements">None yet</string>
+    <string name="no_measurements_text">Add one from Today: Add, Other measurement, New measurement.</string>
+    <plurals name="entry_count">
+        <item quantity="one">%1$d entry</item>
+        <item quantity="other">%1$d entries</item>
+    </plurals>
+    <string name="tap_to_delete">tap to delete</string>
+    <string name="delete_measurement_title">Delete %1$s?</string>
+    <string name="delete_measurement_text">The measurement and all its entries are removed.</string>
+    <string name="export_data">Export habits and measurements</string>
+    <string name="export_summary">A zip of CSV files. Health Connect\'s records are exported from Health Connect.</string>
+    <string name="export_file_name">health-export.zip</string>
+    <string name="exported">Exported</string>
+    <string name="export_failed">Couldn\'t export</string>
+</resources>

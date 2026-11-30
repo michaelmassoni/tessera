@@ -1,0 +1,326 @@
+package io.github.michaelmassoni.tessera.health.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import io.github.michaelmassoni.tessera.health.data.Entry
+import io.github.michaelmassoni.tessera.health.engine.CustomEntry
+import io.github.michaelmassoni.tessera.health.engine.CustomType
+import io.github.michaelmassoni.tessera.health.engine.Habit
+import io.github.michaelmassoni.tessera.health.engine.HealthData
+import io.github.michaelmassoni.tessera.health.engine.Metric
+import io.github.michaelmassoni.tessera.health.engine.Reading
+import io.github.michaelmassoni.tessera.health.engine.Series
+import io.github.michaelmassoni.tessera.health.engine.Units
+import java.time.LocalDate
+
+/** Health Connect, as far as Today is concerned. */
+enum class ConnectState {
+    /** Being checked. */
+    Loading,
+
+    /** Connected: at least one metric can be read. */
+    Ready,
+
+    /** Health Connect is there but Health may read nothing yet. */
+    NeedsPermission,
+
+    /** Android 12 or 13 without the Health Connect app. */
+    NeedsInstall,
+
+    /** No Health Connect on this phone: habits and custom measurements only. */
+    Unavailable,
+}
+
+/** Everything the screens show. */
+data class HealthState(
+    val today: LocalDate,
+    val data: HealthData,
+    val units: Units,
+    val connect: ConnectState,
+    /** The metrics Health may read, and their series once loaded. */
+    val readable: Set<Metric> = emptySet(),
+    val series: Map<Metric, Series> = emptyMap(),
+    /** Offer to count steps with the phone (not decided yet, and the phone has a step counter). */
+    val offerSteps: Boolean = false,
+) {
+    fun series(metric: Metric): Series = series[metric] ?: Series.Empty
+}
+
+/** What the screens ask for. */
+interface HealthActions {
+    /** Asks for Health Connect's permissions, or opens its install page. */
+    fun connect()
+
+    fun save(entry: Entry)
+
+    fun delete(
+        metric: Metric,
+        clientId: String,
+    )
+
+    fun saveCustom(entry: CustomEntry)
+
+    fun deleteCustom(id: String)
+
+    fun saveCustomType(type: CustomType)
+
+    fun checkIn(
+        habitId: String,
+        date: LocalDate,
+        delta: Int,
+    )
+
+    fun saveHabit(habit: Habit)
+
+    fun deleteHabit(id: String)
+
+    /** Turns counting steps with the phone on or off (asking for physical activity when on). */
+    fun countSteps(on: Boolean)
+
+    fun openSettings()
+}
+
+/** What the entry sheet adds or edits: a metric's record or a custom measurement's entry. */
+data class EntryTarget(
+    val key: String,
+    val existing: Reading? = null,
+)
+
+internal const val TODAY = "today"
+internal const val HABITS = "habits"
+internal const val NEW_HABIT = "new-habit"
+internal const val SERIES = "series:"
+internal const val HABIT = "habit:"
+internal const val EDIT_HABIT = "edit:"
+
+/**
+ * The app: Today, a metric or measurement over time, the habits, a habit and its editor; and the
+ * sheet that adds a record. [openHabit] (from a reminder) opens that habit.
+ */
+@Composable
+fun HealthApp(
+    state: HealthState,
+    actions: HealthActions,
+    snackbar: SnackbarHostState,
+    modifier: Modifier = Modifier,
+    openHabit: String? = null,
+    onOpenHabitSeen: () -> Unit = {},
+    initialKey: String = TODAY,
+    initialEntry: EntryTarget? = null,
+) {
+    var key by rememberSaveable { mutableStateOf(initialKey) }
+    var entry by rememberSaveable(stateSaver = EntryTargetSaver) { mutableStateOf(initialEntry) }
+    var newType by rememberSaveable { mutableStateOf(false) }
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    // A habit just saved, shown until the saved data arrives (the store writes off the main thread).
+    var justSaved by remember { mutableStateOf<Habit?>(null) }
+
+    LaunchedEffect(openHabit) {
+        openHabit?.let {
+            key = HABIT + it
+            onOpenHabitSeen()
+        }
+    }
+
+    fun back() {
+        key =
+            when {
+                key.startsWith(EDIT_HABIT) -> HABIT + key.removePrefix(EDIT_HABIT)
+                key.startsWith(HABIT) || key == NEW_HABIT -> HABITS
+                else -> TODAY
+            }
+    }
+    if (key != TODAY) BackHandler(onBack = ::back)
+
+    fun add(target: AddTarget) =
+        when (target) {
+            is AddTarget.Series -> entry = EntryTarget(target.key)
+            AddTarget.More -> choosing = true
+            AddTarget.Habit -> key = NEW_HABIT
+        }
+
+    AnimatedContent(key, modifier, label = "screen") { current ->
+        when {
+            current == TODAY -> {
+                TodayScreen(
+                    state = state,
+                    snackbar = snackbar,
+                    onOpen = { key = SERIES + it },
+                    onHabits = { key = HABITS },
+                    onAdd = ::add,
+                    onCheckIn = { id, delta -> actions.checkIn(id, state.today, delta) },
+                    onConnect = actions::connect,
+                    onCountSteps = actions::countSteps,
+                    onSettings = actions::openSettings,
+                )
+            }
+
+            current.startsWith(SERIES) -> {
+                MetricScreen(
+                    key = current.removePrefix(SERIES),
+                    state = state,
+                    onBack = ::back,
+                    onAdd = { entry = EntryTarget(it) },
+                    onEdit = { k, r -> entry = EntryTarget(k, r) },
+                )
+            }
+
+            current == HABITS -> {
+                HabitsScreen(
+                    state = state,
+                    onBack = ::back,
+                    onOpen = { key = HABIT + it },
+                    onNew = { key = NEW_HABIT },
+                    onCheckIn = { id, delta -> actions.checkIn(id, state.today, delta) },
+                )
+            }
+
+            current.startsWith(HABIT) -> {
+                val id = current.removePrefix(HABIT)
+                val habit = state.data.habit(id) ?: justSaved?.takeIf { it.id == id }
+                if (habit == null) {
+                    LaunchedEffect(Unit) { key = HABITS }
+                } else {
+                    HabitScreen(
+                        habit = habit,
+                        state = state,
+                        onBack = ::back,
+                        onEdit = { key = EDIT_HABIT + habit.id },
+                        onCheckIn = { delta -> actions.checkIn(habit.id, state.today, delta) },
+                        onArchive = { actions.saveHabit(habit.copy(archived = it)) },
+                        onDelete = {
+                            actions.deleteHabit(habit.id)
+                            key = HABITS
+                        },
+                    )
+                }
+            }
+
+            current == NEW_HABIT || current.startsWith(EDIT_HABIT) -> {
+                val existing = state.data.habit(current.removePrefix(EDIT_HABIT))
+                HabitEditScreen(
+                    habit = existing,
+                    today = state.today,
+                    onBack = ::back,
+                    onSave = {
+                        actions.saveHabit(it)
+                        justSaved = it
+                        key = HABIT + it.id
+                    },
+                )
+            }
+        }
+    }
+
+    if (choosing) {
+        AddMoreDialog(
+            state = state,
+            onChoose = {
+                choosing = false
+                entry = EntryTarget(it)
+            },
+            onNewType = {
+                choosing = false
+                newType = true
+            },
+            onDismiss = { choosing = false },
+        )
+    }
+    if (newType) {
+        CustomTypeDialog(
+            onSave = {
+                actions.saveCustomType(it)
+                newType = false
+                entry = EntryTarget(it.key)
+            },
+            onDismiss = { newType = false },
+        )
+    }
+    entry?.let { target ->
+        EntrySheet(
+            target = target,
+            state = state,
+            onSave = {
+                actions.save(it)
+                entry = null
+            },
+            onSaveCustom = {
+                actions.saveCustom(it)
+                entry = null
+            },
+            onDelete = { metric, id ->
+                actions.delete(metric, id)
+                entry = null
+            },
+            onDeleteCustom = {
+                actions.deleteCustom(it)
+                entry = null
+            },
+            onDismiss = { entry = null },
+        )
+    }
+}
+
+/** What the Add menu adds. */
+sealed interface AddTarget {
+    data class Series(
+        val key: String,
+    ) : AddTarget
+
+    /** The other measurements, and a new one. */
+    data object More : AddTarget
+
+    data object Habit : AddTarget
+}
+
+/** The series key's metric, or null for a custom measurement. */
+fun metricOf(key: String): Metric? = Metric.ofKey(key)
+
+/** A custom measurement's type for a "custom:<id>" key. */
+fun HealthData.customOf(key: String): CustomType? =
+    if (key.startsWith(CustomType.KEY_PREFIX)) customType(key.removePrefix(CustomType.KEY_PREFIX)) else null
+
+private val EntryTargetSaver =
+    androidx.compose.runtime.saveable.Saver<EntryTarget?, List<Any?>>(
+        save = { t ->
+            t?.let {
+                listOf(
+                    it.key,
+                    it.existing?.id,
+                    it.existing?.start,
+                    it.existing?.end,
+                    it.existing?.offset,
+                    it.existing?.value,
+                    it.existing?.second,
+                    it.existing?.clientId,
+                )
+            }
+        },
+        restore = { l ->
+            val key = l[0] as String
+            val id = l[1] as String?
+            EntryTarget(
+                key,
+                id?.let {
+                    Reading(
+                        id = it,
+                        start = l[2] as Long,
+                        end = l[3] as Long,
+                        offset = l[4] as Int,
+                        value = l[5] as Double,
+                        second = l[6] as Double?,
+                        clientId = l[7] as String?,
+                    )
+                },
+            )
+        },
+    )

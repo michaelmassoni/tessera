@@ -143,6 +143,14 @@
       "name": "Tessera Wallet",
       "preferredApkIndex": 0,
       "additionalSettings": "{\"includePrereleases\":false,\"fallbackToOlderReleases\":true,\"filterReleaseTitlesByRegEx\":\"^Tessera Wallet \",\"apkFilterRegEx\":\"^tessera-wallet-\",\"versionDetection\":true,\"autoApkFilterByArch\":true,\"appName\":\"Tessera Wallet\"}"
+    },
+    {
+      "id": "io.github.michaelmassoni.tessera.health",
+      "url": "https://github.com/michaelmassoni/tessera",
+      "author": "michaelmassoni",
+      "name": "Tessera Health",
+      "preferredApkIndex": 0,
+      "additionalSettings": "{\"includePrereleases\":false,\"fallbackToOlderReleases\":true,\"filterReleaseTitlesByRegEx\":\"^Tessera Health \",\"apkFilterRegEx\":\"^tessera-health-\",\"versionDetection\":true,\"autoApkFilterByArch\":true,\"appName\":\"Tessera Health\"}"
     }
   ]
 }
