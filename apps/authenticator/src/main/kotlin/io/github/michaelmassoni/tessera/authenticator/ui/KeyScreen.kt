@@ -40,6 +40,7 @@ import io.github.michaelmassoni.tessera.authenticator.engine.Account
 import io.github.michaelmassoni.tessera.authenticator.engine.Algorithm
 import io.github.michaelmassoni.tessera.authenticator.engine.Base32
 import io.github.michaelmassoni.tessera.authenticator.engine.OtpType
+import io.github.michaelmassoni.tessera.authenticator.engine.OtpUri
 import io.github.michaelmassoni.tessera.core.design.TesseraTextField
 import java.util.UUID
 import io.github.michaelmassoni.tessera.core.design.R as DesignR
@@ -161,7 +162,22 @@ internal fun KeyScreen(
                 if (editing == null) {
                     TesseraTextField(
                         value = key,
-                        onValueChange = { key = it },
+                        onValueChange = { text ->
+                            // A pasted otpauth:// link fills the whole form, not just the key.
+                            val link = OtpUri.parse(text).getOrNull()
+                            if (link == null) {
+                                key = text
+                            } else {
+                                if (link.issuer.isNotBlank()) issuer = link.issuer
+                                if (link.name.isNotBlank()) name = link.name
+                                key = Base32.encode(link.secret)
+                                type = link.type
+                                algorithm = link.algorithm
+                                digits = link.digits
+                                period = link.period.toString()
+                                counter = link.counter.toString()
+                            }
+                        },
                         label = { Text(stringResource(R.string.key)) },
                         isError = keyError,
                         supportingText = if (keyError) ({ Text(stringResource(R.string.key_invalid)) }) else null,

@@ -1,0 +1,1 @@
+Pasting an otpauth:// link into Enter key now fills in the whole account instead of saying "Not a valid key".
