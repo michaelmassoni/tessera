@@ -1,9 +1,11 @@
 package io.github.michaelmassoni.tessera.health.ui
 
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
 import io.github.michaelmassoni.tessera.core.design.TesseraPreviews
 import io.github.michaelmassoni.tessera.core.design.TesseraTheme
 import io.github.michaelmassoni.tessera.health.data.Entry
@@ -229,5 +231,14 @@ private fun EntryBloodPressurePreview() {
 private fun EntryMoodPreview() {
     TesseraTheme(dynamicColor = false) {
         Surface { EntryForm(EntryTarget(mood.key), sample, {}, {}, { _, _ -> }, {}, now = millis(today, 9)) }
+    }
+}
+
+// Plain rows on the dialog's surface, in both themes (as core:settings' choice dialogs).
+@TesseraPreviews
+@Composable
+private fun AddMorePreview() {
+    TesseraTheme(dynamicColor = false) {
+        Surface(Modifier.fillMaxSize()) { AddMoreDialog(sample, {}, {}, {}) }
     }
 }
