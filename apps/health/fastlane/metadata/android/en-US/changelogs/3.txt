@@ -1,0 +1,1 @@
+Tiles without a trend yet (a new user's first days) leave out the empty trend band.

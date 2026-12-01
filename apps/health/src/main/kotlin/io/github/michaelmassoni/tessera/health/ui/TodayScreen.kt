@@ -416,12 +416,16 @@ private fun TileCard(
         modifier =
             Modifier
                 .fillMaxWidth()
+                .height(188.dp)
                 .clearAndSetSemantics {
                     contentDescription = description
                     role = Role.Button
                 },
     ) {
-        Column(Modifier.padding(16.dp).height(84.dp)) {
+        // Fixed height, so a tile with no trend yet lines up with its neighbour; its reading sits in the middle.
+        val trend = (13L downTo 0).map { tile.series.days[state.today.minusDays(it)]?.value }
+        val hasTrend = comparison != null || trend.count { it != null } >= 2
+        Column(Modifier.weight(1f).padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     painterResource(tile.metric?.let { metricIcon(it) } ?: DesignR.drawable.ic_tune),
@@ -466,25 +470,28 @@ private fun TileCard(
             } else {
                 Text(styled, style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
+            if (!hasTrend) Spacer(Modifier.weight(1f))
         }
-        // How it's trending, in a tonal band of its own under the reading.
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .background(MaterialTheme.colorScheme.surfaceContainerHighest)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-        ) {
-            Text(
-                comparison.orEmpty(),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Sparkline(
-                values = (13L downTo 0).map { tile.series.days[state.today.minusDays(it)]?.value },
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp).height(24.dp),
-            )
+        // How it's trending, in a tonal band of its own under the reading; none until there is a trend.
+        if (hasTrend) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+            ) {
+                Text(
+                    comparison.orEmpty(),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Sparkline(
+                    values = trend,
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp).height(24.dp),
+                )
+            }
         }
     }
 }
