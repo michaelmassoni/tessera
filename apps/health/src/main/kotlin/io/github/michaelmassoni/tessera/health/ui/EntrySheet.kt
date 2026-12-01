@@ -1,9 +1,12 @@
 package io.github.michaelmassoni.tessera.health.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -15,7 +18,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SegmentedButton
@@ -35,6 +37,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
@@ -360,18 +363,34 @@ internal fun AddMoreDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.add_other)) },
         text = {
+            // Plain rows on the dialog's own surface, as the settings choice dialogs.
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                metrics.forEach { m ->
-                    ListItem(onClick = { onChoose(m.key) }) { Text(metricName(m)) }
-                }
-                state.data.customTypes.forEach { t ->
-                    ListItem(onClick = { onChoose(t.key) }) { Text(t.name) }
-                }
-                ListItem(onClick = onNewType) { Text(stringResource(R.string.new_measurement)) }
+                metrics.forEach { m -> DialogRow(metricName(m)) { onChoose(m.key) } }
+                state.data.customTypes.forEach { t -> DialogRow(t.name) { onChoose(t.key) } }
+                DialogRow(stringResource(R.string.new_measurement), onNewType)
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
+}
+
+@Composable
+private fun DialogRow(
+    text: String,
+    onClick: () -> Unit,
+) {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clip(MaterialTheme.shapes.large)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 12.dp),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Text(text, style = MaterialTheme.typography.bodyLarge)
+    }
 }
 
 /** A new custom measurement: its name, and a unit or a 1 to 5 scale. */

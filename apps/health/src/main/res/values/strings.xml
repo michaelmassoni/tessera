@@ -17,6 +17,7 @@
     <string name="done_today">Done today</string>
     <string name="not_done_today">Not done today</string>
     <string name="no_data">No data</string>
+    <string name="of_goal">of %1$s</string>
     <string name="above_usual">Above your usual</string>
     <string name="below_usual">Below your usual</string>
     <string name="as_usual">About your usual</string>

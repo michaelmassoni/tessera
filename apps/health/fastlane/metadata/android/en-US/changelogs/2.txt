@@ -1,0 +1,1 @@
+The steps tile shows your daily goal and fills its ring toward it; tiles stand out more in dark theme; the Other measurement list matches the other dialogs.

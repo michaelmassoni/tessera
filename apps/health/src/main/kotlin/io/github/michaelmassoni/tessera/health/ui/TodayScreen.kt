@@ -1,7 +1,6 @@
 package io.github.michaelmassoni.tessera.health.ui
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -20,7 +19,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
@@ -402,9 +400,18 @@ private fun TileCard(
             Compared.Usual -> stringResource(R.string.as_usual)
             null -> latest?.takeIf { !isToday && tile.metric?.kind != Kind.Total }?.first?.format(shortDate)
         }
-    val description = listOfNotNull(name, valueText, comparison).joinToString(", ")
-    ElevatedCard(
+    val goal = state.data.prefs.stepGoal
+    val goalText = stringResource(R.string.of_goal, number(goal.toDouble(), 0))
+    val description =
+        if (tile.metric == Metric.Steps) {
+            listOfNotNull(name, number(value ?: 0.0, 0), goalText, comparison)
+        } else {
+            listOfNotNull(name, valueText, comparison)
+        }.joinToString(", ")
+    // surfaceContainerHigh stands off the background in dark theme, where Low all but vanishes.
+    Card(
         onClick = onClick,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
         modifier =
             Modifier
                 .fillMaxWidth()
@@ -431,16 +438,29 @@ private fun TileCard(
             }
             Spacer(Modifier.weight(1f))
             if (tile.metric == Metric.Steps) {
+                // The ring fills toward the goal; the count needs no "steps", the title says it.
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(
-                            progress = { ((value ?: 0.0) / state.data.prefs.stepGoal).toFloat().coerceIn(0f, 1f) },
-                            modifier = Modifier.size(40.dp),
-                            trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    CircularProgressIndicator(
+                        progress = { ((value ?: 0.0) / goal).toFloat().coerceIn(0f, 1f) },
+                        modifier = Modifier.size(44.dp),
+                        strokeWidth = 5.dp,
+                        trackColor = MaterialTheme.colorScheme.outlineVariant,
+                    )
+                    Spacer(Modifier.size(12.dp))
+                    Column {
+                        Text(
+                            number(value ?: 0.0, 0),
+                            style = MaterialTheme.typography.headlineSmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            goalText,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
                         )
                     }
-                    Spacer(Modifier.size(12.dp))
-                    Text(styled, style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             } else {
                 Text(styled, style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
