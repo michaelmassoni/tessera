@@ -1,5 +1,6 @@
 package io.github.michaelmassoni.tessera.health.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -420,7 +421,7 @@ private fun TileCard(
                     role = Role.Button
                 },
     ) {
-        Column(Modifier.padding(16.dp).height(132.dp)) {
+        Column(Modifier.padding(16.dp).height(84.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     painterResource(tile.metric?.let { metricIcon(it) } ?: DesignR.drawable.ic_tune),
@@ -465,12 +466,24 @@ private fun TileCard(
             } else {
                 Text(styled, style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            comparison?.let {
-                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-            }
+        }
+        // How it's trending, in a tonal band of its own under the reading.
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+        ) {
+            Text(
+                comparison.orEmpty(),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
             Sparkline(
                 values = (13L downTo 0).map { tile.series.days[state.today.minusDays(it)]?.value },
-                modifier = Modifier.fillMaxWidth().height(24.dp).padding(top = 6.dp),
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp).height(24.dp),
             )
         }
     }
