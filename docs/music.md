@@ -133,6 +133,11 @@ Jellyfin has its own API, not Subsonic's, and isn't covered.
   load the artwork URI themselves, so server art is served by `ArtProvider`
   (`content://io.github.michaelmassoni.tessera.music.art/<art id>`): exported, read-only, and
   all it returns is cover images. No address or token ever leaves the app.
+  When Navidrome can't read an album's art (say, while a library manager is moving files) it
+  answers with its generic cover instead of an error. The app fetches that cover once
+  (`getCoverArt` with an empty id), never keeps a copy of it, and shows its own placeholder, so
+  the real art appears once the server can serve it again. Copies of the generic cover saved by
+  older versions are deleted the first time it is known.
 - **Plays:** the server is told what's playing (`scrobble` with `submission=false`) and, once
   half the song or four minutes has played, that it was played, so Navidrome's play counts and
   "recently played" stay right. Failures are ignored.
