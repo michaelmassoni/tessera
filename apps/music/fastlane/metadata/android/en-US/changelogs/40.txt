@@ -1,0 +1,1 @@
+Album art that the server couldn't send for a moment no longer stays as the generic cover: the real art comes back on its own.

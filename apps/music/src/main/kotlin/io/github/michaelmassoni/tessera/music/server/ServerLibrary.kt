@@ -89,6 +89,7 @@ object ServerLibrary {
         file(context).delete()
         artByAlbum.clear()
         indexed = false
+        placeholderDigest = null
     }
 
     private fun index(songs: List<Song>) {
@@ -128,25 +129,69 @@ object ServerLibrary {
         val store = ServerStore(context)
         val account = store.account ?: return null
         val password = store.password() ?: return null
-        return try {
-            val connection = URL(SubsonicClient(account, password).coverArtUrl(art, size)).openConnection() as HttpURLConnection
+        val client = SubsonicClient(account, password)
+        val bytes = image(client.coverArtUrl(art, size)) ?: return null
+        // The server's generic cover means it couldn't read the art just now (say, files mid-move):
+        // show none and ask again next time rather than keep the generic cover for good.
+        if (sha1(bytes) == placeholder(client, dir)) return null
+        val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return null
+        try {
+            val temp = File(dir, "$name.tmp")
+            temp.writeBytes(bytes)
+            temp.renameTo(cached)
+        } catch (_: IOException) {
+            // Fetched again next time.
+        }
+        return bitmap
+    }
+
+    /** The image at [url], or null when the server can't be reached or doesn't answer with one. */
+    private fun image(url: String): ByteArray? =
+        try {
+            val connection = URL(url).openConnection() as HttpURLConnection
             connection.connectTimeout = 15_000
             connection.readTimeout = 15_000
             try {
-                if (connection.responseCode !in 200..299 || connection.contentType?.startsWith("image/") != true) return null
-                val bytes = connection.inputStream.use { it.readBytes() }
-                val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return null
-                val temp = File(dir, "$name.tmp")
-                temp.writeBytes(bytes)
-                temp.renameTo(cached)
-                bitmap
+                if (connection.responseCode !in 200..299 || connection.contentType?.startsWith("image/") != true) {
+                    null
+                } else {
+                    connection.inputStream.use { it.readBytes() }
+                }
             } finally {
                 connection.disconnect()
             }
         } catch (_: IOException) {
             null
         }
+
+    @Volatile private var placeholderDigest: String? = null
+
+    /**
+     * The SHA-1 of the server's generic cover, which Navidrome sends unscaled whenever it can't serve
+     * art (an empty id asks for it). Fetched once per process; null while the server can't be reached.
+     * The first time a server's placeholder is known, copies of it saved in [dir] are deleted.
+     */
+    private fun placeholder(
+        client: SubsonicClient,
+        dir: File,
+    ): String? {
+        placeholderDigest?.let { return it }
+        synchronized(this) {
+            placeholderDigest?.let { return it }
+            val digest = image(client.coverArtUrl("", SIZES.first()))?.let(::sha1) ?: return null
+            val marker = File(dir, ".placeholder-$digest")
+            if (!marker.exists()) {
+                dir.listFiles()?.forEach { f ->
+                    if (f.isFile && !f.name.startsWith(".") && runCatching { sha1(f.readBytes()) == digest }.getOrDefault(false)) f.delete()
+                }
+                runCatching { marker.createNewFile() }
+            }
+            placeholderDigest = digest
+            return digest
+        }
     }
+
+    private fun sha1(bytes: ByteArray) = MessageDigest.getInstance("SHA-1").digest(bytes).joinToString("") { "%02x".format(it) }
 
     private val SIZES = listOf(128, 256, 512, 1024)
 }
