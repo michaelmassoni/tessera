@@ -159,8 +159,7 @@
     <string name="sleep_intro_now">Go to bed now and you\'ll be asleep by %1$s. Wake up at one of these times:</string>
     <string name="sleep_intro_wake">To wake up at %1$s, go to bed at one of these times:</string>
     <string name="sleep_intro_bed">Go to bed at %1$s and wake up at one of these times:</string>
-    <string name="sleep_mode_nap">Nap</string>
-    <string name="sleep_intro_nap">Lie down now and you\'ll be asleep by %1$s. Wake up at one of these times:</string>
+    <string name="sleep_naps">Naps</string>
     <string name="nap_quick">Quick nap</string>
     <string name="nap_power">Power nap</string>
     <string name="nap_cycle">One full cycle</string>

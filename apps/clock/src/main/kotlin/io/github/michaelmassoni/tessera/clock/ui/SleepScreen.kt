@@ -48,6 +48,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.michaelmassoni.tessera.clock.R
@@ -75,9 +77,6 @@ enum class SleepMode(
 
     /** Going to bed at a time: when to wake up. */
     Bed(R.string.sleep_mode_bed),
-
-    /** A nap from now: when to wake up. */
-    Nap(R.string.sleep_mode_nap),
 }
 
 interface SleepActions {
@@ -133,9 +132,9 @@ fun SleepScreen(
             SleepMode.Now -> SleepCycles.wakeTimes(now, cycle, fall)
             SleepMode.Wake -> SleepCycles.bedtimes(wake, now, cycle, fall)
             SleepMode.Bed -> SleepCycles.wakeTimes(bed, cycle, fall)
-            SleepMode.Nap -> emptyList()
         }
-    val naps = if (mode == SleepMode.Nap) SleepCycles.naps(now, cycle, fall) else emptyList()
+    // Sleep now also offers naps, after the night's wake-up times.
+    val naps = if (mode == SleepMode.Now) SleepCycles.naps(now, cycle, fall) else emptyList()
     // Alarms already set to ring at a given instant.
     val alarmTimes = alarms.mapNotNull { AlarmTimes.nextTrigger(it, now)?.toInstant() }.toSet()
 
@@ -195,14 +194,13 @@ fun SleepScreen(
                         SleepMode.Now -> stringResource(R.string.sleep_intro_now, format.time(now.plusMinutes(fall.toLong())))
                         SleepMode.Wake -> stringResource(R.string.sleep_intro_wake, format.time(wake))
                         SleepMode.Bed -> stringResource(R.string.sleep_intro_bed, format.time(bed))
-                        SleepMode.Nap -> stringResource(R.string.sleep_intro_nap, format.time(now.plusMinutes(fall.toLong())))
                     },
                     style = MaterialTheme.typography.bodyLarge,
                 )
             }
         }
         val results: LazyListScope.() -> Unit = {
-            if (plans.isEmpty() && mode != SleepMode.Nap) {
+            if (plans.isEmpty()) {
                 item(key = "empty") {
                     Text(
                         stringResource(R.string.sleep_too_late, format.time(wake)),
@@ -228,15 +226,25 @@ fun SleepScreen(
                     WakeCard(plan.wake, detail, plan.recommended, now, alarmTimes, actions)
                 }
             }
+            if (naps.isNotEmpty()) {
+                item(key = "naps") {
+                    Text(
+                        stringResource(R.string.sleep_naps),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(top = 8.dp).semantics { heading() },
+                    )
+                }
+            }
             items(naps, key = { "nap-${it.kind.name}" }) { nap ->
                 val kind =
                     when (nap.kind) {
-                        NapKind.Quick -> R.string.nap_quick
-                        NapKind.Power -> R.string.nap_power
                         NapKind.Cycle -> R.string.nap_cycle
+                        NapKind.Power -> R.string.nap_power
+                        NapKind.Quick -> R.string.nap_quick
                     }
                 val detail = stringResource(kind) + " · " + stringResource(R.string.sleep_hours, sleepLength(nap.sleepMinutes))
-                WakeCard(nap.wake, detail, nap.recommended, now, alarmTimes, actions)
+                WakeCard(nap.wake, detail, recommended = false, now, alarmTimes, actions)
             }
         }
         val extras: LazyListScope.() -> Unit = {
@@ -501,7 +509,7 @@ private object NoSleepActions : SleepActions {
 
 private val previewNow = ZonedDateTime.of(2026, 11, 25, 22, 40, 0, 0, java.time.ZoneId.of("Australia/Melbourne"))
 
-// Going to bed now: wake-up times, one with its alarm already on.
+// Going to bed now: wake-up times, most sleep first, one with its alarm already on; then naps.
 @TesseraPreviews
 @Composable
 private fun SleepNowPreview() {
@@ -537,23 +545,6 @@ private fun SleepWakePreview() {
             actions = NoSleepActions,
             onBack = {},
             initialMode = SleepMode.Wake,
-        )
-    }
-}
-
-// A nap after lunch: a quick nap, a power nap and one full cycle, measured from now.
-@TesseraPreviews
-@Composable
-private fun SleepNapPreview() {
-    ClockPreview {
-        SleepScreen(
-            now = previewNow.withHour(13).withMinute(5),
-            settings = ClockSettings(),
-            alarms = emptyList(),
-            reminder = null,
-            actions = NoSleepActions,
-            onBack = {},
-            initialMode = SleepMode.Nap,
         )
     }
 }
