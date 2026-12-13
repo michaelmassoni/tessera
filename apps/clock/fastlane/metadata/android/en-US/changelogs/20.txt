@@ -1,0 +1,1 @@
+Naps are now listed under Sleep now, below the night's wake-up times. Sleep now, Wake at and Bed at put the most sleep first and add 2 cycles.
