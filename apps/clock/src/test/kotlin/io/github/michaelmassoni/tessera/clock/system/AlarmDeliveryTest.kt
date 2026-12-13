@@ -73,6 +73,21 @@ class AlarmDeliveryTest {
         assertEquals(first, scheduledRtc().single().triggerAtMs)
     }
 
+    @Test fun `vibrate by default applies to new alarms only`() {
+        val before = graph.alarms.add(6, 0)
+        assertTrue(before.vibrate)
+        graph.settings.update { it.copy(vibrateByDefault = false) }
+        try {
+            assertFalse(graph.alarms.add(6, 30).vibrate)
+            // An explicit choice (EXTRA_VIBRATE from another app) still wins.
+            assertTrue(graph.alarms.add(7, 0, vibrate = true).vibrate)
+            // The alarm made before the change keeps vibrating.
+            assertTrue(graph.alarms.get(before.id)!!.vibrate)
+        } finally {
+            graph.settings.update { it.copy(vibrateByDefault = true) }
+        }
+    }
+
     @Test fun `new alarm is scheduled as an alarm clock at its next trigger`() {
         val alarm = graph.alarms.add(7, 30)
         val expected = AlarmTimes.nextTrigger(alarm, graph.time.now())!!.toInstant().toEpochMilli()

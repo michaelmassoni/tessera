@@ -9,6 +9,7 @@ import io.github.michaelmassoni.tessera.clock.data.ClockSettings
 import io.github.michaelmassoni.tessera.core.settings.ChoiceSetting
 import io.github.michaelmassoni.tessera.core.settings.LauncherIcon
 import io.github.michaelmassoni.tessera.core.settings.SettingsCategory
+import io.github.michaelmassoni.tessera.core.settings.SwitchSetting
 import io.github.michaelmassoni.tessera.core.settings.TesseraSettingsActivity
 import kotlin.concurrent.thread
 import io.github.michaelmassoni.tessera.core.design.R as DesignR
@@ -77,6 +78,12 @@ class SettingsActivity : TesseraSettingsActivity() {
                     selected = settings.crescendoSeconds,
                     label = crescendoLabel,
                     onSelect = { s -> update { it.copy(crescendoSeconds = s) } },
+                )
+                SwitchSetting(
+                    title = stringResource(R.string.settings_vibrate_default),
+                    summary = stringResource(R.string.settings_vibrate_default_summary),
+                    checked = settings.vibrateByDefault,
+                    onCheckedChange = { on -> update { it.copy(vibrateByDefault = on) } },
                 )
             },
             SettingsCategory(

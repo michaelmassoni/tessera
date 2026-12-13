@@ -61,7 +61,7 @@ class MainActivity : ComponentActivity() {
                     val hour = intent.getIntExtra(AlarmClock.EXTRA_HOUR, 0).coerceIn(0, 23)
                     val minute = intent.getIntExtra(AlarmClock.EXTRA_MINUTES, 0).coerceIn(0, 59)
                     val label = intent.getStringExtra(AlarmClock.EXTRA_MESSAGE).orEmpty()
-                    val vibrate = intent.getBooleanExtra(AlarmClock.EXTRA_VIBRATE, true)
+                    val vibrate = intent.getBooleanExtra(AlarmClock.EXTRA_VIBRATE, graph.settings.value.vibrateByDefault)
                     val days =
                         intent
                             .getIntegerArrayListExtra(

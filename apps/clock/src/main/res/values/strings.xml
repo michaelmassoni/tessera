@@ -119,6 +119,8 @@
     <string name="settings_crescendo">Gradually increase volume</string>
     <string name="settings_off">Off</string>
     <string name="settings_alarms">Alarms</string>
+    <string name="settings_vibrate_default">Vibrate by default for new alarms</string>
+    <string name="settings_vibrate_default_summary">Alarms you already have keep their own setting</string>
     <string name="settings_alarms_summary">Snooze %1$s · silence after %2$s</string>
     <string name="settings_alarms_summary_never">Snooze %1$s · rings until stopped</string>
     <string name="settings_sleep">Sleep</string>
