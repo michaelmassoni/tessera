@@ -11,6 +11,7 @@ import io.github.michaelmassoni.tessera.feeds.engine.ArticleState
 import io.github.michaelmassoni.tessera.feeds.engine.Feed
 import io.github.michaelmassoni.tessera.feeds.engine.FeedData
 import io.github.michaelmassoni.tessera.feeds.engine.Folder
+import io.github.michaelmassoni.tessera.feeds.engine.Refreshed
 import io.github.michaelmassoni.tessera.feeds.engine.Selection
 import io.github.michaelmassoni.tessera.feeds.engine.SwipeAction
 
@@ -24,6 +25,8 @@ data class FeedsState(
     val onServer: Boolean = false,
     /** A message to show once (a failed sync). */
     val notice: String? = null,
+    /** What the last refresh brought: the list scrolls to it or points at it, and counts it when asked. */
+    val refreshed: Refreshed? = null,
     /** Feed id to its icon file's URI. */
     val icons: Map<String, String> = emptyMap(),
     /** Article text size, as a factor of the system's. */

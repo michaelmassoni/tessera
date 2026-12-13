@@ -30,6 +30,8 @@ import io.github.michaelmassoni.tessera.feeds.engine.ArticleState
 import io.github.michaelmassoni.tessera.feeds.engine.Feed
 import io.github.michaelmassoni.tessera.feeds.engine.Folder
 import io.github.michaelmassoni.tessera.feeds.engine.Library
+import io.github.michaelmassoni.tessera.feeds.engine.RefreshTracker
+import io.github.michaelmassoni.tessera.feeds.engine.Refreshed
 import io.github.michaelmassoni.tessera.feeds.engine.Selection
 import io.github.michaelmassoni.tessera.feeds.engine.SwipeAction
 import io.github.michaelmassoni.tessera.feeds.notify.NewArticles
@@ -49,6 +51,8 @@ class MainActivity : ComponentActivity() {
     private var swipeRight by mutableStateOf(SwipeAction.ToggleRead)
     private var swipeLeft by mutableStateOf(SwipeAction.ToggleStar)
     private var notice by mutableStateOf<String?>(null)
+    private var refreshed by mutableStateOf<Refreshed?>(null)
+    private val refreshes = RefreshTracker()
     private val accounts by lazy { AccountStore(this) }
     private val subscriptions by lazy { Subscriptions(this) }
 
@@ -67,10 +71,19 @@ class MainActivity : ComponentActivity() {
                 val syncing = infos.any { it.state == WorkInfo.State.RUNNING }
                 // An account made before Android 17 asked for the local network.
                 AskForLocalNetwork(accounts.yarr?.address) { SyncWorker.schedule.soon(this@MainActivity, delaySeconds = 0) }
-                // Say so when a sync that was running fails.
+                // Say so when a sync that was running fails, and work out what it brought.
                 var wasSyncing by remember { mutableStateOf(false) }
                 LaunchedEffect(syncing) {
-                    if (wasSyncing && !syncing) notice = problemText()
+                    if (syncing) {
+                        refreshes.start(articleIds(), asked = false)
+                    } else if (wasSyncing) {
+                        val problem = problemText()
+                        notice = problem
+                        refreshes.finish(articleIds(), System.currentTimeMillis())?.let {
+                            // A failure says why instead of counting.
+                            refreshed = if (problem != null) it.copy(asked = false) else it
+                        }
+                    }
                     wasSyncing = syncing
                 }
                 val icons =
@@ -84,6 +97,7 @@ class MainActivity : ComponentActivity() {
                         syncing = syncing,
                         onServer = accounts.yarr != null,
                         notice = notice,
+                        refreshed = refreshed,
                         icons = icons,
                         textScale = textScale,
                         swipeRight = swipeRight,
@@ -121,8 +135,15 @@ class MainActivity : ComponentActivity() {
         swipeRight = FeedsPrefs.swipeRight(this)
         swipeLeft = FeedsPrefs.swipeLeft(this)
         // Opening the app brings what's new, unless it synced in the last few minutes.
-        if (System.currentTimeMillis() - accounts.lastSync > RESYNC_AFTER_MS) SyncWorker.schedule.soon(this, delaySeconds = 0)
+        if (System.currentTimeMillis() - accounts.lastSync > RESYNC_AFTER_MS) {
+            refreshes.start(articleIds(), asked = false)
+            SyncWorker.schedule.soon(this, delaySeconds = 0)
+        }
     }
+
+    private fun articleIds(): Set<String> =
+        app.store.data.value.articles
+            .mapTo(HashSet()) { it.id }
 
     private suspend fun problemText(): String? =
         when (accounts.lastProblem) {
@@ -165,6 +186,7 @@ class MainActivity : ComponentActivity() {
 
         override fun refresh() {
             notice = null
+            refreshes.start(articleIds(), asked = true)
             SyncWorker.schedule.soon(this@MainActivity, delaySeconds = 0)
         }
 

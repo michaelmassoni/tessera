@@ -1,6 +1,11 @@
 package io.github.michaelmassoni.tessera.feeds.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -21,9 +26,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ElevatedAssistChip
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -52,6 +59,8 @@ import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -59,6 +68,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -67,6 +77,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -83,6 +94,7 @@ import io.github.michaelmassoni.tessera.feeds.engine.Article
 import io.github.michaelmassoni.tessera.feeds.engine.ArticleState
 import io.github.michaelmassoni.tessera.feeds.engine.Library
 import io.github.michaelmassoni.tessera.feeds.engine.Reading
+import io.github.michaelmassoni.tessera.feeds.engine.RefreshTracker
 import io.github.michaelmassoni.tessera.feeds.engine.Selection
 import io.github.michaelmassoni.tessera.feeds.engine.SwipeAction
 import kotlinx.coroutines.launch
@@ -360,6 +372,35 @@ private fun ArticleList(
     }
     LaunchedEffect(state.notice) { state.notice?.let { snackbar.showSnackbar(it) } }
     val markedText = LocalResources.current
+    // After a refresh, show what came in: scroll up to it from the top, or point at it from further down.
+    var newAbove by remember { mutableIntStateOf(0) }
+    var pointing by remember { mutableStateOf(false) }
+    var shownRefresh by rememberSaveable { mutableLongStateOf(0L) }
+    val listedNow by rememberUpdatedState(articles)
+    val noNew = stringResource(R.string.no_new_articles)
+    LaunchedEffect(state.refreshed) {
+        val refreshed = state.refreshed ?: return@LaunchedEffect
+        if (refreshed.at == shownRefresh) return@LaunchedEffect
+        shownRefresh = refreshed.at
+        val order = listedNow.map { it.id }
+        val first = listState.firstVisibleItemIndex
+        val above = RefreshTracker.newAbove(order, first, refreshed.newIds)
+        if (above > 0) {
+            if (RefreshTracker.wasNearTop(order, first, refreshed.newIds)) {
+                listState.animateScrollToItem(0)
+            } else {
+                newAbove = above
+                pointing = true
+            }
+        }
+        if (refreshed.asked) {
+            val count = refreshed.newIds.size
+            snackbar.showSnackbar(if (count == 0) noNew else markedText.getQuantityString(R.plurals.new_articles, count, count))
+        }
+    }
+    LaunchedEffect(listState) {
+        snapshotFlow { listState.firstVisibleItemIndex == 0 }.collect { atTop -> if (atTop) pointing = false }
+    }
     val undo = stringResource(R.string.undo)
     var menu by remember { mutableStateOf(false) }
 
@@ -459,8 +500,37 @@ private fun ArticleList(
                     }
                 }
             }
+            AnimatedVisibility(
+                visible = pointing,
+                modifier = Modifier.align(Alignment.TopCenter).padding(top = 8.dp),
+                enter = fadeIn() + slideInVertically(),
+                exit = fadeOut() + slideOutVertically(),
+            ) {
+                NewArticlesChip(newAbove, onClick = { scope.launch { listState.animateScrollToItem(0) } })
+            }
         }
     }
+}
+
+/** Points at the articles a refresh brought above the list's place, and scrolls up to them. */
+@Composable
+internal fun NewArticlesChip(
+    count: Int,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    ElevatedAssistChip(
+        onClick = onClick,
+        label = { Text(pluralStringResource(R.plurals.new_articles, count, count)) },
+        modifier = modifier,
+        leadingIcon = {
+            Icon(
+                painterResource(DesignR.drawable.ic_arrow_upward),
+                contentDescription = stringResource(R.string.jump_to_top),
+                modifier = Modifier.size(AssistChipDefaults.IconSize),
+            )
+        },
+    )
 }
 
 @Composable

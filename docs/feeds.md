@@ -163,3 +163,23 @@ a tapped one does. Articles removed meanwhile (a sync, clean-up) are skipped. An
 from a notification or the widget swipes through the current list if it's in it, else stands
 alone. On expanded widths the article pane beside the list swipes the same way.
 `Reading.pages` (pure, unit tested) works out the pages.
+
+## Refresh feedback (0.4.4)
+
+A refresh used to look as if it did nothing: the list keeps its place by article, so articles that
+arrive above the first row on screen stay out of sight. Now:
+
+- **Snackbar:** a refresh the person asked for (pull to refresh, or Refresh in the menu) ends
+  with "12 new articles" or "No new articles". A failed refresh says why instead, as before.
+  Refreshes nobody asked for (on opening the app, in the background) say nothing.
+- **Scrolling:** after any refresh that brings articles into the current list, a list that was at
+  or near the top (the first or second row) scrolls to the top so they're seen. A list that had
+  been scrolled further down stays where it is and shows a **"12 new articles" chip** (Material
+  elevated assist chip, arrow-up icon labelled "Jump to top") under the top bar. Tapping it scrolls
+  to the top; reaching the top any way hides it. Choosing another feed or folder hides it too.
+- New articles are the ids on the phone after the refresh that weren't there before it.
+  `RefreshTracker` (pure, unit tested) keeps the ids from when the refresh started, counts what's
+  new and, from the first visible row, works out how many new ones are above it and whether the
+  list was near the top before they came in.
+- Accessibility: the snackbar's text is its label; the chip reads "Jump to top, 12 new articles"
+  and its touch target is 48 dp.

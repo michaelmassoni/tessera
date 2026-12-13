@@ -1,0 +1,1 @@
+After a refresh, Feeds says how many new articles came in and scrolls up to them, or shows a chip to jump to them if you'd scrolled down.

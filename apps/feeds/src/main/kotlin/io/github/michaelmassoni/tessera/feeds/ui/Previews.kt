@@ -1,6 +1,7 @@
 package io.github.michaelmassoni.tessera.feeds.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.tooling.preview.Preview
 import io.github.michaelmassoni.tessera.core.design.TesseraPreviews
 import io.github.michaelmassoni.tessera.core.design.TesseraTheme
 import io.github.michaelmassoni.tessera.feeds.data.Adding
@@ -168,6 +169,12 @@ private fun ArticlePreview() {
             initialBlocks = Blocks.of(articleHtml, article.link),
         )
     }
+}
+
+@Preview
+@Composable
+private fun NewArticlesChipPreview() {
+    TesseraTheme(dynamicColor = false) { NewArticlesChip(12, onClick = {}) }
 }
 
 @TesseraPreviews
