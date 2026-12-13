@@ -22,6 +22,12 @@ Sports needs the network; this spec is the justification CLAUDE.md asks for.
 - Requests: a scoreboard per followed league for yesterday, today and tomorrow (ESPN's days are
   US time for US leagues, and it no longer accepts date ranges), and a season schedule per
   followed team. Where both have a game, the scoreboard's is fresher.
+- **Box score** (0.7): the game summary the sheet already asks for (`summary?event=<id>`) carries
+  each player's stats for every league but the NRL, so the box score is shown in the app with no
+  extra request. Where it has none (the NRL, or a summary without players), the button opens
+  ESPN's public box-score page (the summary's own link, else one built from the league and game id
+  by `Espn.boxScorePageUrl`) in the browser through `ACTION_VIEW`: no Custom Tabs library, and the
+  app itself sends nothing more. Only `https` links on espn.com are opened.
 - The app credits "Scores from ESPN".
 
 ## Following
@@ -39,8 +45,8 @@ Sports needs the network; this spec is the justification CLAUDE.md asks for.
   score, or before the game the team's record; between them the clock with a red dot, "Final"
   (the loser dimmed) or the start time. The broadcaster is only in the game sheet. Logos use
   ESPN's dark-background versions on a dark theme. Pull to refresh; while the
-  app is open it refreshes every 30 s when something is live or about to start, every 5 min
-  otherwise.
+  app is open it refreshes every 15 s when something is live, about to start or past its start
+  time but not yet under way (games often start late), every 5 min otherwise.
 - **Leagues** (a screen from the top bar, a tab per followed league): Games (yesterday to three days ahead) and Standings
   (conferences or one ladder, with the league's columns: NBA/WNBA/NBL W, L, PCT, GB, STRK; AFL P,
   W, L, D, %, PTS; NRL P, W, L, D, PD, PTS; MLB W, L, PCT, GB, STRK; NFL W, L, T, PCT, STRK).
@@ -48,6 +54,14 @@ Sports needs the network; this spec is the justification CLAUDE.md asks for.
 - **Game** (a sheet): the score card, the line score by period, and each team's leaders. The
   sheet opens once the details are in (a loading indicator shows over the list meanwhile, until
   the sheet has finished rising over it, then fades; Back cancels), so it comes up at its final height instead of growing and jumping.
+  Under the leaders, **Box score** opens the box score screen, or ESPN's box-score page when the
+  summary has no player stats (see Data source).
+- **Box score** (0.7, a screen over the sheet; Back returns to it): a tab per team (away first),
+  then a table per stat group as ESPN gives them (one for basketball and the AFL; batting and
+  pitching for MLB; passing, rushing and so on for the NFL). The player column stays put while
+  the stats scroll sideways; ESPN's labels head the columns, the team's totals end each table, and
+  a player who didn't play shows ESPN's reason. "Open on ESPN" in the top bar opens the full page.
+  While the game is live it refreshes with the sheet (every 15 s).
 - **Settings**: Live scores on or off; Hide scores (0.3).
 - **Team** (0.3, a screen): from the team chips under a game's score in its sheet, or a row in the
   standings. The logo, record and standing as ESPN words them ("14-3 · 1st in Atlantic
@@ -84,22 +98,53 @@ does on the lock screen (0.5; before, an Android Live Update with a progress bar
   chip, the pinned place on the lock screen). The maintainer chose the Apple Sports layout over
   those (2026-11-23).
 
-Refreshing: a WorkManager job finds what's live (the full followed-games fetch), then keeps running
-while anything is: every 15 s it asks ESPN's current scoreboard for that league only (one small
-request; ESPN caches scoreboards for up to about 10 s, so faster wouldn't be fresher), and right
-away when the screen comes on. Each run watches for 9 minutes and hands over to the next
-(WorkManager stops a run at 10). Between games it sleeps until a minute before the next one.
+### Refreshing (0.7)
+
+A score is worth checking when someone can see it, so the live score follows the screen
+(`LiveSchedule`, unit tested):
+
+- **Screen on, a game live:** a WorkManager run checks every 15 s, asking ESPN's current
+  scoreboard for the live games' leagues only (one small request each; ESPN caches scoreboards
+  for up to about 10 s, so faster wouldn't be fresher). A run watches for up to 9 minutes
+  (WorkManager stops one at 10) and hands over to the next straight away, and ends as soon as the
+  screen goes off.
+- **Screen off, a game live:** one quick check every 2 minutes, a short run each (a watch, a car or
+  the always-on display may still show the notification).
+- **Waking the phone:** while a game is live the app listens for the screen coming on and the
+  phone being unlocked (`ACTION_SCREEN_ON`, `ACTION_USER_PRESENT`; Android only delivers these to
+  a receiver registered at run time, so it's registered when a game goes live and unregistered
+  when none is). Either starts a check right away, as expedited work, at most once every 20 s
+  (the two arrive together, and the screen often goes on and off). If Android has frozen the app
+  in between, the overdue 2-minute check runs as soon as the phone wakes from Doze instead.
+- **No game live:** it sleeps until a minute before the next followed game, then checks every
+  minute until that game starts (ESPN's games often start late, and the game stays "scheduled"
+  until then), up to 3 hours after its scheduled time. With nothing coming, it looks again in 6
+  hours. A full fetch (every followed league and team) happens between games and every 10
+  minutes during them, to catch another followed game starting.
+- **The widget** is redrawn from the scores the check just fetched, and only when they changed:
+  it doesn't fetch them again.
+
+Why stale scores happened before 0.7: the screen-on receiver lived inside the 9-minute run, and
+back-to-back 9-minute runs use up the time Android's JobScheduler gives an app that isn't in its
+"active" standby bucket (about 10 minutes per 2 hours for "working set", per 8 hours for
+"frequent"), so after the first run the next waited, sometimes for hours, with nothing listening
+for the screen. A game that started after its scheduled time also sent the job to sleep for 6
+hours, and the widget refetched everything (a second job) on every check.
+
 It's not a foreground service: Android doesn't let an app start one from the background for
-this, so with the screen off and the phone idle Android may hold checks back; turning the screen
-on lets them run within a few seconds. While the app is open, live games refresh every 15 s too. The
-notification permission is asked when teams are picked.
+this (only from a visible activity, a notification tap or an exact alarm, which needs a
+permission the user grants), and a 3-hour game would outlast the `dataSync` type's daily limit.
+So with the screen off and the phone idle Android may still hold checks back; waking the phone
+brings them back within a few seconds. While the app is open, live games refresh every 15 s too.
+No permission is added. The notification permission is asked when teams are picked.
 
 ## Engine (pure Kotlin, unit tested)
 
 - ESPN JSON → games, teams, standings and game detail, read loosely (fields can be missing, and
   a score is a string on scoreboards but an object on schedules).
 - Sections (live, today, upcoming, recent) in the device's time zone; which games are followed;
-  the refresh schedule.
+  the refresh schedule; the live score's schedule and wake debounce (`LiveSchedule`, `RefreshGate`);
+  box scores and the box-score page URL.
 
 ## Permissions
 
