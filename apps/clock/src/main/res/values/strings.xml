@@ -42,6 +42,7 @@
     <string name="alarm_skip_next">Skip next alarm</string>
     <string name="alarm_add_label">Add label</string>
     <string name="alarm_vibrate">Vibrate</string>
+    <string name="alarm_sound">Sound</string>
     <string name="alarm_select_time">Select time</string>
     <string name="alarm_set_for">Alarm set for %1$s from now</string>
     <string name="alarm_deleted">Alarm deleted</string>
