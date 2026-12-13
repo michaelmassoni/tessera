@@ -1,0 +1,1 @@
+A Box score button on a game opens the full box score: every player's stats, a tab per team (ESPN's page for the NRL). Live scores keep up during games: they refresh as soon as you wake the phone, every 15 s while the screen is on, and keep watching when a game starts late.
