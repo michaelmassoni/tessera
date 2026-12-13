@@ -22,6 +22,29 @@ data class SleepPlan(
     }
 }
 
+/** The kinds of nap the calculator offers, shortest first. */
+enum class NapKind {
+    /** 10 minutes. */
+    Quick,
+
+    /** 20 minutes: rested, and up before deep sleep makes waking groggy. */
+    Power,
+
+    /** One full sleep cycle. */
+    Cycle,
+}
+
+/** A nap starting [start] (now): asleep [sleepMinutes] after falling asleep, up at [wake]. */
+data class NapPlan(
+    val start: ZonedDateTime,
+    val wake: ZonedDateTime,
+    val kind: NapKind,
+    val sleepMinutes: Int,
+) {
+    /** The power nap is the one to suggest. */
+    val recommended: Boolean get() = kind == NapKind.Power
+}
+
 /**
  * The sleep calculator (docs/clock.md, "Sleep calculator"). Pure, so it is unit tested. Times are
  * instants in a zone: adding hours across a daylight-saving change gives the real amount of sleep.
@@ -57,6 +80,30 @@ object SleepCycles {
         return CYCLES.reversed().mapNotNull { n ->
             val bed = up.minusMinutes(fallAsleepMinutes + n.toLong() * cycleMinutes)
             if (bed.isBefore(earliest)) null else SleepPlan(bed, up, n, n * cycleMinutes)
+        }
+    }
+
+    const val QUICK_NAP_MINUTES = 10
+    const val POWER_NAP_MINUTES = 20
+
+    /**
+     * Naps measured from [now]: lie down now, fall asleep after [fallAsleepMinutes], and wake after
+     * a quick nap, a power nap or one full cycle of [cycleMinutes]. Shortest first.
+     */
+    fun naps(
+        now: ZonedDateTime,
+        cycleMinutes: Int,
+        fallAsleepMinutes: Int,
+    ): List<NapPlan> {
+        val start = now.truncatedTo(ChronoUnit.MINUTES)
+        return NapKind.entries.map { kind ->
+            val minutes =
+                when (kind) {
+                    NapKind.Quick -> QUICK_NAP_MINUTES
+                    NapKind.Power -> POWER_NAP_MINUTES
+                    NapKind.Cycle -> cycleMinutes
+                }
+            NapPlan(start, start.plusMinutes(fallAsleepMinutes.toLong() + minutes), kind, minutes)
         }
     }
 
