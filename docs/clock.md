@@ -26,14 +26,22 @@ grid (two or more columns).
 - The list shows every alarm: its time, label, repeat days, and an on/off switch. Tapping an
   alarm expands it to edit:
   - **Repeat days:** one toggle per weekday, ordered by the locale's first day of the week.
-  - **Label.**
-  - **Sound:** the system ringtone picker for alarm sounds, with "Default" and "Silent" options.
-    No storage permission is needed.
-  - **Vibrate.**
+  - **Details (0.11):** a grouped Material 3 Expressive list (`SegmentedListItem`, with the
+    theme's segmented shapes and colours), one row each with a leading icon, as in the stock
+    Clock's Expressive redesign:
+    - **Label:** typed in place ("Add label" until set; see "Labels typed in place").
+    - **Sound:** "Sound" with the sound's name under it. The row opens the system ringtone picker
+      for alarm sounds, with "Default" and "Silent" options. No storage permission is needed.
+    - **Vibrate:** a switch; the whole row toggles it.
+  - **Skip next alarm** (repeating alarms only) and **Delete** sit under the list as expressive,
+    shape-morphing buttons at least 48 dp tall: Skip outlined, Delete tonal.
   - **Delete**, with an undo snackbar that times out (`SnackbarDuration.Long`; with an action,
     Material 3 otherwise defaults to indefinite).
 - **Adding an alarm:** a floating action button opens the Material 3 time picker (dial or
-  keyboard input). New alarms are enabled and don't repeat.
+  keyboard input). New alarms are enabled and don't repeat. They vibrate if "Vibrate by default
+  for new alarms" is on (Settings, Alarms; on by default; 0.11). The setting applies when an alarm
+  is created: from the picker, the sleep calculator, or another app's `SET_ALARM` without
+  `EXTRA_VIBRATE`. Changing it leaves existing alarms as they are.
 - **Feedback:** enabling an alarm, or changing its time, shows a snackbar such as "Alarm set
   for 7 hours and 12 minutes from now".
 - **Format:** times follow the system 12/24-hour setting and the locale (`DateFormat`).
@@ -176,10 +184,16 @@ For waking between sleep cycles rather than in the middle of one, as apps like S
     shows bedtimes. Bedtimes already past are left out; if none are left, it says so.
   - **Bed at:** pick a bedtime (23:00 by default); shows wake-up times, with a "Remind me at
     23:00" button for the bedtime itself.
+  - **Nap (0.11):** short naps measured from now. Lie down now, fall asleep after the usual time
+    to fall asleep, and wake after a quick nap (10 minutes), a power nap (20 minutes, marked
+    Recommended: short enough to wake without grogginess) or one full sleep cycle (the cycle
+    length from Settings, 90 minutes by default). Follows the clock, like Sleep now. Tapping one
+    sets a one-off alarm, as for wake-up times.
 - **The maths** (`SleepCycles`, pure Kotlin, unit tested): asleep = bedtime + time to fall
   asleep; wake = asleep + n × cycle, for n = 3 to 6 (4.5 to 9 hours with 90-minute cycles).
   Times are instants in the current zone, so a night across a daylight-saving change still gets
-  the real number of hours. A picked time means its next occurrence after now.
+  the real number of hours. A picked time means its next occurrence after now. A nap's wake-up
+  time is now + time to fall asleep + the nap's length (`SleepCycles.naps`).
 - **Each suggestion** shows the time, the number of cycles and the hours of sleep. 5 and 6
   cycles are marked Recommended (7.5 to 9 hours, what adults are advised to get).
 - **Tapping a wake-up time** sets a one-off alarm for it (or switches on an existing one-off
@@ -201,6 +215,9 @@ For waking between sleep cycles rather than in the middle of one, as apps like S
 - Snooze length: 5, 10, 15 or 20 minutes.
 - Silence after: 5, 10 or 15 minutes, or Never.
 - Gradually increase volume (0.7): Off (default), 15 or 30 seconds, or 1, 2 or 5 minutes.
+- Vibrate by default for new alarms (0.11): a switch, on by default, stored in `settings.json`
+  with the other Clock settings. Clock has no import/export of its own, so the setting is only
+  carried by the shared Backup.
 - Sleep calculator: sleep cycle length (80, 90 or 100 minutes; 90 by default) and time to fall
   asleep (0, 5, 10, 15, 20 or 30 minutes; 15 by default).
 - Permission and status checks, with links to the system settings: exact alarms, full-screen
