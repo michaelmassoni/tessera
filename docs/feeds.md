@@ -164,7 +164,7 @@ from a notification or the widget swipes through the current list if it's in it,
 alone. On expanded widths the article pane beside the list swipes the same way.
 `Reading.pages` (pure, unit tested) works out the pages.
 
-## Refresh feedback (0.4.x)
+## Refresh feedback (0.4.4)
 
 A refresh used to look as if it did nothing: the list keeps its place by article, so articles that
 arrive above the first row on screen stay out of sight. Now:
