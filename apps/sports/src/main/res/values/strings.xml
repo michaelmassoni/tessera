@@ -31,6 +31,15 @@
     <string name="tomorrow">Tomorrow</string>
     <string name="credit">Scores from ESPN</string>
 
+    <!-- Box score -->
+    <string name="box_score">Box score</string>
+    <string name="box_score_on_espn">Box score on ESPN</string>
+    <string name="open_on_espn">Open on ESPN</string>
+    <string name="box_score_totals">Team</string>
+    <string name="box_score_player">Player</string>
+    <!-- A row of the box score for screen readers: "V. Wembanyama: MIN 39, PTS 30". -->
+    <string name="box_score_line">%1$s: %2$s</string>
+
     <!-- League tab -->
     <string name="games">Games</string>
     <string name="standings">Standings</string>

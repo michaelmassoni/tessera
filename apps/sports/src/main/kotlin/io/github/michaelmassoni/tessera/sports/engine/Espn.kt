@@ -22,6 +22,7 @@ import java.time.format.DateTimeParseException
 object Espn {
     private const val SITE = "https://site.api.espn.com/apis/site/v2/sports"
     private const val STANDINGS = "https://site.api.espn.com/apis/v2/sports"
+    private const val WEB = "https://www.espn.com"
     private val json = Json { ignoreUnknownKeys = true }
     private val day = DateTimeFormatter.BASIC_ISO_DATE
 
@@ -266,6 +267,101 @@ object Espn {
                         )
                     }
             }
-        return GameDetail(game, lines, leaders)
+        val box = boxScore(league, root["boxscore"]["players"].arr)
+        val sides = listOf(game.away.team.id, game.home.team.id)
+        val link =
+            header["links"]
+                .arr
+                .firstOrNull { l -> l["rel"].arr.any { it.str() == "boxscore" } }
+                ?.get("href")
+                .str()
+        return GameDetail(game, lines, leaders, box.sortedBy { sides.indexOf(it.team.id) }, link)
+    }
+
+    /**
+     * Player stats per team, as ESPN groups them: one table for basketball and the AFL, batting and
+     * pitching for baseball, passing, rushing and so on for the NFL. Groups without labels or
+     * players (the NRL's) are left out.
+     */
+    private fun boxScore(
+        league: League,
+        teams: List<JsonElement>,
+    ): List<TeamBox> =
+        teams
+            .map { t ->
+                val team = team(league, t["team"])
+                val location = t["team"]["location"].str()
+                val tables =
+                    t["statistics"].arr.mapNotNull { s ->
+                        val labels = (s["labels"].arr.ifEmpty { s["names"].arr }).map { it.str().orEmpty() }
+                        val rows =
+                            s["athletes"].arr.mapNotNull { a ->
+                                val athlete = a["athlete"]
+                                val name = athlete["shortName"].str() ?: athlete["displayName"].str() ?: return@mapNotNull null
+                                val stats = a["stats"].arr.map { it.str().orEmpty() }
+                                val note =
+                                    a["reason"].str()?.takeIf { stats.isEmpty() }?.let(::sentenceCase)
+                                        ?: if (stats.isEmpty() && a["didNotPlay"].str() == "true") "DNP" else null
+                                PlayerLine(name, a["starter"].str() == "true", stats, note)
+                            }
+                        if (labels.isEmpty() || rows.none { it.stats.isNotEmpty() }) return@mapNotNull null
+                        StatTable(
+                            title = statTitle(s["text"].str(), location, s["type"].str() ?: s["name"].str()),
+                            labels = labels,
+                            rows = rows,
+                            totals =
+                                s["totals"]
+                                    .arr
+                                    .map { it.str().orEmpty() }
+                                    .takeIf { it.size == labels.size }
+                                    .orEmpty(),
+                        )
+                    }
+                TeamBox(team, tables)
+            }.filter { it.tables.isNotEmpty() }
+
+    /** "Dallas Passing" → "Passing"; "kickReturns" → "Kick returns"; null when ESPN names none. */
+    internal fun statTitle(
+        text: String?,
+        location: String?,
+        name: String?,
+    ): String? {
+        text?.let { return if (location != null) it.removePrefix("$location ") else it }
+        val words = name?.split(Regex("(?=[A-Z])"))?.filter { it.isNotEmpty() } ?: return null
+        return words.joinToString(" ") { it.lowercase() }.replaceFirstChar { it.uppercase() }
+    }
+
+    /** "COACH'S DECISION" → "Coach's decision". */
+    private fun sentenceCase(text: String): String =
+        if (text == text.uppercase()) text.lowercase().replaceFirstChar { it.uppercase() } else text
+
+    // ---- Web pages ----
+
+    /**
+     * ESPN's public page with [game]'s box score, opened in the browser where the summary has no
+     * player stats. The summary's own link ([sourceLink]) when it's an https page on espn.com
+     * (nothing else is opened); otherwise built from the league and game id. ESPN's web paths use
+     * the same league names as Sports' ids; the NRL has no box-score page, only the match page.
+     */
+    fun boxScorePageUrl(
+        game: Game,
+        sourceLink: String? = null,
+    ): String {
+        sourceLink?.takeIf(::isEspnPage)?.let { return it }
+        val id = game.id.filter(Char::isLetterOrDigit)
+        return when (game.league) {
+            League.NRL -> "$WEB/nrl/match/_/gameId/$id/league/3"
+            else -> "$WEB/${game.league.id}/boxscore/_/gameId/$id"
+        }
+    }
+
+    private fun isEspnPage(url: String): Boolean {
+        val host =
+            Regex("^https://([^/:?#]+)(?:[/?#]|$)")
+                .find(url)
+                ?.groupValues
+                ?.get(1)
+                ?.lowercase() ?: return false
+        return host == "espn.com" || host.endsWith(".espn.com")
     }
 }
