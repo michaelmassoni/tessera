@@ -55,6 +55,7 @@ import io.github.michaelmassoni.tessera.clock.alarm.Alarm
 import io.github.michaelmassoni.tessera.clock.alarm.AlarmTimes
 import io.github.michaelmassoni.tessera.clock.data.ClockSettings
 import io.github.michaelmassoni.tessera.clock.sleep.BedtimeReminder
+import io.github.michaelmassoni.tessera.clock.sleep.NapKind
 import io.github.michaelmassoni.tessera.clock.sleep.SleepCycles
 import io.github.michaelmassoni.tessera.clock.sleep.SleepPlan
 import io.github.michaelmassoni.tessera.core.design.TesseraPreviews
@@ -74,6 +75,9 @@ enum class SleepMode(
 
     /** Going to bed at a time: when to wake up. */
     Bed(R.string.sleep_mode_bed),
+
+    /** A nap from now: when to wake up. */
+    Nap(R.string.sleep_mode_nap),
 }
 
 interface SleepActions {
@@ -129,7 +133,9 @@ fun SleepScreen(
             SleepMode.Now -> SleepCycles.wakeTimes(now, cycle, fall)
             SleepMode.Wake -> SleepCycles.bedtimes(wake, now, cycle, fall)
             SleepMode.Bed -> SleepCycles.wakeTimes(bed, cycle, fall)
+            SleepMode.Nap -> emptyList()
         }
+    val naps = if (mode == SleepMode.Nap) SleepCycles.naps(now, cycle, fall) else emptyList()
     // Alarms already set to ring at a given instant.
     val alarmTimes = alarms.mapNotNull { AlarmTimes.nextTrigger(it, now)?.toInstant() }.toSet()
 
@@ -160,7 +166,7 @@ fun SleepScreen(
                     }
                 }
             }
-            if (mode != SleepMode.Now) {
+            if (mode == SleepMode.Wake || mode == SleepMode.Bed) {
                 item(key = "time") {
                     val picked = if (mode == SleepMode.Wake) wake else bed
                     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
@@ -189,13 +195,14 @@ fun SleepScreen(
                         SleepMode.Now -> stringResource(R.string.sleep_intro_now, format.time(now.plusMinutes(fall.toLong())))
                         SleepMode.Wake -> stringResource(R.string.sleep_intro_wake, format.time(wake))
                         SleepMode.Bed -> stringResource(R.string.sleep_intro_bed, format.time(bed))
+                        SleepMode.Nap -> stringResource(R.string.sleep_intro_nap, format.time(now.plusMinutes(fall.toLong())))
                     },
                     style = MaterialTheme.typography.bodyLarge,
                 )
             }
         }
         val results: LazyListScope.() -> Unit = {
-            if (plans.isEmpty()) {
+            if (plans.isEmpty() && mode != SleepMode.Nap) {
                 item(key = "empty") {
                     Text(
                         stringResource(R.string.sleep_too_late, format.time(wake)),
@@ -205,27 +212,31 @@ fun SleepScreen(
                 }
             }
             items(plans, key = { "${mode.name}-${it.cycles}" }) { plan ->
+                val detail =
+                    pluralStringResource(R.plurals.sleep_cycles, plan.cycles, plan.cycles) + " · " +
+                        stringResource(R.string.sleep_hours, sleepLength(plan.sleepMinutes))
                 if (mode == SleepMode.Wake) {
-                    PlanCard(plan, time = format.time(plan.bedtime), icon = R.drawable.ic_bedtime, action = null, onClick = {
-                        confirming =
-                            plan
-                    })
-                } else {
-                    val on = plan.wake.toInstant() in alarmTimes
-                    val possible = SleepCycles.canBeAlarm(plan.wake, now)
                     PlanCard(
-                        plan,
-                        time = format.time(plan.wake),
-                        icon = if (on) DesignR.drawable.ic_check else DesignR.drawable.ic_alarm,
-                        action =
-                            when {
-                                on -> stringResource(R.string.sleep_alarm_on)
-                                !possible -> stringResource(R.string.sleep_too_far)
-                                else -> stringResource(R.string.sleep_set_alarm)
-                            },
-                        onClick = if (possible && !on) ({ actions.onSetAlarm(plan.wake) }) else null,
+                        time = format.time(plan.bedtime),
+                        detail = detail,
+                        recommended = plan.recommended,
+                        icon = R.drawable.ic_bedtime,
+                        action = null,
+                        onClick = { confirming = plan },
                     )
+                } else {
+                    WakeCard(plan.wake, detail, plan.recommended, now, alarmTimes, actions)
                 }
+            }
+            items(naps, key = { "nap-${it.kind.name}" }) { nap ->
+                val kind =
+                    when (nap.kind) {
+                        NapKind.Quick -> R.string.nap_quick
+                        NapKind.Power -> R.string.nap_power
+                        NapKind.Cycle -> R.string.nap_cycle
+                    }
+                val detail = stringResource(kind) + " · " + stringResource(R.string.sleep_hours, sleepLength(nap.sleepMinutes))
+                WakeCard(nap.wake, detail, nap.recommended, now, alarmTimes, actions)
             }
         }
         val extras: LazyListScope.() -> Unit = {
@@ -326,17 +337,46 @@ fun SleepScreen(
     }
 }
 
-/** One suggestion: the time, cycles and hours of sleep; Recommended for 5 or 6 cycles. */
+/** A wake-up time: tap to set a one-off alarm for it, ticked if one is already on. */
+@Composable
+private fun WakeCard(
+    wake: ZonedDateTime,
+    detail: String,
+    recommended: Boolean,
+    now: ZonedDateTime,
+    alarmTimes: Set<java.time.Instant>,
+    actions: SleepActions,
+) {
+    val format = rememberClockFormatter()
+    val on = wake.toInstant() in alarmTimes
+    val possible = SleepCycles.canBeAlarm(wake, now)
+    PlanCard(
+        time = format.time(wake),
+        detail = detail,
+        recommended = recommended,
+        icon = if (on) DesignR.drawable.ic_check else DesignR.drawable.ic_alarm,
+        action =
+            when {
+                on -> stringResource(R.string.sleep_alarm_on)
+                !possible -> stringResource(R.string.sleep_too_far)
+                else -> stringResource(R.string.sleep_set_alarm)
+            },
+        onClick = if (possible && !on) ({ actions.onSetAlarm(wake) }) else null,
+    )
+}
+
+/** One suggestion: the time, what it gives (cycles or nap, and sleep), and Recommended if it is. */
 @Composable
 private fun PlanCard(
-    plan: SleepPlan,
     time: String,
+    detail: String,
+    recommended: Boolean,
     icon: Int,
     action: String?,
     onClick: (() -> Unit)?,
 ) {
     val colors =
-        if (plan.recommended) {
+        if (recommended) {
             CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.primaryContainer,
                 contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -355,7 +395,7 @@ private fun PlanCard(
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(time, style = MaterialTheme.typography.headlineLarge)
-                    if (plan.recommended) {
+                    if (recommended) {
                         Surface(color = MaterialTheme.colorScheme.primary, shape = MaterialTheme.shapes.small) {
                             Text(
                                 stringResource(R.string.sleep_recommended),
@@ -366,11 +406,7 @@ private fun PlanCard(
                         }
                     }
                 }
-                Text(
-                    pluralStringResource(R.plurals.sleep_cycles, plan.cycles, plan.cycles) + " · " +
-                        stringResource(R.string.sleep_hours, sleepLength(plan.sleepMinutes)),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
+                Text(detail, style = MaterialTheme.typography.bodyMedium)
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Icon(painterResource(icon), contentDescription = null)
@@ -501,6 +537,23 @@ private fun SleepWakePreview() {
             actions = NoSleepActions,
             onBack = {},
             initialMode = SleepMode.Wake,
+        )
+    }
+}
+
+// A nap after lunch: a quick nap, a power nap and one full cycle, measured from now.
+@TesseraPreviews
+@Composable
+private fun SleepNapPreview() {
+    ClockPreview {
+        SleepScreen(
+            now = previewNow.withHour(13).withMinute(5),
+            settings = ClockSettings(),
+            alarms = emptyList(),
+            reminder = null,
+            actions = NoSleepActions,
+            onBack = {},
+            initialMode = SleepMode.Nap,
         )
     }
 }

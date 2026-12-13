@@ -35,7 +35,7 @@ class AlarmController(
         minute: Int,
         label: String = "",
         days: Set<java.time.DayOfWeek> = emptySet(),
-        vibrate: Boolean = true,
+        vibrate: Boolean = settings.value.vibrateByDefault,
     ): Alarm {
         var created: Alarm? = null
         store.update { list ->

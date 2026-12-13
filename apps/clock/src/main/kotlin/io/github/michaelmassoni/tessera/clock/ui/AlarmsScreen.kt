@@ -23,14 +23,20 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItemColors
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -46,6 +52,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -89,8 +96,9 @@ fun AlarmsScreen(
     banners: @Composable () -> Unit,
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
+    initiallyExpanded: Int? = null,
 ) {
-    var expandedId by rememberSaveable { mutableStateOf<Int?>(null) }
+    var expandedId by rememberSaveable { mutableStateOf(initiallyExpanded) }
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = 340.dp),
         contentPadding = contentPadding,
@@ -226,52 +234,32 @@ private fun AlarmCard(
             AnimatedVisibility(visible = expanded) {
                 Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     DayToggles(alarm, locale) { days -> actions.onUpdate(alarm.copy(days = days)) }
-                    // The label, typed in place (no dialog).
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 12.dp)) {
-                        Icon(
-                            painterResource(DesignR.drawable.ic_label),
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(end = 8.dp),
-                        )
-                        InlineLabel(
-                            label = alarm.label,
-                            placeholder = stringResource(R.string.alarm_add_label),
-                            onCommit = { actions.onUpdate(alarm.copy(label = it)) },
-                            style = MaterialTheme.typography.labelLarge,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                    SoundRow(alarm) { sound -> actions.onUpdate(alarm.copy(ringtone = sound)) }
+                    AlarmDetails(alarm, actions)
                     Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
                         verticalAlignment = Alignment.CenterVertically,
-                        modifier =
-                            Modifier.fillMaxWidth().clickable {
-                                actions.onUpdate(
-                                    alarm.copy(vibrate = !alarm.vibrate),
-                                )
-                            },
+                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
                     ) {
-                        Checkbox(checked = alarm.vibrate, onCheckedChange = null, modifier = Modifier.padding(12.dp))
-                        Text(stringResource(R.string.alarm_vibrate), style = MaterialTheme.typography.bodyLarge)
-                    }
-                    if (alarm.repeats && alarm.enabled && (skipped == null || skipped <= System.currentTimeMillis())) {
-                        TextButton(onClick = { actions.onSkip(alarm, true) }) {
-                            Icon(
-                                painterResource(DesignR.drawable.ic_skip_next),
-                                contentDescription = null,
-                                modifier = Modifier.padding(end = 8.dp),
-                            )
-                            Text(stringResource(R.string.alarm_skip_next))
+                        if (alarm.repeats && alarm.enabled && (skipped == null || skipped <= System.currentTimeMillis())) {
+                            OutlinedButton(onClick = { actions.onSkip(alarm, true) }, shapes = ButtonDefaults.shapes()) {
+                                Icon(
+                                    painterResource(DesignR.drawable.ic_skip_next),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(ButtonDefaults.IconSize),
+                                )
+                                Spacer(Modifier.size(ButtonDefaults.IconSpacing))
+                                Text(stringResource(R.string.alarm_skip_next))
+                            }
                         }
-                    }
-                    TextButton(onClick = { actions.onDelete(alarm) }) {
-                        Icon(
-                            painterResource(DesignR.drawable.ic_delete),
-                            contentDescription = null,
-                            modifier = Modifier.padding(end = 8.dp),
-                        )
-                        Text(stringResource(R.string.action_delete))
+                        FilledTonalButton(onClick = { actions.onDelete(alarm) }, shapes = ButtonDefaults.shapes()) {
+                            Icon(
+                                painterResource(DesignR.drawable.ic_delete),
+                                contentDescription = null,
+                                modifier = Modifier.size(ButtonDefaults.IconSize),
+                            )
+                            Spacer(Modifier.size(ButtonDefaults.IconSpacing))
+                            Text(stringResource(R.string.action_delete))
+                        }
                     }
                 }
             }
@@ -301,7 +289,18 @@ private fun DayToggles(
     val days = (0L until 7L).map { first.plus(it) }
     val selected = stringResource(R.string.state_selected)
     val notSelected = stringResource(R.string.state_not_selected)
-    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
+    // Seven toggles on a phone-width card: reach 8 dp into the card's padding on each side and keep
+    // the gaps to 2 dp, as in a connected button group, so each stays at least 48 dp wide.
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        modifier =
+            Modifier.fillMaxWidth().layout { measurable, constraints ->
+                val bleed = DAY_ROW_BLEED.roundToPx()
+                val width = constraints.maxWidth + 2 * bleed
+                val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
+                layout(constraints.maxWidth, placeable.height) { placeable.place(-bleed, 0) }
+            },
+    ) {
         days.forEach { day ->
             val on = day in alarm.days
             ToggleButton(
@@ -320,9 +319,12 @@ private fun DayToggles(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun SoundRow(
     alarm: Alarm,
+    shapes: ListItemShapes,
+    colors: ListItemColors,
     onPicked: (String?) -> Unit,
 ) {
     val context = LocalContext.current
@@ -371,29 +373,78 @@ private fun SoundRow(
                 },
             )
         }
-    TextButton(onClick = {
-        val current =
-            when (alarm.ringtone) {
-                null -> android.provider.Settings.System.DEFAULT_ALARM_ALERT_URI
-                "" -> null
-                else -> alarm.ringtone.toUri()
-            }
-        picker.launch(
-            Intent(RingtoneManager.ACTION_RINGTONE_PICKER)
-                .putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
-                .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
-                .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, true)
-                .putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, current),
+    SegmentedListItem(
+        onClick = {
+            val current =
+                when (alarm.ringtone) {
+                    null -> android.provider.Settings.System.DEFAULT_ALARM_ALERT_URI
+                    "" -> null
+                    else -> alarm.ringtone.toUri()
+                }
+            picker.launch(
+                Intent(RingtoneManager.ACTION_RINGTONE_PICKER)
+                    .putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
+                    .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+                    .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, true)
+                    .putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, current),
+            )
+        },
+        shapes = shapes,
+        colors = colors,
+        leadingContent = { Icon(painterResource(DesignR.drawable.ic_music_note), contentDescription = null) },
+        supportingContent = { Text(title) },
+    ) { Text(stringResource(R.string.alarm_sound)) }
+}
+
+/**
+ * The expanded card's details, grouped as in the stock Clock's Expressive redesign: label (typed
+ * in place), sound and vibrate, each a segmented list row with a leading icon.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun AlarmDetails(
+    alarm: Alarm,
+    actions: AlarmActions,
+) {
+    // Rows on the card's container; the vibrate row keeps that colour when on (its switch shows the state).
+    val scheme = MaterialTheme.colorScheme
+    val colors =
+        ListItemDefaults.segmentedColors(
+            containerColor = scheme.surfaceContainerLowest,
+            selectedContainerColor = scheme.surfaceContainerLowest,
+            selectedContentColor = scheme.onSurface,
+            selectedLeadingContentColor = scheme.onSurfaceVariant,
         )
-    }) {
-        Icon(
-            painterResource(DesignR.drawable.ic_music_note),
-            contentDescription = null,
-            modifier = Modifier.padding(end = 8.dp),
-        )
-        Text(title)
+    Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+        SegmentedListItem(
+            shapes = ListItemDefaults.segmentedShapes(index = 0, count = DETAIL_ROWS),
+            colors = colors,
+            leadingContent = { Icon(painterResource(DesignR.drawable.ic_label), contentDescription = null) },
+        ) {
+            InlineLabel(
+                label = alarm.label,
+                placeholder = stringResource(R.string.alarm_add_label),
+                onCommit = { actions.onUpdate(alarm.copy(label = it)) },
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        SoundRow(alarm, ListItemDefaults.segmentedShapes(index = 1, count = DETAIL_ROWS), colors) { sound ->
+            actions.onUpdate(alarm.copy(ringtone = sound))
+        }
+        SegmentedListItem(
+            checked = alarm.vibrate,
+            onCheckedChange = { actions.onUpdate(alarm.copy(vibrate = it)) },
+            shapes = ListItemDefaults.segmentedShapes(index = 2, count = DETAIL_ROWS),
+            colors = colors,
+            leadingContent = { Icon(painterResource(DesignR.drawable.ic_vibration), contentDescription = null) },
+            trailingContent = { Switch(checked = alarm.vibrate, onCheckedChange = null) },
+        ) { Text(stringResource(R.string.alarm_vibrate)) }
     }
 }
+
+private const val DETAIL_ROWS = 3
+private val DAY_ROW_BLEED = 8.dp
 
 /** "Today", "Tomorrow", "Every day", "Weekdays" or a short list of day names. */
 @Composable
@@ -533,6 +584,7 @@ private fun AlarmsPreview() {
             actions = NoAlarmActions,
             banners = {},
             contentPadding = PaddingValues(16.dp),
+            initiallyExpanded = 1,
         )
     }
 }

@@ -1,0 +1,3 @@
+Sleep calculator: a Nap mode for a quick nap, a power nap or one full cycle, from now.
+Alarm details restyled to Material 3 Expressive: grouped rows for label, sound and vibrate (now a switch), and a tonal Delete button.
+New setting: vibrate by default for new alarms.

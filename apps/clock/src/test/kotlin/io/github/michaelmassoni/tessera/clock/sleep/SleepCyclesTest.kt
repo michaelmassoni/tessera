@@ -73,6 +73,30 @@ class SleepCyclesTest {
         assertEquals(at("2026-11-26", "07:00"), SleepCycles.next(LocalTime.of(7, 0), now))
     }
 
+    @Test fun `naps are measured from now, after falling asleep`() {
+        val naps = SleepCycles.naps(at("2026-11-25", "13:47:31"), cycleMinutes = 90, fallAsleepMinutes = 5)
+        assertEquals(listOf(NapKind.Quick, NapKind.Power, NapKind.Cycle), naps.map { it.kind })
+        assertEquals(listOf(10, 20, 90), naps.map { it.sleepMinutes })
+        // Down at 13:47, asleep at 13:52.
+        assertEquals(listOf("14:02", "14:12", "15:22"), naps.map { it.wake.toLocalTime().toString() })
+        assertEquals(listOf(false, true, false), naps.map { it.recommended })
+        assertTrue(naps.all { it.start == at("2026-11-25", "13:47") })
+    }
+
+    @Test fun `a full-cycle nap follows the cycle length setting`() {
+        val naps = SleepCycles.naps(at("2026-11-25", "14:00"), cycleMinutes = 100, fallAsleepMinutes = 0)
+        val cycle = naps.single { it.kind == NapKind.Cycle }
+        assertEquals(100, cycle.sleepMinutes)
+        assertEquals(at("2026-11-25", "15:40"), cycle.wake)
+    }
+
+    @Test fun `a nap across midnight wakes tomorrow and can be an alarm`() {
+        val now = at("2026-11-25", "23:50")
+        val power = SleepCycles.naps(now, 90, 15).single { it.kind == NapKind.Power }
+        assertEquals(at("2026-11-26", "00:25"), power.wake)
+        assertTrue(SleepCycles.canBeAlarm(power.wake, now))
+    }
+
     @Test fun `a wake time more than a day away can't be a one-off alarm`() {
         val now = at("2026-11-25", "08:00")
         assertTrue(SleepCycles.canBeAlarm(at("2026-11-26", "06:30"), now))

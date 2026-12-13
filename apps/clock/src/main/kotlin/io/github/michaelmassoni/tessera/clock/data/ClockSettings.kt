@@ -12,6 +12,8 @@ data class ClockSettings(
     val fallAsleepMinutes: Int = 15,
     /** "Gradually increase volume" for alarms, in seconds; 0 = off (full volume at once). */
     val crescendoSeconds: Int = 0,
+    /** Whether new alarms vibrate. Applied when an alarm is created; existing alarms keep their own. */
+    val vibrateByDefault: Boolean = true,
 ) {
     companion object {
         val SNOOZE_CHOICES = listOf(5, 10, 15, 20)
