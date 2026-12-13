@@ -17,13 +17,13 @@ class SleepCyclesTest {
         zone: ZoneId = melbourne,
     ) = ZonedDateTime.of(java.time.LocalDate.parse(date), LocalTime.parse(time), zone)
 
-    @Test fun `going to bed now gives wake times after 3 to 6 cycles`() {
+    @Test fun `going to bed now gives wake times after 6 down to 2 cycles`() {
         val plans = SleepCycles.wakeTimes(at("2026-11-25", "22:47:31"), cycleMinutes = 90, fallAsleepMinutes = 15)
-        assertEquals(listOf(3, 4, 5, 6), plans.map { it.cycles })
-        // In bed 22:47, asleep 23:02, then 4.5 h ... 9 h.
-        assertEquals(listOf("03:32", "05:02", "06:32", "08:02"), plans.map { it.wake.toLocalTime().toString() })
-        assertEquals(listOf(270, 360, 450, 540), plans.map { it.sleepMinutes })
-        assertEquals(listOf(false, false, true, true), plans.map { it.recommended })
+        assertEquals(listOf(6, 5, 4, 3, 2), plans.map { it.cycles })
+        // In bed 22:47, asleep 23:02, then 9 h ... 3 h.
+        assertEquals(listOf("08:02", "06:32", "05:02", "03:32", "02:02"), plans.map { it.wake.toLocalTime().toString() })
+        assertEquals(listOf(540, 450, 360, 270, 180), plans.map { it.sleepMinutes })
+        assertEquals(listOf(true, true, false, false, false), plans.map { it.recommended })
     }
 
     @Test fun `waking at a time gives bedtimes, most sleep first`() {
@@ -31,29 +31,29 @@ class SleepCyclesTest {
         val wake = SleepCycles.next(LocalTime.of(6, 30), now)
         assertEquals(at("2026-11-26", "06:30"), wake)
         val plans = SleepCycles.bedtimes(wake, now, cycleMinutes = 90, fallAsleepMinutes = 15)
-        assertEquals(listOf(6, 5, 4, 3), plans.map { it.cycles })
-        assertEquals(listOf("21:15", "22:45", "00:15", "01:45"), plans.map { it.bedtime.toLocalTime().toString() })
+        assertEquals(listOf(6, 5, 4, 3, 2), plans.map { it.cycles })
+        assertEquals(listOf("21:15", "22:45", "00:15", "01:45", "03:15"), plans.map { it.bedtime.toLocalTime().toString() })
     }
 
     @Test fun `bedtimes already past are left out`() {
         val now = at("2026-11-26", "00:30")
         val plans = SleepCycles.bedtimes(SleepCycles.next(LocalTime.of(6, 30), now), now, 90, 15)
-        assertEquals(listOf(3), plans.map { it.cycles })
-        val late = at("2026-11-26", "02:00")
+        assertEquals(listOf(3, 2), plans.map { it.cycles })
+        val late = at("2026-11-26", "04:00")
         assertTrue(SleepCycles.bedtimes(SleepCycles.next(LocalTime.of(6, 30), late), late, 90, 15).isEmpty())
     }
 
     @Test fun `cycle length and falling asleep come from settings`() {
         val plans = SleepCycles.wakeTimes(at("2026-11-25", "23:00"), cycleMinutes = 100, fallAsleepMinutes = 0)
         assertEquals(
-            "04:00",
+            "09:00",
             plans
                 .first()
                 .wake
                 .toLocalTime()
                 .toString(),
         )
-        assertEquals(600, plans.last().sleepMinutes)
+        assertEquals(200, plans.last().sleepMinutes)
     }
 
     @Test fun `a night across daylight saving still gets the real hours`() {
@@ -75,11 +75,10 @@ class SleepCyclesTest {
 
     @Test fun `naps are measured from now, after falling asleep`() {
         val naps = SleepCycles.naps(at("2026-11-25", "13:47:31"), cycleMinutes = 90, fallAsleepMinutes = 5)
-        assertEquals(listOf(NapKind.Quick, NapKind.Power, NapKind.Cycle), naps.map { it.kind })
-        assertEquals(listOf(10, 20, 90), naps.map { it.sleepMinutes })
+        assertEquals(listOf(NapKind.Cycle, NapKind.Power, NapKind.Quick), naps.map { it.kind })
+        assertEquals(listOf(90, 20, 10), naps.map { it.sleepMinutes })
         // Down at 13:47, asleep at 13:52.
-        assertEquals(listOf("14:02", "14:12", "15:22"), naps.map { it.wake.toLocalTime().toString() })
-        assertEquals(listOf(false, true, false), naps.map { it.recommended })
+        assertEquals(listOf("15:22", "14:12", "14:02"), naps.map { it.wake.toLocalTime().toString() })
         assertTrue(naps.all { it.start == at("2026-11-25", "13:47") })
     }
 

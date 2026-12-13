@@ -22,16 +22,16 @@ data class SleepPlan(
     }
 }
 
-/** The kinds of nap the calculator offers, shortest first. */
+/** The kinds of nap the calculator offers, longest first. */
 enum class NapKind {
-    /** 10 minutes. */
-    Quick,
+    /** One full sleep cycle. */
+    Cycle,
 
     /** 20 minutes: rested, and up before deep sleep makes waking groggy. */
     Power,
 
-    /** One full sleep cycle. */
-    Cycle,
+    /** 10 minutes. */
+    Quick,
 }
 
 /** A nap starting [start] (now): asleep [sleepMinutes] after falling asleep, up at [wake]. */
@@ -40,27 +40,24 @@ data class NapPlan(
     val wake: ZonedDateTime,
     val kind: NapKind,
     val sleepMinutes: Int,
-) {
-    /** The power nap is the one to suggest. */
-    val recommended: Boolean get() = kind == NapKind.Power
-}
+)
 
 /**
  * The sleep calculator (docs/clock.md, "Sleep calculator"). Pure, so it is unit tested. Times are
  * instants in a zone: adding hours across a daylight-saving change gives the real amount of sleep.
  */
 object SleepCycles {
-    /** How many cycles are suggested: 4.5 to 9 hours with 90-minute cycles. */
-    val CYCLES = 3..6
+    /** How many cycles are suggested: 3 to 9 hours with 90-minute cycles. */
+    val CYCLES = 2..6
 
-    /** Wake-up times for going to bed at [bedtime], earliest first. */
+    /** Wake-up times for going to bed at [bedtime], most sleep (latest) first. */
     fun wakeTimes(
         bedtime: ZonedDateTime,
         cycleMinutes: Int,
         fallAsleepMinutes: Int,
     ): List<SleepPlan> {
         val bed = bedtime.truncatedTo(ChronoUnit.MINUTES)
-        return CYCLES.map { n ->
+        return CYCLES.reversed().map { n ->
             SleepPlan(bed, bed.plusMinutes(fallAsleepMinutes + n.toLong() * cycleMinutes), n, n * cycleMinutes)
         }
     }
@@ -88,7 +85,8 @@ object SleepCycles {
 
     /**
      * Naps measured from [now]: lie down now, fall asleep after [fallAsleepMinutes], and wake after
-     * a quick nap, a power nap or one full cycle of [cycleMinutes]. Shortest first.
+     * one full cycle of [cycleMinutes], a power nap or a quick nap. Longest first, so they follow
+     * the wake-up times for going to bed now.
      */
     fun naps(
         now: ZonedDateTime,

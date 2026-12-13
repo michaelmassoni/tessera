@@ -180,17 +180,18 @@ For waking between sleep cycles rather than in the middle of one, as apps like S
   closes it).
 - **Modes** (a segmented button):
   - **Sleep now:** wake-up times if you go to bed now. Follows the clock, minute by minute.
+    Below them, under a "Naps" heading (0.11.1; 0.11.0 had a separate Nap mode), naps measured
+    from now: one full sleep cycle (the cycle length from Settings, 90 minutes by default), a
+    power nap (20 minutes) and a quick nap (10 minutes), each after the usual time to fall asleep.
+    Tapping one sets a one-off alarm, as for wake-up times.
   - **Wake at:** pick a wake-up time (the next enabled alarm's time by default, else 07:00);
     shows bedtimes. Bedtimes already past are left out; if none are left, it says so.
   - **Bed at:** pick a bedtime (23:00 by default); shows wake-up times, with a "Remind me at
     23:00" button for the bedtime itself.
-  - **Nap (0.11):** short naps measured from now. Lie down now, fall asleep after the usual time
-    to fall asleep, and wake after a quick nap (10 minutes), a power nap (20 minutes, marked
-    Recommended: short enough to wake without grogginess) or one full sleep cycle (the cycle
-    length from Settings, 90 minutes by default). Follows the clock, like Sleep now. Tapping one
-    sets a one-off alarm, as for wake-up times.
+- **Order:** every list puts the most sleep first, so the recommended 6 and 5 cycles are at the
+  top, then fewer cycles, then (Sleep now) the naps, longest first.
 - **The maths** (`SleepCycles`, pure Kotlin, unit tested): asleep = bedtime + time to fall
-  asleep; wake = asleep + n × cycle, for n = 3 to 6 (4.5 to 9 hours with 90-minute cycles).
+  asleep; wake = asleep + n × cycle, for n = 6 down to 2 (9 to 3 hours with 90-minute cycles).
   Times are instants in the current zone, so a night across a daylight-saving change still gets
   the real number of hours. A picked time means its next occurrence after now. A nap's wake-up
   time is now + time to fall asleep + the nap's length (`SleepCycles.naps`).
