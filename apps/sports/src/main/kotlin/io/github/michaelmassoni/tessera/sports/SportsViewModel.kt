@@ -58,6 +58,8 @@ data class SportsState(
     val detail: Load<GameDetail>? = null,
     /** The game whose sheet is open (shown while its details load). */
     val opened: Game? = null,
+    /** The open game's box score is showing (over its sheet; Back returns to the sheet). */
+    val boxScore: Boolean = false,
     /** The team whose page is open, and its page once loaded. */
     val teamOpen: Team? = null,
     val team: Load<TeamPage>? = null,
@@ -201,8 +203,13 @@ class SportsViewModel(
 
     fun closeDetail() {
         detailJob?.cancel()
-        _state.update { it.copy(detail = null, opened = null) }
+        _state.update { it.copy(detail = null, opened = null, boxScore = false) }
     }
+
+    /** The open game's box score, over its sheet (the details already hold it). */
+    fun openBoxScore() = _state.update { it.copy(boxScore = it.detail is Load.Ready) }
+
+    fun closeBoxScore() = _state.update { it.copy(boxScore = false) }
 
     // ---- Teams ----
 

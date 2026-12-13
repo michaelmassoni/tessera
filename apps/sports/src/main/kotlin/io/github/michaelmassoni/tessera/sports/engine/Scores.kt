@@ -115,12 +115,17 @@ object Scores {
             g.league.id in leagues && (leagueTeams.isEmpty() || g.involves(teams))
         }
 
-    /** When to look again: soon while anything is live or about to start, otherwise every few minutes. */
+    /**
+     * When to look again: soon while anything is live, about to start or past its start but not
+     * yet under way (games often start late), otherwise every few minutes.
+     */
     fun nextRefresh(
         games: List<Game>,
         now: Long,
     ): Long {
         if (games.any { it.state == GameState.Live }) return now + LIVE_REFRESH_MS
+        val late = games.any { it.state == GameState.Scheduled && it.start <= now && now - it.start < LiveSchedule.LATE_START_MS }
+        if (late) return now + LIVE_REFRESH_MS
         val soonest = games.filter { it.state == GameState.Scheduled && it.start > now }.minOfOrNull { it.start }
         return if (soonest != null && soonest - now < IDLE_REFRESH_MS) maxOf(soonest, now + LIVE_REFRESH_MS) else now + IDLE_REFRESH_MS
     }

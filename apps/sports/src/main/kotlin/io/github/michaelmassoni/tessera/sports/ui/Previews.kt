@@ -9,11 +9,15 @@ import io.github.michaelmassoni.tessera.sports.SportsState
 import io.github.michaelmassoni.tessera.sports.TeamPage
 import io.github.michaelmassoni.tessera.sports.data.Follows
 import io.github.michaelmassoni.tessera.sports.engine.Game
+import io.github.michaelmassoni.tessera.sports.engine.GameDetail
 import io.github.michaelmassoni.tessera.sports.engine.GameState
 import io.github.michaelmassoni.tessera.sports.engine.League
 import io.github.michaelmassoni.tessera.sports.engine.Player
+import io.github.michaelmassoni.tessera.sports.engine.PlayerLine
 import io.github.michaelmassoni.tessera.sports.engine.Side
+import io.github.michaelmassoni.tessera.sports.engine.StatTable
 import io.github.michaelmassoni.tessera.sports.engine.Team
+import io.github.michaelmassoni.tessera.sports.engine.TeamBox
 import io.github.michaelmassoni.tessera.sports.engine.TeamInfo
 import java.time.LocalDate
 import java.time.ZoneId
@@ -116,6 +120,12 @@ private object NoActions : SportsActions {
     override fun openTeam(team: Team) = Unit
 
     override fun closeTeam() = Unit
+
+    override fun openBoxScore() = Unit
+
+    override fun closeBoxScore() = Unit
+
+    override fun openPage(url: String) = Unit
 }
 
 @TesseraPreviews
@@ -137,6 +147,29 @@ private fun FollowPreview() {
 @Composable
 private fun HiddenScoresPreview() {
     TesseraTheme(dynamicColor = false) { SportsApp(state.copy(hideScores = true), NoActions, now, zone, SnackbarHostState()) }
+}
+
+// A live game's box score: a tab per team, the player column fixed beside the stats, totals last.
+@TesseraPreviews
+@Composable
+private fun BoxScorePreview() {
+    val labels = listOf("MIN", "PTS", "FG", "3PT", "FT", "REB", "AST", "TO", "STL", "BLK", "+/-")
+    val rows =
+        listOf(
+            PlayerLine("A. Sengun", true, listOf("36", "28", "11-19", "1-3", "5-6", "12", "7", "3", "1", "2", "+4")),
+            PlayerLine("A. Thompson", true, listOf("34", "18", "7-12", "0-1", "4-5", "9", "4", "2", "3", "1", "-2")),
+            PlayerLine("J. Smith Jr.", true, listOf("31", "15", "6-13", "3-7", "0-0", "6", "1", "1", "0", "1", "+1")),
+            PlayerLine("F. VanVleet", true, listOf("33", "21", "7-16", "5-11", "2-2", "3", "8", "2", "2", "0", "+6")),
+            PlayerLine("D. Brooks", false, listOf("27", "12", "4-10", "2-5", "2-2", "4", "2", "1", "1", "0", "-3")),
+            PlayerLine("S. Adams", false, emptyList(), "Coach's decision"),
+        )
+    val table = StatTable(null, labels, rows, listOf("", "115", "40-88", "11-29", "24-28", "44", "25", "12", "8", "5", ""))
+    val live = games.first()
+    val detail =
+        GameDetail(live, emptyList(), emptyMap(), listOf(TeamBox(rockets, listOf(table)), TeamBox(nuggets, listOf(table))))
+    TesseraTheme(dynamicColor = false) {
+        SportsApp(state.copy(detail = Load.Ready(detail), opened = live, boxScore = true), NoActions, now, zone, SnackbarHostState())
+    }
 }
 
 // A team's page: record, next games, results and roster, in both themes.

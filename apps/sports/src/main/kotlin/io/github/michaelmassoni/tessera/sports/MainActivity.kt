@@ -16,6 +16,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
+import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -148,5 +149,14 @@ class MainActivity : ComponentActivity() {
         override fun openTeam(team: Team) = viewModel.openTeam(team)
 
         override fun closeTeam() = viewModel.closeTeam()
+
+        override fun openBoxScore() = viewModel.openBoxScore()
+
+        override fun closeBoxScore() = viewModel.closeBoxScore()
+
+        override fun openPage(url: String) {
+            // Without a browser there's nothing to open it with.
+            runCatching { startActivity(Intent(Intent.ACTION_VIEW, url.toUri()).addCategory(Intent.CATEGORY_BROWSABLE)) }
+        }
     }
 }

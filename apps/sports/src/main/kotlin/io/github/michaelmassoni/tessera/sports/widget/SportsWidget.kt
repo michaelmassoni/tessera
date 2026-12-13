@@ -51,6 +51,7 @@ import io.github.michaelmassoni.tessera.sports.engine.GameState
 import io.github.michaelmassoni.tessera.sports.engine.Side
 import io.github.michaelmassoni.tessera.sports.engine.Team
 import io.github.michaelmassoni.tessera.sports.engine.WidgetPick
+import io.github.michaelmassoni.tessera.sports.live.LiveGames
 import io.github.michaelmassoni.tessera.sports.ui.label
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -61,8 +62,8 @@ import java.time.format.FormatStyle
 
 /**
  * A followed team's game: live, else the next one this week, else the latest result. Fetched when
- * it's drawn (every 30 minutes) and redrawn by Live scores' checks while a game is live. Scores
- * stay hidden in spoiler-free mode.
+ * it's drawn (every 30 minutes); while a game is live, Live scores redraws it with the scores it
+ * has just fetched, without fetching again. Scores stay hidden in spoiler-free mode.
  */
 class SportsWidget : GlanceAppWidget() {
     override suspend fun provideGlance(
@@ -72,10 +73,12 @@ class SportsWidget : GlanceAppWidget() {
         // Glance calls this on the main thread: read saved teams off it.
         val follows = withContext(Dispatchers.IO) { context.followStore().load() }
         val zone = ZoneId.systemDefault()
+        val now = System.currentTimeMillis()
         val game =
-            runCatching { EspnSource().followedGames(follows, zone) }
-                .getOrNull()
-                ?.let { WidgetPick.game(it, follows.teamKeys, System.currentTimeMillis()) }
+            LiveGames.latest?.let { (games, at) -> WidgetPick.live(games, follows.teamKeys, at, now) }
+                ?: runCatching { EspnSource().followedGames(follows, zone) }
+                    .getOrNull()
+                    ?.let { WidgetPick.game(it, follows.teamKeys, now) }
         val logos = game?.let { g -> listOf(g.away.team, g.home.team).associate { it.key to logo(context, it) } }.orEmpty()
         val hide = withContext(Dispatchers.IO) { context.sportsSettings().hideScores }
         provideContent { GlanceTheme { Content(context, game, logos, hide, follows.teams.isEmpty(), zone) } }

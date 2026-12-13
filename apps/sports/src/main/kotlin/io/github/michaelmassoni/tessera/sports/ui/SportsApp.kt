@@ -31,14 +31,17 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
@@ -83,6 +86,7 @@ import androidx.compose.ui.unit.dp
 import io.github.michaelmassoni.tessera.sports.Load
 import io.github.michaelmassoni.tessera.sports.R
 import io.github.michaelmassoni.tessera.sports.SportsState
+import io.github.michaelmassoni.tessera.sports.engine.Espn
 import io.github.michaelmassoni.tessera.sports.engine.Game
 import io.github.michaelmassoni.tessera.sports.engine.GameDetail
 import io.github.michaelmassoni.tessera.sports.engine.GameState
@@ -132,6 +136,14 @@ interface SportsActions {
     fun closeTeam()
 
     fun openSettings()
+
+    /** The open game's box score, in the app. */
+    fun openBoxScore()
+
+    fun closeBoxScore()
+
+    /** A web page (ESPN's box score) in the browser. */
+    fun openPage(url: String)
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -172,6 +184,11 @@ fun SportsApp(
             }
         }
 
+        state.boxScore && state.detail is Load.Ready -> {
+            BackHandler(onBack = actions::closeBoxScore)
+            BoxScoreScreen(state.detail.value, actions, modifier)
+        }
+
         state.teamOpen != null -> {
             BackHandler(onBack = actions::closeTeam)
             val key = teamPageKey(state.teamOpen)
@@ -192,11 +209,11 @@ fun SportsApp(
     // as it comes up), then fades.
     val detail = state.detail
     var sheetUp by remember(state.opened) { mutableStateOf(false) }
-    if (detail != null && detail !is Load.Loading) {
+    if (detail != null && detail !is Load.Loading && !state.boxScore) {
         GameSheet(detail, state.opened, state, actions, now, zone, onShown = { sheetUp = true })
     }
     if (detail == Load.Loading) BackHandler(onBack = actions::closeDetail)
-    AnimatedVisibility(visible = detail != null && !sheetUp, enter = fadeIn(), exit = fadeOut()) {
+    AnimatedVisibility(visible = detail != null && !sheetUp && !state.boxScore, enter = fadeIn(), exit = fadeOut()) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { LoadingIndicator() }
     }
 }
@@ -845,6 +862,24 @@ private fun GameSheet(
                                             Text(l.value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                                         }
                                     }
+                                }
+                            }
+                        }
+                    }
+                    // The full box score: in the app when ESPN gave player stats, else ESPN's page.
+                    if (game.state == GameState.Live || game.state == GameState.Final) {
+                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            if (detail.boxScore.isNotEmpty()) {
+                                FilledTonalButton(onClick = actions::openBoxScore) { Text(stringResource(R.string.box_score)) }
+                            } else {
+                                OutlinedButton(onClick = { actions.openPage(Espn.boxScorePageUrl(game, detail.boxScoreLink)) }) {
+                                    Icon(
+                                        painterResource(DesignR.drawable.ic_open_in_new),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(ButtonDefaults.IconSize),
+                                    )
+                                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                                    Text(stringResource(R.string.box_score_on_espn))
                                 }
                             }
                         }

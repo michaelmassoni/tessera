@@ -108,4 +108,32 @@ data class GameDetail(
     val lines: List<LineScore>,
     /** Per team (keyed by team id), the leading players. */
     val leaders: Map<String, List<Leader>>,
+    /** Each team's player stats (away first), empty when the source has none. */
+    val boxScore: List<TeamBox> = emptyList(),
+    /** The source's own web page for the box score, when it gave one. */
+    val boxScoreLink: String? = null,
+)
+
+/** A team's box score: a table per stat group (one for basketball; batting and pitching; passing…). */
+data class TeamBox(
+    val team: Team,
+    val tables: List<StatTable>,
+)
+
+data class StatTable(
+    /** "Passing", "Batting"; null when the sport has one table. */
+    val title: String?,
+    /** The source's column labels ("MIN", "PTS", "FG"…). */
+    val labels: List<String>,
+    val rows: List<PlayerLine>,
+    /** The team's totals, one per label (blank where there's none); empty when not given. */
+    val totals: List<String>,
+)
+
+/** A player's line: their stats, or why they didn't play ([note]). */
+data class PlayerLine(
+    val name: String,
+    val starter: Boolean,
+    val stats: List<String>,
+    val note: String? = null,
 )

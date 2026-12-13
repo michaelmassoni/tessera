@@ -17,6 +17,23 @@ object WidgetPick {
             ?: mine.filter { it.state == GameState.Final && it.start >= now - 3 * DAY }.maxByOrNull { it.start }
     }
 
+    /**
+     * A followed team's live game from scores Live scores fetched at [fetchedAt], while they're
+     * fresh (under [FRESH_MS] old): the widget then shows the notification's score without
+     * fetching again. Null sends the widget to fetch for itself.
+     */
+    fun live(
+        games: List<Game>,
+        teams: Set<String>,
+        fetchedAt: Long,
+        now: Long,
+    ): Game? {
+        if (now < fetchedAt || now - fetchedAt >= FRESH_MS) return null
+        return games.firstOrNull { it.state == GameState.Live && it.involves(teams) }
+    }
+
+    const val FRESH_MS = 60_000L
+
     private const val HOUR = 3_600_000L
     private const val DAY = 24 * HOUR
     private const val WEEK = 7 * DAY
