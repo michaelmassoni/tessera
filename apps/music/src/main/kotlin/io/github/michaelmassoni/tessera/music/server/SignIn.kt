@@ -1,6 +1,8 @@
 package io.github.michaelmassoni.tessera.music.server
 
 import android.content.Context
+import io.github.michaelmassoni.tessera.music.engine.ConnectionCheck
+import io.github.michaelmassoni.tessera.music.engine.ConnectionResult
 import io.github.michaelmassoni.tessera.music.engine.ServerAccount
 import io.github.michaelmassoni.tessera.music.engine.ServerException
 import io.github.michaelmassoni.tessera.music.engine.ServerProblem
@@ -33,4 +35,14 @@ suspend fun signIn(
         } catch (e: ServerException) {
             e.problem
         }
+    }
+
+/** Tries an address and login without saving them or switching to the server. */
+suspend fun testConnection(
+    address: String,
+    username: String,
+    password: String,
+): ConnectionResult =
+    withContext(Dispatchers.IO) {
+        ConnectionCheck { account, pass -> SubsonicClient(account, pass).ping() }.run(address, username, password)
     }

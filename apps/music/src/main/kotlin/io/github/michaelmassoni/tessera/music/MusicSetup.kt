@@ -42,6 +42,7 @@ import io.github.michaelmassoni.tessera.music.engine.ServerProblem
 import io.github.michaelmassoni.tessera.music.server.MusicSource
 import io.github.michaelmassoni.tessera.music.server.ServerStore
 import io.github.michaelmassoni.tessera.music.server.signIn
+import io.github.michaelmassoni.tessera.music.ui.ConnectionTest
 import io.github.michaelmassoni.tessera.music.ui.ServerSignInFields
 import io.github.michaelmassoni.tessera.music.ui.SignInFields
 import kotlinx.coroutines.launch
@@ -126,11 +127,13 @@ private fun SignInPage(next: () -> Unit) {
     var problem by remember { mutableStateOf<ServerProblem?>(null) }
     var working by remember { mutableStateOf(false) }
     val network = rememberLocalNetworkAccess()
+    val test = remember { ConnectionTest() }
 
     fun connect() {
-        if (working) return
+        if (working || test.running) return
         working = true
         problem = null
+        test.clear()
         scope.launch {
             problem =
                 if (network.allow(fields.address)) {
@@ -146,11 +149,11 @@ private fun SignInPage(next: () -> Unit) {
         image = { SetupIcon(DesignR.drawable.ic_dns) },
         title = stringResource(R.string.setup_server_title),
         text = stringResource(R.string.setup_server_text),
-        body = { ServerSignInFields(fields, { fields = it }, problem, enabled = !working, onDone = ::connect) },
+        body = { ServerSignInFields(fields, { fields = it }, problem, enabled = !working, test = test, onDone = ::connect) },
     ) {
         Button(
             onClick = ::connect,
-            enabled = !working && fields.address.isNotBlank() && fields.username.isNotBlank(),
+            enabled = !working && !test.running && fields.address.isNotBlank() && fields.username.isNotBlank(),
             modifier = Modifier.fillMaxWidth(),
         ) {
             if (working) {

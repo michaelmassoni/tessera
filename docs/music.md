@@ -157,6 +157,30 @@ Jellyfin has its own API, not Subsonic's, and isn't covered.
 - **Errors**, in words: can't reach the server, wrong username or password, not a Subsonic
   server, server too old. Wrong credentials later show a "Sign in again" banner; an unreachable
   server keeps the saved library and cached songs playing.
+- **Test connection** (0.16, asked for by the maintainer): an outlined button under the fields,
+  on the setup page and in the Settings sign-in dialog, checks what's in the form without saving
+  anything or switching source. It sends one `ping` with the same token auth and HTTP client as
+  everything else (asking for the local network first, as Connect does). While it runs the button
+  shows a progress indicator and "Testing…", and the fields are locked; the result appears as
+  supporting text under the button (a live region, so TalkBack reads it), with a tick in the primary
+  colour or a warning sign in the error colour:
+  - **Works:** "Connected to Navidrome 0.53.3." from OpenSubsonic's `type` and `serverVersion`
+    (the commit hash in brackets dropped); a server without them gives its Subsonic API version.
+  - **Wrong username or password:** Subsonic error 40 (or 41, 44).
+  - **Can't reach the server** (no route, refused, unknown host), or **timed out** (no answer in
+    20 seconds), told apart.
+  - **Secure connection failed:** any TLS error (untrusted, expired or wrong-name certificate, or a
+    plain-http server at an `https://` address).
+  - **Not a Subsonic server:** a page that isn't a Subsonic reply, or a 404 for `/rest`.
+  - **HTTP error** with its code, for any other answer outside 2xx without a Subsonic body (a
+    proxy's 401, a 502 from a stopped backend).
+  - And as for Connect: address problems (not an address, http:// on the internet), server too
+    old, local network refused, any other Subsonic error.
+
+  Editing a field clears the result, and Connect replaces it with Connect's own. The mapping is
+  `ConnectionCheck` (pure, unit tested with fakes for each outcome); `SubsonicClient` is tested
+  against MockWebServer for the HTTP side (status codes, a non-Subsonic page, a timeout, a TLS
+  handshake against a plain-http server, a closed port).
 
 ### Permissions (server)
 

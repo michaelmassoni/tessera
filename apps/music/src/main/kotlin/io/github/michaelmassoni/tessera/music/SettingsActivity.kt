@@ -42,6 +42,7 @@ import io.github.michaelmassoni.tessera.music.server.ServerPlayback
 import io.github.michaelmassoni.tessera.music.server.ServerStore
 import io.github.michaelmassoni.tessera.music.server.StreamQuality
 import io.github.michaelmassoni.tessera.music.server.signIn
+import io.github.michaelmassoni.tessera.music.ui.ConnectionTest
 import io.github.michaelmassoni.tessera.music.ui.ServerSignInFields
 import io.github.michaelmassoni.tessera.music.ui.SignInFields
 import kotlinx.coroutines.Dispatchers
@@ -208,11 +209,13 @@ private fun SignInDialog(
     var problem by remember { mutableStateOf<ServerProblem?>(null) }
     var working by remember { mutableStateOf(false) }
     val network = rememberLocalNetworkAccess()
+    val test = remember { ConnectionTest() }
 
     fun connect() {
-        if (working) return
+        if (working || test.running) return
         working = true
         problem = null
+        test.clear()
         scope.launch {
             problem =
                 if (network.allow(fields.address)) {
@@ -229,11 +232,14 @@ private fun SignInDialog(
         title = { Text(stringResource(R.string.setup_server_title)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                ServerSignInFields(fields, { fields = it }, problem, enabled = !working, onDone = ::connect)
+                ServerSignInFields(fields, { fields = it }, problem, enabled = !working, test = test, onDone = ::connect)
             }
         },
         confirmButton = {
-            TextButton(onClick = ::connect, enabled = !working && fields.address.isNotBlank() && fields.username.isNotBlank()) {
+            TextButton(
+                onClick = ::connect,
+                enabled = !working && !test.running && fields.address.isNotBlank() && fields.username.isNotBlank(),
+            ) {
                 if (working) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) else Text(stringResource(R.string.connect))
             }
         },

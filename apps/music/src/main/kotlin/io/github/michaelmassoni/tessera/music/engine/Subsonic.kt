@@ -45,10 +45,16 @@ enum class ServerProblem {
     Other,
 }
 
+/**
+ * A failed request. [httpCode] is set when the server answered outside 2xx without a Subsonic
+ * reply; [cause] is the network error behind [ServerProblem.Unreachable].
+ */
 class ServerException(
     val problem: ServerProblem,
     message: String? = null,
-) : Exception(message ?: problem.name)
+    val httpCode: Int? = null,
+    cause: Throwable? = null,
+) : Exception(message ?: problem.name, cause)
 
 /**
  * The Subsonic REST protocol, without the network: addresses, authentication, and reading
