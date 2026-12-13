@@ -223,6 +223,8 @@ class EspnTest {
         assertEquals(now + Scores.IDLE_REFRESH_MS, Scores.nextRefresh(listOf(game("s", 5)), now))
         val soon = now + 2 * 60_000L
         assertEquals(soon, Scores.nextRefresh(listOf(game("s", 0).copy(start = soon)), now))
+        // Past its start but not under way yet (a late tip-off): still quick.
+        assertEquals(now + Scores.LIVE_REFRESH_MS, Scores.nextRefresh(listOf(game("late", 0).copy(start = now - 10 * 60_000L)), now))
     }
 
     @Test

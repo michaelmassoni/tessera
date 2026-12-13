@@ -4,20 +4,17 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
-import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
 import android.content.res.Configuration
 import android.graphics.Bitmap
-import android.os.Build
 import android.view.View
 import android.widget.RemoteViews
-import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.OutOfQuotaPolicy
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import coil3.SingletonImageLoader
@@ -28,18 +25,20 @@ import coil3.toBitmap
 import io.github.michaelmassoni.tessera.sports.MainActivity
 import io.github.michaelmassoni.tessera.sports.R
 import io.github.michaelmassoni.tessera.sports.data.EspnSource
+import io.github.michaelmassoni.tessera.sports.data.Follows
 import io.github.michaelmassoni.tessera.sports.data.ScoreSource
 import io.github.michaelmassoni.tessera.sports.data.followStore
 import io.github.michaelmassoni.tessera.sports.data.followedGames
 import io.github.michaelmassoni.tessera.sports.data.sportsSettings
 import io.github.michaelmassoni.tessera.sports.engine.Game
 import io.github.michaelmassoni.tessera.sports.engine.GameState
+import io.github.michaelmassoni.tessera.sports.engine.League
+import io.github.michaelmassoni.tessera.sports.engine.LiveSchedule
 import io.github.michaelmassoni.tessera.sports.engine.LiveScore
-import io.github.michaelmassoni.tessera.sports.engine.Scores
 import io.github.michaelmassoni.tessera.sports.engine.Team
 import io.github.michaelmassoni.tessera.sports.ui.icon
 import io.github.michaelmassoni.tessera.sports.widget.SportsWidget
-import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import java.time.ZoneId
 import java.util.concurrent.TimeUnit
@@ -48,40 +47,54 @@ import kotlin.math.abs
 /**
  * Live scores: while a followed team plays, its score sits in an ongoing notification laid out
  * as Apple Sports does (not promoted to an Android Live Update: that needs a standard layout).
- * While a game is live the worker keeps running, checking
- * ESPN's current scoreboard every [LIVE_INTERVAL_MS] and as soon as the screen comes on; between
- * games it sleeps until a minute before the next one. It's not a foreground service (Android won't
- * start one from the background for this), so with the screen off and the phone idle, Android may
- * hold the checks back; turning the screen on brings them back within a few seconds.
+ *
+ * When it checks is [LiveSchedule]'s call (docs/sports.md, Refreshing): every 15 s while the
+ * screen is on, every 2 minutes while it's off, and right away when the phone wakes ([LiveWake]).
+ * It's not a foreground service (Android won't start one from the background for this), so with
+ * the screen off and the phone idle Android may hold checks back.
  */
 object LiveGames {
     private const val WORK = "live-games"
     const val CHANNEL = "live_games"
     private const val PREFS = "live"
     private const val KEY_SHOWN = "shown"
-
-    /**
-     * How often a live game is checked. ESPN's scoreboards are cached for up to about 10 s, so
-     * checking more often wouldn't bring news sooner.
-     */
-    const val LIVE_INTERVAL_MS = 15_000L
-
-    /** How long one worker run keeps watching (WorkManager stops a run after 10 minutes). */
-    const val RUN_MS = 9 * 60_000L
+    private const val KEY_LEAGUES = "leagues"
+    private const val KEY_FULL = "full"
 
     /** How faded a losing score is after full time. */
     private const val LOSER_ALPHA = 0.55f
 
+    /** A check is running in this process (a wake then has nothing to start). */
+    @Volatile
+    internal var running = false
+
+    /** The games the last check fetched, and when: the widget draws from them instead of fetching. */
+    @Volatile
+    var latest: Pair<List<Game>, Long>? = null
+        internal set
+
     /** Starts (or restarts) the watch: right away, then as the games need. */
     fun kick(context: Context) = enqueue(context, delayMs = 0, ExistingWorkPolicy.REPLACE)
 
-    fun stop(context: Context) {
-        WorkManager.getInstance(context).cancelUniqueWork(WORK)
-        val manager = context.getSystemService(NotificationManager::class.java)
-        shown(context).forEach { manager?.cancel(it.hashCode()) }
-        setShown(context, emptySet())
+    /** The phone woke while a game is live: check now, unless a check is already running. */
+    internal fun wake(context: Context) {
+        if (!running) enqueue(context, delayMs = 0, ExistingWorkPolicy.REPLACE)
     }
 
+    fun stop(context: Context) {
+        WorkManager.getInstance(context).cancelUniqueWork(WORK)
+        LiveWake.stop(context)
+        val manager = context.getSystemService(NotificationManager::class.java)
+        shown(context).forEach { manager?.cancel(it.hashCode()) }
+        setLive(context, emptyList())
+        latest = null
+    }
+
+    /**
+     * Queues a run. One due now is expedited, so Doze and the app's standby bucket don't hold it
+     * back (it falls back to ordinary work when the expedited quota is spent); WorkManager can't
+     * delay expedited work, so later runs are ordinary.
+     */
     private fun enqueue(
         context: Context,
         delayMs: Long,
@@ -89,8 +102,13 @@ object LiveGames {
     ) {
         val request =
             OneTimeWorkRequestBuilder<LiveWorker>()
-                .setInitialDelay(delayMs.coerceAtLeast(0), TimeUnit.MILLISECONDS)
-                .build()
+                .apply {
+                    if (delayMs <= 0) {
+                        setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+                    } else {
+                        setInitialDelay(delayMs, TimeUnit.MILLISECONDS)
+                    }
+                }.build()
         WorkManager.getInstance(context).enqueueUniqueWork(WORK, policy, request)
     }
 
@@ -100,13 +118,29 @@ object LiveGames {
         delayMs: Long,
     ) = enqueue(context, delayMs, ExistingWorkPolicy.APPEND_OR_REPLACE)
 
-    internal fun shown(context: Context): Set<String> =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getStringSet(KEY_SHOWN, emptySet()).orEmpty()
+    private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    internal fun setShown(
+    /** Ids of the games whose live score is showing. */
+    internal fun shown(context: Context): Set<String> = prefs(context).getStringSet(KEY_SHOWN, emptySet()).orEmpty()
+
+    /** The leagues of the games whose live score is showing: a quick check asks only these. */
+    internal fun liveLeagues(context: Context): Set<String> = prefs(context).getStringSet(KEY_LEAGUES, emptySet()).orEmpty()
+
+    internal fun setLive(
         context: Context,
-        ids: Set<String>,
-    ) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putStringSet(KEY_SHOWN, ids) }
+        live: List<Game>,
+    ) = prefs(context).edit {
+        putStringSet(KEY_SHOWN, live.map { it.id }.toSet())
+        putStringSet(KEY_LEAGUES, live.map { it.league.id }.toSet())
+    }
+
+    /** When everything followed was last fetched. */
+    internal fun lastFull(context: Context): Long = prefs(context).getLong(KEY_FULL, 0)
+
+    internal fun setLastFull(
+        context: Context,
+        at: Long,
+    ) = prefs(context).edit { putLong(KEY_FULL, at) }
 
     fun ensureChannel(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
@@ -249,6 +283,9 @@ class LiveWorker(
     /** Team logos for this run, light or dark to suit the notification shade. */
     private val logos = mutableMapOf<String, Bitmap?>()
 
+    /** What the widget last got: it's redrawn only when a score or clock changes. */
+    private var drawn: List<Game>? = null
+
     private suspend fun logo(team: Team): Bitmap? {
         val context = applicationContext
         val dark = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
@@ -265,70 +302,106 @@ class LiveWorker(
         }
     }
 
+    /** Posts [games]' scores (fetched at [at]) and hands them to the widget if they changed. */
     private suspend fun post(
         manager: NotificationManager,
-        game: Game,
+        games: List<Game>,
         followed: Set<String>,
         at: Long,
+        canPost: Boolean,
     ) {
-        val n =
-            LiveGames.notification(
-                applicationContext,
-                game,
-                followed,
-                at,
-                logo(game.away.team),
-                logo(game.home.team),
-                hide = applicationContext.sportsSettings().hideScores,
-            )
-        manager.notify(game.id.hashCode(), n)
-        // The widget shows the same game.
-        SportsWidget.refresh(applicationContext)
+        LiveGames.latest = games to at
+        LiveWake.refreshed(at)
+        if (!canPost) return
+        val hide = applicationContext.sportsSettings().hideScores
+        games.forEach { game ->
+            val n = LiveGames.notification(applicationContext, game, followed, at, logo(game.away.team), logo(game.home.team), hide)
+            manager.notify(game.id.hashCode(), n)
+        }
+        // The widget shows the same game: redraw it from these scores, only when they've changed
+        // (each redraw is a Glance session, itself a WorkManager job).
+        if (games != drawn) {
+            drawn = games
+            SportsWidget.refresh(applicationContext)
+        }
     }
 
     override suspend fun doWork(): Result {
-        val context = applicationContext
-        val follows = context.followStore().load()
-        if (!context.sportsSettings().liveUpdates || follows.teams.isEmpty()) {
-            LiveGames.stop(context)
-            return Result.success()
+        LiveGames.running = true
+        try {
+            check()
+        } finally {
+            LiveGames.running = false
         }
-        val started = System.currentTimeMillis()
-        val games =
-            runCatching { source.followedGames(follows, ZoneId.systemDefault()) }.getOrElse {
-                // Offline: try again in a while.
-                LiveGames.next(context, if (LiveGames.shown(context).isNotEmpty()) LiveGames.LIVE_INTERVAL_MS else 15 * 60_000L)
-                return Result.success()
-            }
-        val followed = follows.teamKeys
-        val mine = games.filter { it.involves(followed) }
-        val manager = context.getSystemService(NotificationManager::class.java) ?: return Result.success()
-        LiveGames.ensureChannel(context)
-        val canPost = manager.areNotificationsEnabled()
-        val shown = LiveGames.shown(context)
-        var live = mine.filter { it.state == GameState.Live }
-        if (canPost) {
-            live.forEach { post(manager, it, followed, started) }
-            // A game that was showing and is over: leave its final score (dismissible).
-            mine.filter { it.id in shown && it.state == GameState.Final }.forEach { post(manager, it, followed, started) }
-        }
-        LiveGames.setShown(context, live.map { it.id }.toSet())
-        if (live.isEmpty()) {
-            // Wake a minute before the next followed game, or check back in a few hours.
-            val delay = Scores.nextStart(mine, followed, started)?.let { it - started - 60_000L } ?: (6 * 60 * 60_000L)
-            LiveGames.next(context, delay)
-            return Result.success()
-        }
-        live = watch(manager, live, followed, started + LiveGames.RUN_MS, canPost)
-        // Still live: the next run takes over straight away; otherwise sleep until the next game.
-        LiveGames.next(context, if (live.isNotEmpty()) 0 else 60_000L)
         return Result.success()
     }
 
     /**
-     * Refreshes [live] games every [LiveGames.LIVE_INTERVAL_MS], and right away when the screen
-     * comes on (when someone looks), until they've all ended or [until]. One scoreboard request
-     * per league; a game the scoreboard no longer lists is asked for by itself.
+     * Followed games for this check: while games are live, only their leagues' current
+     * scoreboards (one small request each), or everything when [LiveSchedule.fullFetch] says so,
+     * a game that was showing is missing, or none is live any more (to find the next one).
+     */
+    private suspend fun fetch(
+        follows: Follows,
+        now: Long,
+    ): List<Game> {
+        val context = applicationContext
+        val leagues = LiveGames.liveLeagues(context)
+        if (!LiveSchedule.fullFetch(leagues, LiveGames.lastFull(context), now)) {
+            val shown = LiveGames.shown(context)
+            val mine = leagues.mapNotNull(League::byId).flatMap { source.current(it) }.filter { it.involves(follows.teamKeys) }
+            if (shown.all { id -> mine.any { it.id == id } } && mine.any { it.state == GameState.Live }) return mine
+        }
+        return source.followedGames(follows, ZoneId.systemDefault()).also { LiveGames.setLastFull(context, now) }
+    }
+
+    private suspend fun check() {
+        val context = applicationContext
+        val follows = context.followStore().load()
+        if (!context.sportsSettings().liveUpdates || follows.teams.isEmpty()) {
+            LiveGames.stop(context)
+            return
+        }
+        val started = System.currentTimeMillis()
+        val shown = LiveGames.shown(context)
+        val games =
+            runCatching { fetch(follows, started) }.getOrElse {
+                // Offline: try again in a while.
+                LiveGames.next(context, LiveSchedule.offline(shown.isNotEmpty()))
+                return
+            }
+        val followed = follows.teamKeys
+        val mine = games.filter { it.involves(followed) }
+        val manager = context.getSystemService(NotificationManager::class.java) ?: return
+        LiveGames.ensureChannel(context)
+        val canPost = manager.areNotificationsEnabled()
+        var live = mine.filter { it.state == GameState.Live }
+        // A game that was showing and is over: leave its final score (dismissible).
+        val ended = mine.filter { it.id in shown && it.state == GameState.Final }
+        post(manager, live + ended, followed, started, canPost)
+        LiveGames.setLive(context, live)
+        if (live.isEmpty()) {
+            LiveWake.stop(context)
+            LiveGames.next(context, LiveSchedule.whileIdle(mine, followed, started))
+            return
+        }
+        // Listen for the phone waking while a game is live (a receiver registered now: Android
+        // doesn't deliver screen-on to the manifest).
+        LiveWake.start(context)
+        live = watch(manager, live, followed, started + LiveSchedule.RUN_MS, canPost)
+        if (live.isEmpty()) {
+            // Over: a full check in a minute finds the next game (and leaves the final scores).
+            LiveWake.stop(context)
+            LiveGames.next(context, LiveSchedule.STARTING_INTERVAL_MS)
+        } else {
+            LiveGames.next(context, LiveSchedule.whileLive(LiveWake.screenOn(context)))
+        }
+    }
+
+    /**
+     * While the screen is on, refreshes [start] games every [LiveSchedule.LIVE_INTERVAL_MS] until
+     * they've all ended, the screen goes off or [until]. One scoreboard request per league; a game
+     * the scoreboard no longer lists is asked for by itself.
      */
     private suspend fun watch(
         manager: NotificationManager,
@@ -338,33 +411,19 @@ class LiveWorker(
         canPost: Boolean,
     ): List<Game> {
         val context = applicationContext
-        val wake = Channel<Unit>(Channel.CONFLATED)
-        val receiver =
-            object : BroadcastReceiver() {
-                override fun onReceive(
-                    context: Context,
-                    intent: Intent,
-                ) {
-                    wake.trySend(Unit)
-                }
-            }
-        val filter = IntentFilter(Intent.ACTION_SCREEN_ON).apply { addAction(Intent.ACTION_USER_PRESENT) }
-        ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
         var live = start
-        try {
-            while (live.isNotEmpty() && System.currentTimeMillis() < until) {
-                withTimeoutOrNull(LiveGames.LIVE_INTERVAL_MS) { wake.receive() }
-                val fresh = live.map { it.league }.distinct().flatMap { runCatching { source.current(it) }.getOrDefault(emptyList()) }
-                val missing = live.filter { g -> fresh.none { it.league == g.league && it.id == g.id } }
-                val asked = missing.mapNotNull { runCatching { source.detail(it)?.game }.getOrNull() }
-                val now = System.currentTimeMillis()
-                val updated = LiveScore.update(live, fresh + asked)
-                if (canPost) updated.forEach { post(manager, it, followed, now) }
-                live = updated.filter { it.state == GameState.Live }
-                LiveGames.setShown(context, live.map { it.id }.toSet())
-            }
-        } finally {
-            context.unregisterReceiver(receiver)
+        while (LiveSchedule.keepWatching(live.isNotEmpty(), LiveWake.screenOn(context), System.currentTimeMillis(), until)) {
+            // Wait for the next check; the screen going off ends the watch (the next run is short).
+            val off = withTimeoutOrNull(LiveSchedule.LIVE_INTERVAL_MS) { LiveWake.screen.first { !it } }
+            if (off != null) break
+            val fresh = live.map { it.league }.distinct().flatMap { runCatching { source.current(it) }.getOrDefault(emptyList()) }
+            val missing = live.filter { g -> fresh.none { it.league == g.league && it.id == g.id } }
+            val asked = missing.mapNotNull { runCatching { source.detail(it)?.game }.getOrNull() }
+            val now = System.currentTimeMillis()
+            val updated = LiveScore.update(live, fresh + asked)
+            post(manager, updated, followed, now, canPost)
+            live = updated.filter { it.state == GameState.Live }
+            LiveGames.setLive(context, live)
         }
         return live
     }

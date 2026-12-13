@@ -28,4 +28,15 @@ class WidgetPickTest {
         assertEquals("r", WidgetPick.game(listOf(result, game("far", now + 9 * day, GameState.Scheduled)), teams, now)?.id)
         assertNull(WidgetPick.game(listOf(game("old", now - 5 * day, GameState.Final)), teams, now))
     }
+
+    @Test fun `during a game the widget takes the live check's fresh scores`() {
+        val teams = setOf(mine.key)
+        val live = game("l", now - 3_600_000, GameState.Live)
+        val ended = game("e", now - 3_600_000, GameState.Final)
+        assertEquals("l", WidgetPick.live(listOf(ended, live), teams, fetchedAt = now - 5_000, now = now)?.id)
+        // Too old, or nothing of mine live: the widget fetches for itself.
+        assertNull(WidgetPick.live(listOf(live), teams, fetchedAt = now - WidgetPick.FRESH_MS, now = now))
+        assertNull(WidgetPick.live(listOf(ended), teams, fetchedAt = now, now = now))
+        assertNull(WidgetPick.live(listOf(live), setOf(other.key + "x"), fetchedAt = now, now = now))
+    }
 }
