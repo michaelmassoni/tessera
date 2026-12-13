@@ -1,0 +1,1 @@
+Test connection: check a server's address, username and password before signing in. It says which server answered (for example Navidrome and its version) or what went wrong: wrong login, no answer, timed out, a certificate problem, not a Subsonic server, or an HTTP error.
