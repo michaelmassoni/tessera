@@ -32,6 +32,8 @@
         <item quantity="one">%d article marked as read</item>
         <item quantity="other">%d articles marked as read</item>
     </plurals>
+    <string name="no_new_articles">No new articles</string>
+    <string name="jump_to_top">Jump to top</string>
     <string name="sync_failed">Couldn\'t refresh</string>
     <string name="sync_failed_login">Couldn\'t sign in to the server. Check the username and password in Settings.</string>
     <string name="sync_failed_unreachable">Couldn\'t reach the server</string>
