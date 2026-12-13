@@ -17,6 +17,7 @@ import java.security.SecureRandom
 class SubsonicClient(
     val account: ServerAccount,
     private val password: String,
+    private val timeoutMs: Int = TIMEOUT_MS,
 ) {
     /** A new salt (and so a new token) for every request, as the protocol recommends. */
     private fun salt(): String {
@@ -37,30 +38,29 @@ class SubsonicClient(
         val body =
             try {
                 val connection = URL(url(method, params)).openConnection() as HttpURLConnection
-                connection.connectTimeout = TIMEOUT_MS
-                connection.readTimeout = TIMEOUT_MS
+                connection.connectTimeout = timeoutMs
+                connection.readTimeout = timeoutMs
                 try {
                     val code = connection.responseCode
                     val stream = if (code in 200..299) connection.inputStream else connection.errorStream
                     val text = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
                     // A proxy's login page or a 404 for /rest: whatever answered isn't Subsonic.
                     if (code !in 200..299 && !text.contains("subsonic-response")) {
-                        throw ServerException(if (code == 401 || code == 403) ServerProblem.WrongLogin else ServerProblem.NotSubsonic)
+                        val problem = if (code == 401 || code == 403) ServerProblem.WrongLogin else ServerProblem.NotSubsonic
+                        throw ServerException(problem, httpCode = code)
                     }
                     text
                 } finally {
                     connection.disconnect()
                 }
             } catch (e: IOException) {
-                throw ServerException(ServerProblem.Unreachable, e.message)
+                throw ServerException(ServerProblem.Unreachable, e.message, cause = e)
             }
         return Subsonic.response(body)
     }
 
-    /** Checks the address and login. */
-    fun ping() {
-        call("ping")
-    }
+    /** Checks the address and login; returns the reply (the server's type and version, if it says). */
+    fun ping(): JsonObject = call("ping")
 
     /**
      * Every song on the server: `search3` with an empty query, a page at a time. Servers that
