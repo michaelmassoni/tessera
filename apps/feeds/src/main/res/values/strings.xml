@@ -79,15 +79,18 @@
     <string name="server_unreachable">Couldn\'t reach the server. Try again when it\'s online.</string>
 
     <!-- Source and sign-in -->
-    <string name="source_yarr">yarr server</string>
+    <string name="source_yarr">On a yarr server</string>
     <string name="source_yarr_text">Sync with your own yarr: read and starred articles stay in step</string>
     <string name="source_yarr_user">%1$s on %2$s</string>
     <string name="source_phone">On this phone</string>
     <string name="source_phone_text">This phone fetches your feeds itself</string>
-    <string name="source_phone_summary">This phone fetches the feeds</string>
     <string name="connect_yarr">Connect to yarr</string>
     <string name="connect_yarr_text">Enter your yarr server\'s address. If it asks for a login (yarr\'s -auth), enter that too.</string>
     <string name="connect">Connect</string>
+    <plurals name="test_connected_yarr">
+        <item quantity="one">Connected to yarr, which has %d feed.</item>
+        <item quantity="other">Connected to yarr, which has %d feeds.</item>
+    </plurals>
     <string name="server_address">Server address</string>
     <string name="server_address_hint">yarr.example.com</string>
     <string name="username">Username</string>
@@ -115,6 +118,8 @@
 
     <!-- Settings -->
     <string name="settings_source">Source</string>
+    <string name="settings_sync">Sync</string>
+    <string name="settings_server">Server</string>
     <string name="settings_source_sync">Source &amp; sync</string>
     <string name="settings_reading">Reading</string>
     <string name="settings_swipe">Swipe actions</string>

@@ -31,6 +31,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
@@ -51,6 +52,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.colorResource
@@ -287,16 +289,22 @@ fun SwitchSetting(
     ) { Text(title) }
 }
 
-/** One option in a list of choices; use inside a `Column(Modifier.selectableGroup())`. */
+/**
+ * One option in a list of choices; use inside a `Column(Modifier.selectableGroup())`. Its
+ * background is clear, so it sits on a page and in a dialog alike.
+ */
 @Composable
 fun RadioSetting(
     title: String,
     selected: Boolean,
     onSelect: () -> Unit,
     modifier: Modifier = Modifier,
+    summary: String? = null,
 ) {
     ListItem(
         leadingContent = { RadioButton(selected = selected, onClick = null) },
+        supportingContent = summary?.let { { Text(it) } },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         modifier = modifier.selectable(selected = selected, onClick = onSelect, role = Role.RadioButton),
     ) { Text(title) }
 }

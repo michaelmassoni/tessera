@@ -3,9 +3,19 @@ package io.github.michaelmassoni.tessera.feeds
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -17,10 +27,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
@@ -34,13 +47,17 @@ import io.github.michaelmassoni.tessera.core.settings.RadioSetting
 import io.github.michaelmassoni.tessera.core.settings.SettingsCategory
 import io.github.michaelmassoni.tessera.core.settings.SettingsHeader
 import io.github.michaelmassoni.tessera.core.settings.TesseraSettingsActivity
+import io.github.michaelmassoni.tessera.core.settings.rememberLocalNetworkAccess
 import io.github.michaelmassoni.tessera.feeds.data.AccountStore
 import io.github.michaelmassoni.tessera.feeds.data.FeedsPrefs
 import io.github.michaelmassoni.tessera.feeds.data.Source
 import io.github.michaelmassoni.tessera.feeds.data.Subscriptions
 import io.github.michaelmassoni.tessera.feeds.engine.SwipeAction
 import io.github.michaelmassoni.tessera.feeds.sync.SyncWorker
-import io.github.michaelmassoni.tessera.feeds.ui.YarrSignInDialog
+import io.github.michaelmassoni.tessera.feeds.ui.YarrFields
+import io.github.michaelmassoni.tessera.feeds.ui.YarrFieldsSaver
+import io.github.michaelmassoni.tessera.feeds.ui.YarrSignInForm
+import io.github.michaelmassoni.tessera.feeds.ui.YarrSignInState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -144,8 +161,12 @@ class SettingsActivity : TesseraSettingsActivity() {
         )
     }
 
+    /**
+     * Settings > Source & sync: where the feeds come from, as a choice on the page, with the yarr
+     * sign-in (and Test connection) right under it; then how often to sync.
+     */
     @Composable
-    private fun SourceAndSync(
+    private fun ColumnScope.SourceAndSync(
         store: AccountStore,
         subscriptions: Subscriptions,
         source: Source,
@@ -154,75 +175,93 @@ class SettingsActivity : TesseraSettingsActivity() {
         onPrefsChange: (SyncPrefs) -> Unit,
     ) {
         val context = LocalContext.current
-        var choosingSource by rememberSaveable { mutableStateOf(false) }
+        val scope = rememberCoroutineScope()
+        // yarr picked but not connected yet, or the connected server being changed.
         var signingIn by rememberSaveable { mutableStateOf(false) }
         var confirmPhone by rememberSaveable { mutableStateOf(false) }
+        val onYarr = source is Source.Yarr
         val work by remember { WorkManager.getInstance(context).getWorkInfosForUniqueWorkFlow(SyncWorker.schedule.soonName) }
             .collectAsStateWithLifecycle(emptyList())
         val syncing = work.any { it.state == WorkInfo.State.RUNNING }
 
-        Column {
-            InfoSetting(
-                title = stringResource(if (source is Source.Yarr) R.string.source_yarr else R.string.source_phone),
-                summary =
-                    when (source) {
-                        is Source.Yarr -> {
-                            source.username?.let { stringResource(R.string.source_yarr_user, it, source.address) }
-                                ?: source.address
-                        }
-
-                        Source.Phone -> {
-                            stringResource(R.string.source_phone_summary)
-                        }
-                    },
-                onClick = { choosingSource = true },
-                external = false,
-            )
-            SyncSettings(
-                prefs = prefs,
-                onChange = {
-                    onPrefsChange(it)
-                    SyncPrefs.save(context, it)
-                    SyncWorker.schedule.apply(context)
-                },
-                lastSync = remember(work) { store.lastSync },
-                lastProblem = remember(work) { store.lastProblem },
-                syncing = syncing,
-                onSyncNow = { SyncWorker.schedule.soon(context, delaySeconds = 0) },
-                server = remember(work) { store.yarr?.address },
-            )
-        }
-
-        if (choosingSource) {
-            AlertDialog(
-                onDismissRequest = { choosingSource = false },
-                title = { Text(stringResource(R.string.settings_source)) },
-                text = {
-                    Column {
-                        RadioSetting(stringResource(R.string.source_yarr), selected = source is Source.Yarr, onSelect = {
-                            choosingSource = false
-                            signingIn = true
-                        })
-                        RadioSetting(stringResource(R.string.source_phone), selected = source == Source.Phone, onSelect = {
-                            choosingSource = false
-                            if (source != Source.Phone) confirmPhone = true
-                        })
+        SettingsHeader(stringResource(R.string.settings_source))
+        Column(Modifier.selectableGroup()) {
+            RadioSetting(
+                title = stringResource(R.string.source_phone),
+                summary = stringResource(R.string.source_phone_text),
+                selected = !onYarr && !signingIn,
+                onSelect = {
+                    when {
+                        signingIn && !onYarr -> signingIn = false
+                        onYarr -> confirmPhone = true
                     }
                 },
-                confirmButton = {},
-                dismissButton = { TextButton(onClick = { choosingSource = false }) { Text(stringResource(R.string.cancel)) } },
+            )
+            RadioSetting(
+                title = stringResource(R.string.source_yarr),
+                summary = stringResource(R.string.source_yarr_text),
+                selected = onYarr || signingIn,
+                onSelect = { if (!onYarr) signingIn = true },
             )
         }
         if (signingIn) {
-            YarrSignInDialog(
-                signIn = { subscriptions.useYarr(it.address, it.username, it.password) },
-                onDismiss = { signingIn = false },
-                onSignedIn = {
-                    signingIn = false
-                    onSourceChange(store.source)
-                },
+            val initial = (source as? Source.Yarr)?.let { YarrFields(it.address, it.username.orEmpty()) } ?: YarrFields()
+            var fields by rememberSaveable(stateSaver = YarrFieldsSaver) { mutableStateOf(initial) }
+            val network = rememberLocalNetworkAccess()
+            val sign = remember { YarrSignInState(network) { subscriptions.useYarr(it.address, it.username, it.password) } }
+            val connect = {
+                scope.launch {
+                    sign.connect(fields) {
+                        signingIn = false
+                        onSourceChange(store.source)
+                    }
+                }
+            }
+            Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    stringResource(R.string.connect_yarr_text),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                YarrSignInForm(fields, { fields = it }, sign.problem, enabled = !sign.working, test = sign.test, onDone = { connect() })
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+                    TextButton(onClick = { signingIn = false }, enabled = !sign.working) { Text(stringResource(R.string.cancel)) }
+                    Button(
+                        onClick = { connect() },
+                        enabled = !sign.working && !sign.test.running && fields.address.isNotBlank(),
+                    ) {
+                        if (sign.working) {
+                            CircularProgressIndicator(Modifier.size(ButtonDefaults.IconSize), strokeWidth = 2.dp)
+                        } else {
+                            Text(stringResource(R.string.connect))
+                        }
+                    }
+                }
+            }
+        } else if (source is Source.Yarr) {
+            InfoSetting(
+                title = stringResource(R.string.settings_server),
+                summary = source.username?.let { stringResource(R.string.source_yarr_user, it, source.address) } ?: source.address,
+                onClick = { signingIn = true },
+                external = false,
             )
         }
+
+        SettingsHeader(stringResource(R.string.settings_sync))
+        SyncSettings(
+            prefs = prefs,
+            onChange = {
+                onPrefsChange(it)
+                SyncPrefs.save(context, it)
+                SyncWorker.schedule.apply(context)
+            },
+            lastSync = remember(work) { store.lastSync },
+            lastProblem = remember(work) { store.lastProblem },
+            syncing = syncing,
+            onSyncNow = { SyncWorker.schedule.soon(context, delaySeconds = 0) },
+            server = remember(work) { store.yarr?.address },
+        )
+
         if (confirmPhone) {
             AlertDialog(
                 onDismissRequest = { confirmPhone = false },

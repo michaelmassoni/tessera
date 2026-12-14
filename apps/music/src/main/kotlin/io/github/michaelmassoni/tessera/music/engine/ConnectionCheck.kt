@@ -1,11 +1,9 @@
 package io.github.michaelmassoni.tessera.music.engine
 
+import io.github.michaelmassoni.tessera.core.settings.NetworkFailure
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
-import java.net.SocketTimeoutException
-import java.security.cert.CertificateException
-import javax.net.ssl.SSLException
 
 /** What testing a server's address and login found. */
 sealed interface ConnectionResult {
@@ -78,13 +76,11 @@ class ConnectionCheck(
             }
         }
 
-        private fun network(cause: Throwable?): ConnectionResult {
-            val chain = generateSequence(cause) { it.cause }.toList()
-            return when {
-                chain.any { it is SocketTimeoutException } -> ConnectionResult.TimedOut
-                chain.any { it is SSLException || it is CertificateException } -> ConnectionResult.Tls
-                else -> ConnectionResult.Failed(ServerProblem.Unreachable)
+        private fun network(cause: Throwable?): ConnectionResult =
+            when (NetworkFailure.of(cause)) {
+                NetworkFailure.TimedOut -> ConnectionResult.TimedOut
+                NetworkFailure.Tls -> ConnectionResult.Tls
+                NetworkFailure.Unreachable -> ConnectionResult.Failed(ServerProblem.Unreachable)
             }
-        }
     }
 }

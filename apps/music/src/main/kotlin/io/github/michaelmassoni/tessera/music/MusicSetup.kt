@@ -31,6 +31,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.michaelmassoni.tessera.core.design.TesseraPreviews
 import io.github.michaelmassoni.tessera.core.design.TesseraTheme
+import io.github.michaelmassoni.tessera.core.settings.ConnectionTest
 import io.github.michaelmassoni.tessera.core.settings.SetupCustom
 import io.github.michaelmassoni.tessera.core.settings.SetupGrant
 import io.github.michaelmassoni.tessera.core.settings.SetupIcon
@@ -38,11 +39,11 @@ import io.github.michaelmassoni.tessera.core.settings.SetupPage
 import io.github.michaelmassoni.tessera.core.settings.SetupSpec
 import io.github.michaelmassoni.tessera.core.settings.SetupStep
 import io.github.michaelmassoni.tessera.core.settings.rememberLocalNetworkAccess
+import io.github.michaelmassoni.tessera.music.engine.ConnectionResult
 import io.github.michaelmassoni.tessera.music.engine.ServerProblem
 import io.github.michaelmassoni.tessera.music.server.MusicSource
 import io.github.michaelmassoni.tessera.music.server.ServerStore
 import io.github.michaelmassoni.tessera.music.server.signIn
-import io.github.michaelmassoni.tessera.music.ui.ConnectionTest
 import io.github.michaelmassoni.tessera.music.ui.ServerSignInFields
 import io.github.michaelmassoni.tessera.music.ui.SignInFields
 import kotlinx.coroutines.launch
@@ -127,7 +128,7 @@ private fun SignInPage(next: () -> Unit) {
     var problem by remember { mutableStateOf<ServerProblem?>(null) }
     var working by remember { mutableStateOf(false) }
     val network = rememberLocalNetworkAccess()
-    val test = remember { ConnectionTest() }
+    val test = remember { ConnectionTest<ConnectionResult>() }
 
     fun connect() {
         if (working || test.running) return

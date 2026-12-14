@@ -123,9 +123,13 @@ private fun YarrPage(
         image = { SetupIcon(DesignR.drawable.ic_dns) },
         title = stringResource(R.string.connect_yarr),
         text = stringResource(R.string.connect_yarr_text),
-        body = { YarrSignInForm(fields, { fields = it }, sign.problem, enabled = !sign.working, onDone = { connect() }) },
+        body = { YarrSignInForm(fields, { fields = it }, sign.problem, enabled = !sign.working, test = sign.test, onDone = { connect() }) },
     ) {
-        Button(onClick = { connect() }, enabled = !sign.working && fields.address.isNotBlank(), modifier = Modifier.fillMaxWidth()) {
+        Button(
+            onClick = { connect() },
+            enabled = !sign.working && !sign.test.running && fields.address.isNotBlank(),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
             if (sign.working) {
                 CircularProgressIndicator(
                     Modifier.size(20.dp),

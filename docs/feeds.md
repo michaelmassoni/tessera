@@ -44,8 +44,11 @@ run and changeable in Settings:
   address and choose a folder. A site address is looked up for its feed (`<link rel="alternate">`),
   and when there's more than one the person picks. Per feed: rename, move to folder, notify on new
   articles, unsubscribe. Per folder: rename, delete (its feeds move out of the folder).
-- **Settings:** the source (yarr server address and sign-in, or this phone; switching clears
-  the articles kept on the phone), the sync settings shared with the DAV apps (how often, on
+- **Settings:** the source, chosen on the Source & sync page itself ("On this phone" or "On a
+  yarr server", no dialog; switching clears the articles kept on the phone). Picking yarr opens
+  the sign-in under the choice, on the page: address, username and password, Test connection,
+  Cancel and Connect; once connected it's a Server row (username on address) that reopens it.
+  Going back to the phone asks first. Then the sync settings shared with the DAV apps (how often, on
   local changes, Wi-Fi only, Sync now), keep read articles for (1 week, 1 month, 3 months; starred
   articles are always kept), article text size, import OPML and export OPML (SAF), notifications.
 
@@ -111,6 +114,12 @@ keep rules from Calendar.
 
 Welcome; "Where are your feeds?" (yarr server: address, then username and password if it asks;
 or on this phone: import an OPML file now, or start empty); Notifications (optional); restore.
+
+**Test connection** (on the setup page and in Settings) checks the form without saving anything or
+touching the feeds on the phone: yarr's `/api/status` (signing in first when there's a username),
+then `/api/feeds`. As in Music (the button and result row are shared in `core:settings`), the
+result is read out: "Connected to yarr, which has 42 feeds.", or wrong login, not yarr, can't
+reach, timed out, a certificate problem, or an HTTP error from a proxy in front of yarr.
 
 ## Accessibility
 

@@ -15,7 +15,10 @@ enum class SyncProblem { Unreachable, WrongLogin, NotCalDav, Other }
 class SyncException(
     val problem: SyncProblem,
     message: String? = null,
-) : Exception(message ?: problem.name)
+    /** The HTTP status behind [SyncProblem.Other], where there was one. */
+    val httpCode: Int? = null,
+    cause: Throwable? = null,
+) : Exception(message ?: problem.name, cause)
 
 /** A reply: status, body, and the ETag header (for PUT). */
 data class DavReply(
