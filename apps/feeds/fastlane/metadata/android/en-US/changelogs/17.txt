@@ -1,0 +1,1 @@
+Choose where your feeds come from right on the Source & sync page, with Test connection for your yarr server. Fixes white rows in the Sync every dialog.

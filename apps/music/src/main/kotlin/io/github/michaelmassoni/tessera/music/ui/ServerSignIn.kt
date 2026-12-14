@@ -2,29 +2,15 @@ package io.github.michaelmassoni.tessera.music.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Stable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -36,16 +22,16 @@ import androidx.compose.ui.unit.dp
 import io.github.michaelmassoni.tessera.core.design.TesseraPasswordField
 import io.github.michaelmassoni.tessera.core.design.TesseraTextField
 import io.github.michaelmassoni.tessera.core.design.TesseraTheme
+import io.github.michaelmassoni.tessera.core.settings.ConnectionTest
+import io.github.michaelmassoni.tessera.core.settings.ConnectionTestResult
 import io.github.michaelmassoni.tessera.core.settings.LocalNetworkDenied
+import io.github.michaelmassoni.tessera.core.settings.TestConnectionButton
 import io.github.michaelmassoni.tessera.core.settings.rememberLocalNetworkAccess
 import io.github.michaelmassoni.tessera.music.R
 import io.github.michaelmassoni.tessera.music.engine.ConnectionResult
 import io.github.michaelmassoni.tessera.music.engine.ServerProblem
 import io.github.michaelmassoni.tessera.music.server.testConnection
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
-import io.github.michaelmassoni.tessera.core.design.R as DesignR
+import io.github.michaelmassoni.tessera.core.settings.R as SettingsR
 
 /** What the sign-in form holds. */
 data class SignInFields(
@@ -53,44 +39,6 @@ data class SignInFields(
     val username: String = "",
     val password: String = "",
 )
-
-/** Test connection: whether one is running, and what the last one found. */
-@Stable
-class ConnectionTest(
-    result: ConnectionResult? = null,
-    running: Boolean = false,
-) {
-    var result by mutableStateOf(result)
-        private set
-    var running by mutableStateOf(running)
-        private set
-    private var job: Job? = null
-
-    fun start(
-        scope: CoroutineScope,
-        test: suspend () -> ConnectionResult,
-    ) {
-        if (running) return
-        result = null
-        running = true
-        job =
-            scope.launch {
-                try {
-                    result = test()
-                } finally {
-                    running = false
-                }
-            }
-    }
-
-    /** Forgets the result (the fields changed, or Connect is about to report instead). */
-    fun clear() {
-        job?.cancel()
-        job = null
-        running = false
-        result = null
-    }
-}
 
 /**
  * Server address, username and password, a Test connection button, and what went wrong last
@@ -102,7 +50,7 @@ fun ServerSignInFields(
     onChange: (SignInFields) -> Unit,
     problem: ServerProblem?,
     enabled: Boolean,
-    test: ConnectionTest,
+    test: ConnectionTest<ConnectionResult>,
     onDone: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -145,7 +93,9 @@ fun ServerSignInFields(
             onDone = onDone,
             modifier = Modifier.fillMaxWidth(),
         )
-        OutlinedButton(
+        TestConnectionButton(
+            running = test.running,
+            enabled = editable && fields.address.isNotBlank() && fields.username.isNotBlank(),
             onClick = {
                 test.start(scope) {
                     if (network.allow(fields.address)) {
@@ -155,16 +105,7 @@ fun ServerSignInFields(
                     }
                 }
             },
-            enabled = editable && fields.address.isNotBlank() && fields.username.isNotBlank(),
-        ) {
-            if (test.running) {
-                CircularProgressIndicator(Modifier.size(ButtonDefaults.IconSize), strokeWidth = 2.dp)
-                Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                Text(stringResource(R.string.testing_connection))
-            } else {
-                Text(stringResource(R.string.test_connection))
-            }
-        }
+        )
         val result = test.result
         when {
             result != null -> {
@@ -194,24 +135,7 @@ private fun TestResult(result: ConnectionResult) {
         LocalNetworkDenied()
         return
     }
-    val ok = result is ConnectionResult.Connected
-    Row(
-        Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.Top,
-    ) {
-        Icon(
-            painterResource(if (ok) DesignR.drawable.ic_check_circle else DesignR.drawable.ic_warning),
-            contentDescription = null,
-            tint = if (ok) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
-            modifier = Modifier.size(20.dp),
-        )
-        Text(
-            result.text(),
-            color = if (ok) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error,
-            style = MaterialTheme.typography.bodyMedium,
-        )
-    }
+    ConnectionTestResult(ok = result is ConnectionResult.Connected, text = result.text())
 }
 
 @Composable
@@ -231,15 +155,15 @@ private fun ConnectionResult.text(): String =
         }
 
         ConnectionResult.TimedOut -> {
-            stringResource(R.string.test_timed_out)
+            stringResource(SettingsR.string.test_timed_out)
         }
 
         ConnectionResult.Tls -> {
-            stringResource(R.string.test_tls)
+            stringResource(SettingsR.string.test_tls)
         }
 
         is ConnectionResult.HttpError -> {
-            stringResource(R.string.test_http_error, code)
+            stringResource(SettingsR.string.test_http_error, code)
         }
     }
 
@@ -257,7 +181,7 @@ fun ServerProblem.message(): Int =
     }
 
 @Composable
-private fun TestPreview(test: ConnectionTest) {
+private fun TestPreview(test: ConnectionTest<ConnectionResult>) {
     TesseraTheme(dynamicColor = false) {
         Surface {
             ServerSignInFields(

@@ -24,6 +24,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.michaelmassoni.tessera.core.settings.ChoiceSetting
+import io.github.michaelmassoni.tessera.core.settings.ConnectionTest
 import io.github.michaelmassoni.tessera.core.settings.InfoSetting
 import io.github.michaelmassoni.tessera.core.settings.LauncherIcon
 import io.github.michaelmassoni.tessera.core.settings.RadioSetting
@@ -35,6 +36,7 @@ import io.github.michaelmassoni.tessera.music.data.DownloadStore
 import io.github.michaelmassoni.tessera.music.data.Downloads
 import io.github.michaelmassoni.tessera.music.data.LyricsRepository
 import io.github.michaelmassoni.tessera.music.data.MusicSettings
+import io.github.michaelmassoni.tessera.music.engine.ConnectionResult
 import io.github.michaelmassoni.tessera.music.engine.ServerAccount
 import io.github.michaelmassoni.tessera.music.engine.ServerProblem
 import io.github.michaelmassoni.tessera.music.server.MusicSource
@@ -42,7 +44,6 @@ import io.github.michaelmassoni.tessera.music.server.ServerPlayback
 import io.github.michaelmassoni.tessera.music.server.ServerStore
 import io.github.michaelmassoni.tessera.music.server.StreamQuality
 import io.github.michaelmassoni.tessera.music.server.signIn
-import io.github.michaelmassoni.tessera.music.ui.ConnectionTest
 import io.github.michaelmassoni.tessera.music.ui.ServerSignInFields
 import io.github.michaelmassoni.tessera.music.ui.SignInFields
 import kotlinx.coroutines.Dispatchers
@@ -209,7 +210,7 @@ private fun SignInDialog(
     var problem by remember { mutableStateOf<ServerProblem?>(null) }
     var working by remember { mutableStateOf(false) }
     val network = rememberLocalNetworkAccess()
-    val test = remember { ConnectionTest() }
+    val test = remember { ConnectionTest<ConnectionResult>() }
 
     fun connect() {
         if (working || test.running) return

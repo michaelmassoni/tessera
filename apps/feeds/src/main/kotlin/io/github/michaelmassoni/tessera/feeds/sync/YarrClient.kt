@@ -127,7 +127,7 @@ class YarrClient(
             try {
                 http.newCall(request).execute().use { Reply(it.code, it.body.string()) }
             } catch (e: IOException) {
-                throw SyncException(SyncProblem.Unreachable, e.message)
+                throw SyncException(SyncProblem.Unreachable, e.message, cause = e)
             }
         if (reply.code == 401) {
             if (retried || username.isNullOrEmpty()) throw SyncException(SyncProblem.WrongLogin)
@@ -135,7 +135,7 @@ class YarrClient(
             return call(method, url, body, retried = true)
         }
         if (reply.code == 404) throw SyncException(SyncProblem.NotCalDav, "HTTP 404")
-        if (reply.code !in 200..299) throw SyncException(SyncProblem.Other, "HTTP ${reply.code}")
+        if (reply.code !in 200..299) throw SyncException(SyncProblem.Other, "HTTP ${reply.code}", reply.code)
         return reply
     }
 
@@ -172,7 +172,7 @@ class YarrClient(
             try {
                 http.newCall(request).execute().use { r ->
                     if (r.code == 401) throw SyncException(SyncProblem.WrongLogin)
-                    if (r.code !in 200..399) throw SyncException(SyncProblem.Other, "HTTP ${r.code}")
+                    if (r.code !in 200..399) throw SyncException(SyncProblem.Other, "HTTP ${r.code}", r.code)
                     r
                         .headers("Set-Cookie")
                         .firstOrNull { it.startsWith("auth=") }
@@ -180,7 +180,7 @@ class YarrClient(
                         ?.substringBefore(';')
                 }
             } catch (e: IOException) {
-                throw SyncException(SyncProblem.Unreachable, e.message)
+                throw SyncException(SyncProblem.Unreachable, e.message, cause = e)
             } ?: throw SyncException(SyncProblem.NotCalDav, "no auth cookie")
         cookie = value
         onCookie(value)
