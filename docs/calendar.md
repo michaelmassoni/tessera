@@ -30,6 +30,14 @@ Package `io.github.michaelmassoni.tessera.calendar`. Status: v0.1, first impleme
 - **Calendar choice in the editor (0.9.2):** only shown, writable calendars, plus the event's own
   calendar if it's hidden. With none shown, every writable one. Each has its colour and, except the
   Device calendar, its account, since two accounts often both have a "Personal" or "Work".
+- **Default calendar (0.12):** Settings > Events > Default calendar picks where new events go
+  (from the FAB, shortcuts and other apps that don't name a calendar). The choices are every
+  writable calendar, by name and account, plus "First shown calendar" (the default, and the old
+  behaviour). A hidden default is still used and offered in the editor. If the default is removed
+  or becomes read-only, new events go to the first shown calendar. The Events page appears only
+  with calendar access and more than one writable calendar.
+  Only Tessera's own local calendar is shown as "Device"; other apps' local calendars keep their
+  names, so they can be told apart here and in the editor.
 - **Reloading:** the provider is watched only while the app is visible (returning reloads anyway),
   and a burst of changes from a sync becomes one reload 500 ms after the last. Launching loads
   once, not once in onCreate and again in onResume.

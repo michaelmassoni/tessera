@@ -12,6 +12,7 @@ import io.github.michaelmassoni.tessera.calendar.engine.Scope
 import io.github.michaelmassoni.tessera.calendar.engine.SearchResults
 import io.github.michaelmassoni.tessera.calendar.engine.SeriesSplit
 import io.github.michaelmassoni.tessera.calendar.engine.editorCalendars
+import io.github.michaelmassoni.tessera.calendar.engine.newEventCalendar
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -96,6 +97,8 @@ class CalendarViewModel(
     private val zone: () -> ZoneId = ZoneId::systemDefault,
     private val localCalendarName: String,
     private val localCalendarColor: Int,
+    /** The Default calendar setting (a calendar id), or null for the first shown calendar. */
+    private val defaultCalendar: () -> Long? = { null },
 ) : ViewModel() {
     private val _state = MutableStateFlow(CalendarState())
     val state: StateFlow<CalendarState> = _state.asStateFlow()
@@ -348,17 +351,21 @@ class CalendarViewModel(
                         repository.calendars()
                     }
                 }
-            openEditor(calendars, prefill)
+            // Read off the main thread: the first read of a preferences file is from disk.
+            val preferred = withContext(io) { defaultCalendar() }
+            openEditor(calendars, prefill, preferred)
         }
     }
 
     private fun openEditor(
         calendars: List<CalendarInfo>,
         prefill: EventDraft?,
+        preferred: Long?,
     ) {
         val current = prefill?.calendarId?.takeIf { it != 0L }
-        val choices = editorCalendars(calendars, current)
-        val calendar = choices.firstOrNull { it.visible } ?: choices.firstOrNull() ?: return
+        // The default calendar is offered even when hidden: the user chose it.
+        val choices = editorCalendars(calendars, current ?: preferred)
+        val calendar = newEventCalendar(choices, preferred) ?: return
         val z = zone()
         val now = java.time.ZonedDateTime.now(z)
         val day = _state.value.selected

@@ -155,6 +155,10 @@
 
     <!-- Sync with a CalDAV server (docs/sync.md) -->
     <string name="account_label">Tessera Calendar</string>
+    <string name="settings_events">Events</string>
+    <string name="settings_default_calendar">Default calendar</string>
+    <string name="default_calendar_first_shown">First shown calendar</string>
+    <string name="calendar_with_account">%1$s · %2$s</string>
     <string name="settings_sync">Sync</string>
     <string name="settings_sync_summary_off">Off</string>
     <string name="settings_sync_summary_manual">%1$s · manually</string>

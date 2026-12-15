@@ -1,0 +1,1 @@
+Choose a default calendar for new events in Settings > Events. Calendars from other apps that are kept only on the phone now show their own names instead of "Device".
