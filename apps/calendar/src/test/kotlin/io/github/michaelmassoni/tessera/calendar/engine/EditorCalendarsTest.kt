@@ -35,4 +35,31 @@ class EditorCalendarsTest {
         val all = listOf(cal(1), cal(2, writable = false))
         assertEquals(listOf(1L), ids(editorCalendars(all, current = 2)))
     }
+
+    @Test
+    fun newEventsGoToTheDefaultCalendar() {
+        val choices = listOf(cal(1), cal(2))
+        assertEquals(2L, newEventCalendar(choices, preferred = 2)?.id)
+    }
+
+    @Test
+    fun withoutADefaultNewEventsGoToTheFirstShownCalendar() {
+        val choices = listOf(cal(1, visible = false), cal(2))
+        assertEquals(2L, newEventCalendar(choices, preferred = null)?.id)
+    }
+
+    @Test
+    fun aHiddenDefaultIsOfferedAndUsed() {
+        val all = listOf(cal(1), cal(2, visible = false))
+        val choices = editorCalendars(all, current = 2)
+        assertEquals(2L, newEventCalendar(choices, preferred = 2)?.id)
+    }
+
+    @Test
+    fun aDefaultThatCanNoLongerTakeEventsFallsBack() {
+        val all = listOf(cal(1), cal(2, writable = false))
+        val choices = editorCalendars(all, current = 2)
+        assertEquals(1L, newEventCalendar(choices, preferred = 2)?.id)
+        assertEquals(1L, newEventCalendar(choices, preferred = 9)?.id)
+    }
 }

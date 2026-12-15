@@ -29,6 +29,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.michaelmassoni.tessera.calendar.data.CalendarRepository
+import io.github.michaelmassoni.tessera.calendar.data.DefaultCalendar
 import io.github.michaelmassoni.tessera.calendar.data.Reminders
 import io.github.michaelmassoni.tessera.calendar.engine.CalendarInfo
 import io.github.michaelmassoni.tessera.calendar.engine.EventDraft
@@ -67,6 +68,7 @@ class MainActivity : ComponentActivity() {
                     firstDayOfWeek = { firstDayOfWeek(resources.configuration.locales[0]) },
                     localCalendarName = getString(R.string.device_calendar),
                     localCalendarColor = getColor(R.color.ic_launcher_background),
+                    defaultCalendar = { DefaultCalendar.get(this@MainActivity) },
                 )
             }
         }

@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Resources
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
@@ -12,19 +13,26 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
+import io.github.michaelmassoni.tessera.calendar.data.CalendarRepository
+import io.github.michaelmassoni.tessera.calendar.data.DefaultCalendar
+import io.github.michaelmassoni.tessera.calendar.engine.CalendarInfo
 import io.github.michaelmassoni.tessera.calendar.sync.CalendarAccounts
 import io.github.michaelmassoni.tessera.calendar.sync.CalendarDavStore
 import io.github.michaelmassoni.tessera.calendar.sync.CalendarSyncWorker
+import io.github.michaelmassoni.tessera.calendar.ui.calendarName
+import io.github.michaelmassoni.tessera.calendar.ui.isDeviceCalendar
 import io.github.michaelmassoni.tessera.core.dav.CollectionsDialog
 import io.github.michaelmassoni.tessera.core.dav.DavAccount
 import io.github.michaelmassoni.tessera.core.dav.RemoteCollection
@@ -37,7 +45,9 @@ import io.github.michaelmassoni.tessera.core.settings.InfoSetting
 import io.github.michaelmassoni.tessera.core.settings.LauncherIcon
 import io.github.michaelmassoni.tessera.core.settings.SettingsCategory
 import io.github.michaelmassoni.tessera.core.settings.TesseraSettingsActivity
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.net.URI
 import io.github.michaelmassoni.tessera.core.design.R as DesignR
 
@@ -61,7 +71,46 @@ class SettingsActivity : TesseraSettingsActivity() {
         val access = context.checkSelfPermission(Manifest.permission.WRITE_CALENDAR) == PackageManager.PERMISSION_GRANTED
         // Signed in, with access to the system database the sync writes to.
         val a = dav.takeIf { access }
-        return listOf(
+        // The calendars a new event can go in, read off the main thread.
+        val writable by produceState<List<CalendarInfo>?>(null, access) {
+            value =
+                if (!access) {
+                    emptyList()
+                } else {
+                    withContext(Dispatchers.IO) {
+                        runCatching { CalendarRepository(context.contentResolver).calendars().filter { it.writable } }
+                            .getOrDefault(emptyList())
+                    }
+                }
+        }
+        var defaultId by remember { mutableStateOf(DefaultCalendar.get(context)) }
+        val firstShown = stringResource(R.string.default_calendar_first_shown)
+        val resources = LocalResources.current
+        val label = { id: Long? ->
+            writable?.firstOrNull { it.id == id }?.let { calendarLabel(it, resources) } ?: firstShown
+        }
+        val events =
+            SettingsCategory(
+                key = EVENTS,
+                title = stringResource(R.string.settings_events),
+                icon = DesignR.drawable.ic_event,
+                summary = label(defaultId),
+            ) {
+                ChoiceSetting(
+                    title = stringResource(R.string.settings_default_calendar),
+                    options = listOf<Long?>(null) + writable.orEmpty().map { it.id },
+                    // A calendar that has gone (or can no longer take events) shows as the fallback.
+                    selected = defaultId?.takeIf { id -> writable.orEmpty().any { it.id == id } },
+                    label = { label(it) },
+                    onSelect = { id ->
+                        defaultId = id
+                        DefaultCalendar.set(context, id)
+                    },
+                )
+            }
+        return listOfNotNull(
+            // Only with calendar access, and once there is more than one calendar to choose from.
+            events.takeIf { writable.orEmpty().size > 1 },
             SettingsCategory(
                 key = SYNC,
                 title = stringResource(R.string.settings_sync),
@@ -233,9 +282,26 @@ class SettingsActivity : TesseraSettingsActivity() {
     private fun pastLabel(days: Int): String =
         if (days == 0) stringResource(R.string.past_keep_all) else pluralStringResource(R.plurals.past_days, days, days)
 
+    /** A calendar's name with its account, as the editor shows it: two accounts often both have a "Personal". */
+    private fun calendarLabel(
+        calendar: CalendarInfo,
+        resources: Resources,
+    ): String {
+        val name = calendarName(calendar, resources)
+        val account = calendar.accountName
+        return if (isDeviceCalendar(calendar) || account.isBlank() || account == name) {
+            name
+        } else {
+            resources.getString(R.string.calendar_with_account, name, account)
+        }
+    }
+
     companion object {
         /** The Sync category's key, to open settings straight on it. */
         const val SYNC = "sync"
+
+        /** The Events category's key. */
+        const val EVENTS = "events"
     }
 }
 

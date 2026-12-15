@@ -25,6 +25,15 @@ fun editorCalendars(
 }
 
 /**
+ * The calendar a new event starts in, from the editor's [choices]: [preferred] (the Default calendar
+ * setting) while it can still take events, else the first shown one, else the first.
+ */
+fun newEventCalendar(
+    choices: List<CalendarInfo>,
+    preferred: Long?,
+): CalendarInfo? = choices.firstOrNull { it.id == preferred } ?: choices.firstOrNull { it.visible } ?: choices.firstOrNull()
+
+/**
  * One occurrence of an event (CalendarContract.Instances). [begin] and [end] are epoch ms. For
  * all-day events they are UTC midnights, as the provider stores them.
  */

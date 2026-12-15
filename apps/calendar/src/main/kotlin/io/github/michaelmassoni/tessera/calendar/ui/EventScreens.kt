@@ -75,6 +75,7 @@ import androidx.compose.ui.unit.dp
 import io.github.michaelmassoni.tessera.calendar.Detail
 import io.github.michaelmassoni.tessera.calendar.EditorState
 import io.github.michaelmassoni.tessera.calendar.R
+import io.github.michaelmassoni.tessera.calendar.data.CalendarRepository
 import io.github.michaelmassoni.tessera.calendar.engine.CalendarInfo
 import io.github.michaelmassoni.tessera.calendar.engine.EventDraft
 import io.github.michaelmassoni.tessera.calendar.engine.RecurrenceWords
@@ -208,11 +209,16 @@ private fun DetailRow(
     }
 }
 
+/** Tessera's own Device calendar, named in the user's language. Other apps' local calendars keep their names. */
+fun isDeviceCalendar(calendar: CalendarInfo): Boolean =
+    calendar.accountType == android.provider.CalendarContract.ACCOUNT_TYPE_LOCAL &&
+        calendar.accountName == CalendarRepository.LOCAL_ACCOUNT
+
 fun calendarName(
     calendar: CalendarInfo,
     resources: Resources,
 ): String =
-    if (calendar.accountType == android.provider.CalendarContract.ACCOUNT_TYPE_LOCAL) {
+    if (isDeviceCalendar(calendar)) {
         resources.getString(R.string.device_calendar)
     } else {
         calendar.name.ifBlank { calendar.accountName }
@@ -341,9 +347,7 @@ fun EventEditor(
                         // The account under each name: two accounts often both have a "Personal".
                         details =
                             state.calendars.map {
-                                if (it.accountType ==
-                                    android.provider.CalendarContract.ACCOUNT_TYPE_LOCAL
-                                ) {
+                                if (isDeviceCalendar(it)) {
                                     ""
                                 } else {
                                     it.accountName
