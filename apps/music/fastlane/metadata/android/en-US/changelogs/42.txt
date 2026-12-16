@@ -1,0 +1,1 @@
+Equalizer: ten bands, presets and your own curve (Settings > Equalizer). ReplayGain: songs at the same loudness, by track or by album, from your tags or your server (Settings > Playback).
