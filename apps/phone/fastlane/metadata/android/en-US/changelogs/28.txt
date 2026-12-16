@@ -1,0 +1,1 @@
+1.0: a new hand-drawn app icon (Light by default; Light, Colour or Dark in Settings > Appearance; the Custom option is gone). New: call screening. Ring, silence or decline numbers not in your contacts, hidden numbers and reported spam, with repeat callers let through (Settings > Call screening). Long press 1 to call voicemail.

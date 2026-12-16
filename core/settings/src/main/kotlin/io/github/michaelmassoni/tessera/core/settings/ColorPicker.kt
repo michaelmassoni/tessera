@@ -71,71 +71,6 @@ fun IconPreview(
 }
 
 /**
- * Picks the background and symbol colours of a custom icon: hue, saturation and brightness
- * sliders plus a hex field, with a live preview and a warning when contrast is too low.
- */
-@Composable
-fun IconColorDialog(
-    @DrawableRes glyph: Int,
-    initial: IconSettings,
-    onApply: (foreground: Int, background: Int) -> Unit,
-    onDismiss: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    var foreground by rememberSaveable { mutableIntStateOf(initial.foreground) }
-    var background by rememberSaveable { mutableIntStateOf(initial.background) }
-    var editingBackground by rememberSaveable { mutableStateOf(true) }
-    val current = if (editingBackground) background else foreground
-    val setCurrent: (Int) -> Unit = { if (editingBackground) background = it else foreground = it }
-    val previewLabel = stringResource(R.string.color_picker_preview)
-
-    AlertDialog(
-        modifier = modifier,
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.color_picker_title)) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                IconPreview(
-                    glyph,
-                    foreground,
-                    background,
-                    size = 96.dp,
-                    modifier =
-                        Modifier
-                            .align(Alignment.CenterHorizontally)
-                            .semantics { contentDescription = previewLabel },
-                )
-                if (ColorMath.contrast(foreground, background) < MIN_CONTRAST) {
-                    Text(
-                        stringResource(R.string.color_picker_low_contrast),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    SegmentedButton(
-                        selected = editingBackground,
-                        onClick = { editingBackground = true },
-                        shape = SegmentedButtonDefaults.itemShape(0, 2),
-                    ) { Text(stringResource(R.string.color_picker_background)) }
-                    SegmentedButton(
-                        selected = !editingBackground,
-                        onClick = { editingBackground = false },
-                        shape = SegmentedButtonDefaults.itemShape(1, 2),
-                    ) { Text(stringResource(R.string.color_picker_symbol)) }
-                }
-                HsvSliders(current, setCurrent)
-                HexField(current, setCurrent)
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = { onApply(foreground, background) }) { Text(stringResource(R.string.action_apply)) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
-    )
-}
-
-/**
  * Picks one colour (a calendar's, say): a palette, hue/saturation/brightness sliders and a hex
  * code field (`#RRGGBB`), with a swatch of the colour chosen.
  */
@@ -269,5 +204,3 @@ private fun HexField(
         modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
     )
 }
-
-private const val MIN_CONTRAST = 3.0

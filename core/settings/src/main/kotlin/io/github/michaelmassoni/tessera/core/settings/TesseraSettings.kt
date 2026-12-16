@@ -68,9 +68,10 @@ class TesseraSettings internal constructor(
     fun setIcon(icon: IconSettings) {
         prefs.edit {
             putString(KEY_ICON_STYLE, icon.style.name)
-            putInt(KEY_ICON_FG, icon.foreground)
-            putInt(KEY_ICON_BG, icon.background)
-            putBoolean(KEY_ICON_CHOSEN, icon.colorsChosen)
+            // The colours of the custom icon, which was removed.
+            remove(LEGACY_ICON_FG)
+            remove(LEGACY_ICON_BG)
+            remove(LEGACY_ICON_CHOSEN)
         }
         _icon.value = icon
     }
@@ -100,13 +101,7 @@ class TesseraSettings internal constructor(
             updatedAt = prefs.getLong(KEY_UPDATED, 0),
         )
 
-    private fun readIcon() =
-        IconSettings(
-            style = enumOr(prefs.getString(KEY_ICON_STYLE, null), IconStyle.Default),
-            foreground = prefs.getInt(KEY_ICON_FG, IconSettings.DEFAULT_FOREGROUND),
-            background = prefs.getInt(KEY_ICON_BG, IconSettings.DEFAULT_BACKGROUND),
-            colorsChosen = prefs.getBoolean(KEY_ICON_CHOSEN, false),
-        )
+    private fun readIcon() = IconSettings(style = IconStyle.parse(prefs.getString(KEY_ICON_STYLE, null)))
 
     /** The other installed Tessera apps. */
     interface Peers {
@@ -123,9 +118,9 @@ class TesseraSettings internal constructor(
         private const val KEY_UPDATED = "updated_at"
         private const val KEY_PULLED_VERSION = "pulled_version"
         private const val KEY_ICON_STYLE = "icon_style"
-        private const val KEY_ICON_FG = "icon_foreground"
-        private const val KEY_ICON_BG = "icon_background"
-        private const val KEY_ICON_CHOSEN = "icon_colors_chosen"
+        private const val LEGACY_ICON_FG = "icon_foreground"
+        private const val LEGACY_ICON_BG = "icon_background"
+        private const val LEGACY_ICON_CHOSEN = "icon_colors_chosen"
 
         @Volatile private var instance: TesseraSettings? = null
 

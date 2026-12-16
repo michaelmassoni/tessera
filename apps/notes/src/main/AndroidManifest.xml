@@ -10,7 +10,7 @@
         android:name=".NotesApplication"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
-        android:icon="@mipmap/ic_launcher"
+        android:icon="@mipmap/ic_launcher_light"
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:theme="@style/Theme.Tessera">
@@ -33,7 +33,7 @@
         -->
         <activity-alias
             android:name=".LauncherDefault"
-            android:enabled="true"
+            android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher"
             android:targetActivity=".MainActivity">
@@ -47,7 +47,7 @@
         </activity-alias>
         <activity-alias
             android:name=".LauncherLight"
-            android:enabled="false"
+            android:enabled="true"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_light"
             android:targetActivity=".MainActivity">

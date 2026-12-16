@@ -157,10 +157,10 @@ covers the incoming-call screen.
 
 ## Out of scope for v0.1
 
-- Voicemail.
+- Voicemail (a long press on 1 came in 1.0; visual voicemail not yet).
 - Conference calls.
 - Call recording.
-- Spam and caller ID.
+- Spam and caller ID (0.5), call screening (1.0).
 - Blocked numbers UI (the system's is linked from settings).
 - RTT.
 - Video calls.
@@ -187,3 +187,43 @@ Hold & answer), where the choice matters. Reply with message stays below.
 
 Long-press the icon for **Keypad**: Phone opens on the keypad, empty (an `ACTION_DIAL` without a
 number, which Phone already handles).
+
+## Voicemail and call screening (1.0)
+
+Asked for by the maintainer on 2026-12-16. Visual voicemail waits until we know whether their carrier
+offers OMTP voicemail; Google-style Call Screen, Hold for Me and call recording can't be built
+(Android gives call audio only to system apps; docs/roadmap.md).
+
+### Voicemail
+
+- **Long press 1** on an empty keypad calls voicemail (`voicemail:` through Telecom, which dials the
+  SIM's voicemail number). With digits typed, it types 1 as before. The 1 key shows a small
+  voicemail icon, and TalkBack offers "Call voicemail" as its long-press action.
+- Not on the in-call keypad (there, a long press types the digit).
+
+### Call screening
+
+Works while Tessera Phone is the default phone app: Telecom asks the default dialer's
+`CallScreeningService` about each incoming call before it rings. Off until turned on.
+
+- **Settings > Call screening:** a choice of **Ring**, **Silence** or **Decline** for each of:
+  - **Numbers not in your contacts**
+  - **Hidden numbers** (private or withheld)
+  - **Numbers you reported as spam** (0.5's reports; Ring keeps the label-only behaviour)
+  - and a switch, **Let repeat callers through** (on): a second call from the same number within
+    15 minutes rings, in case it's urgent. It doesn't apply to hidden numbers or reported spam.
+- A number in your contacts always rings. Blocked numbers stay with Android's block list, which
+  Telecom checks before screening.
+- **Silence:** the call doesn't ring or vibrate and doesn't take over the screen; its notification
+  stays, so it can still be answered, and an unanswered one ends as a missed call.
+- **Decline:** the call is rejected (most carriers send it to voicemail) and logged as blocked, as Android logs every screened-out call.
+  A quiet notification says so: "Declined a call from 0412 345 678 · Not in your contacts", with
+  **Call back** (opens the keypad with the number).
+- When Tessera Phone isn't the default, the page says screening needs it.
+- Decisions are made in `Screening` (unit tested): contacts first, then hidden, then reported
+  spam, then unknown, then the repeat-caller exception. The service answers Telecom within its
+  five-second limit, with lookups off the main thread.
+
+### Permissions
+
+None added: screening uses the default dialer's role, contacts and the call log already granted.

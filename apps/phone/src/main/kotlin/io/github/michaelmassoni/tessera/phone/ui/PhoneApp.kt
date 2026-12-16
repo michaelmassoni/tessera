@@ -76,6 +76,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -125,6 +126,9 @@ fun PhoneState.isSpam(number: String) = SpamNumbers.isReported(number, reported,
 
 interface PhoneActions {
     fun call(number: String)
+
+    /** Calls the SIM's voicemail (a long press on 1). */
+    fun callVoicemail() = Unit
 
     fun copy(number: String)
 
@@ -728,6 +732,7 @@ private fun Keypad(
             var menu by remember { mutableStateOf(false) }
             val clipboard = LocalClipboard.current
             val context = LocalContext.current
+            val numberLabel = stringResource(R.string.number_field)
             val scope = rememberCoroutineScope()
             Box {
                 Text(
@@ -738,6 +743,8 @@ private fun Keypad(
                     modifier =
                         Modifier
                             .widthIn(min = 200.dp)
+                            // Empty, it's a blank line TalkBack would have nothing to read for.
+                            .semantics { if (number.isEmpty()) contentDescription = numberLabel }
                             .combinedClickable(
                                 onClick = {},
                                 onLongClick = { menu = true },
@@ -776,7 +783,11 @@ private fun Keypad(
                 }
             }
         }
-        KeypadGrid(onKey = { number += it }, onLongKey = { number += it })
+        KeypadGrid(
+            onKey = { number += it },
+            onLongKey = { number += it },
+            onVoicemail = if (number.isEmpty()) actions::callVoicemail else null,
+        )
         Row(
             Modifier.padding(top = 16.dp),
             verticalAlignment = Alignment.CenterVertically,

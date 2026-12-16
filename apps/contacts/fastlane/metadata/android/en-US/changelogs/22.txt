@@ -1,0 +1,1 @@
+1.0: a new hand-drawn app icon. Light is the new default; choose Light, Colour or Dark in Settings > Appearance. The Custom icon option is gone (a custom icon already on your home screen still works).

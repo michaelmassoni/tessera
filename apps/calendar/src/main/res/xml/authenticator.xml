@@ -2,6 +2,6 @@
 <!-- The account synced calendars belong to (system Settings > Accounts). -->
 <account-authenticator xmlns:android="http://schemas.android.com/apk/res/android"
     android:accountType="io.github.michaelmassoni.tessera.calendar"
-    android:icon="@mipmap/ic_launcher"
+    android:icon="@mipmap/ic_launcher_light"
     android:label="@string/account_label"
-    android:smallIcon="@mipmap/ic_launcher" />
+    android:smallIcon="@mipmap/ic_launcher_light" />

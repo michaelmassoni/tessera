@@ -137,3 +137,12 @@ private fun CallHistoryPreview() {
         CallHistory("+61412345678", PhoneState(loaded = true, calls = calls, numbers = numbers), NoPhoneActions, onBack = {})
     }
 }
+
+// The keypad, empty: the 1 key carries the voicemail icon (long press calls voicemail).
+@TesseraPreviews
+@Composable
+private fun KeypadPreview() {
+    TesseraTheme(dynamicColor = false) {
+        PhoneApp(PhoneState(loaded = true, numbers = numbers, isDefault = true), NoPhoneActions, initialTab = 3)
+    }
+}

@@ -226,6 +226,17 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        override fun callVoicemail() {
+            val uri = Uri.fromParts("voicemail", "", null)
+            val placed =
+                ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED &&
+                    runCatching { getSystemService(TelecomManager::class.java).placeCall(uri, Bundle()) }.isSuccess
+            if (!placed) {
+                runCatching { startActivity(Intent(Intent.ACTION_DIAL, uri)) }
+                    .onFailure { Toast.makeText(this@MainActivity, R.string.no_voicemail, Toast.LENGTH_SHORT).show() }
+            }
+        }
+
         override fun copy(number: String) {
             getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(number, number))
             if (Build.VERSION.SDK_INT <

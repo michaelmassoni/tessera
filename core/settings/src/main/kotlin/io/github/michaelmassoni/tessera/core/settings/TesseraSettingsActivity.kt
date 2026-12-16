@@ -131,25 +131,13 @@ abstract class TesseraSettingsActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val settings = TesseraSettings.get(this)
-        val icons = AppIcons(this, launcherIcon)
-        val (defaultBg, defaultFg) = launcherIcon.colors.getValue(IconStyle.Default)
-        val appForeground = getColor(defaultFg)
-        val appBackground = getColor(defaultBg)
-        val resolveIcon = { i: IconSettings -> i.withAppColors(appForeground, appBackground) }
         val about = AboutInfo(versionName = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty())
         val start = intent.getStringExtra(SettingsCategory.EXTRA)
         setTesseraContent {
             val shared by settings.shared.collectAsStateWithLifecycle()
-            val storedIcon by settings.icon.collectAsStateWithLifecycle()
-            val icon = resolveIcon(storedIcon)
-            var pinned by remember { mutableStateOf(false) }
-            LifecycleResumeEffect(Unit) {
-                pinned = icons.hasPinnedCustom()
-                onPauseOrDispose { }
-            }
+            val icon by settings.icon.collectAsStateWithLifecycle()
             var category by rememberSaveable { mutableStateOf(start) }
             val snackbar = remember { SnackbarHostState() }
-            val scope = rememberCoroutineScope()
             LaunchedEffect(Unit) { messages.collect { snackbar.showSnackbar(it) } }
             pendingRestore?.let { pending ->
                 RestoreDialog(pending, applicationInfo.loadLabel(packageManager).toString(), { confirmRestore(pending) }, {
@@ -158,15 +146,11 @@ abstract class TesseraSettingsActivity : ComponentActivity() {
                 })
             }
             if (working) WorkingDialog()
-            val actions =
-                remember {
-                    Actions(settings, icons, resolveIcon) { message -> scope.launch { snackbar.showSnackbar(getString(message)) } }
-                }
+            val actions = remember { Actions(settings) }
             SettingsScreen(
                 shared = shared,
                 icon = icon,
                 launcherIcon = launcherIcon,
-                customPinned = pinned,
                 about = about,
                 actions = actions,
                 category = category,
@@ -183,9 +167,6 @@ abstract class TesseraSettingsActivity : ComponentActivity() {
 
     private inner class Actions(
         private val settings: TesseraSettings,
-        private val icons: AppIcons,
-        private val resolve: (IconSettings) -> IconSettings,
-        private val message: (Int) -> Unit,
     ) : SettingsActions {
         override fun setTheme(theme: ThemeSettings) = settings.setTheme(theme)
 
@@ -194,27 +175,6 @@ abstract class TesseraSettingsActivity : ComponentActivity() {
         override fun setIconStyle(style: IconStyle) {
             // The launcher alias switches when the app goes to the background; see setTesseraContent.
             settings.setIcon(settings.icon.value.copy(style = style))
-        }
-
-        override fun setCustomIcon(
-            foreground: Int,
-            background: Int,
-        ) {
-            settings.setIcon(settings.icon.value.copy(foreground = foreground, background = background, colorsChosen = true))
-            // An icon already on the home screen follows the new colours straight away.
-            if (icons.hasPinnedCustom()) pinCustomIcon()
-        }
-
-        override fun pinCustomIcon() {
-            val icon = resolve(settings.icon.value)
-            val result = icons.pinCustom(icon.foreground, icon.background, applicationInfo.loadLabel(packageManager))
-            message(
-                when (result) {
-                    AppIcons.PinResult.Requested -> return
-                    AppIcons.PinResult.Updated -> R.string.settings_icon_updated
-                    AppIcons.PinResult.Unsupported -> R.string.settings_icon_unsupported
-                },
-            )
         }
 
         override fun backUp() = createBackup.launch(backups.fileName(all = false))

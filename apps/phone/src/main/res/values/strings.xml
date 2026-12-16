@@ -104,4 +104,29 @@
     <string name="swipe_down_to_decline">Swipe down to decline</string>
     <string name="swipe_hint">Swipe the button up to answer</string>
     <string name="shortcut_keypad">Keypad</string>
+
+    <!-- Voicemail and call screening (docs/phone.md, 1.0) -->
+    <string name="number_field">Number. Long press to paste</string>
+    <string name="call_voicemail">Call voicemail</string>
+    <string name="no_voicemail">No voicemail number is set for this SIM</string>
+    <string name="channel_screened_calls">Screened calls</string>
+    <string name="screened_declined">Declined a call from %1$s</string>
+    <string name="screened_declined_hidden">Declined a call from a hidden number</string>
+    <string name="screened_unknown">Not in your contacts</string>
+    <string name="screened_hidden">Hidden number</string>
+    <string name="screened_spam">You reported this number as spam</string>
+    <string name="call_back">Call back</string>
+    <string name="settings_screening">Call screening</string>
+    <string name="settings_screening_off">Off</string>
+    <string name="settings_screening_on">On</string>
+    <string name="screen_unknown">Numbers not in your contacts</string>
+    <string name="screen_hidden">Hidden numbers</string>
+    <string name="screen_spam">Numbers you reported as spam</string>
+    <string name="screen_ring">Ring</string>
+    <string name="screen_silence">Silence</string>
+    <string name="screen_decline">Decline</string>
+    <string name="screen_repeat">Let repeat callers through</string>
+    <string name="screen_repeat_summary">A second call from the same number within 15 minutes rings</string>
+    <string name="screen_explain">Silenced calls don\'t ring or take over the screen, but you can still answer them. Declined calls usually go to voicemail. Contacts always ring.</string>
+    <string name="screen_needs_default">Call screening works while Phone is your default phone app.</string>
 </resources>

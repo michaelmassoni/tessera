@@ -89,22 +89,30 @@ class TesseraSettingsTest {
         assertTrue(settings().needsPull(4))
     }
 
-    @Test fun `icon settings persist, and app colours apply until the user picks some`() {
+    @Test fun `the icon is Light until the user picks another, and the choice persists`() {
         val s = settings()
-        assertEquals(IconSettings(foreground = 1, background = 2), s.icon.value.withAppColors(1, 2))
-        s.setIcon(IconSettings(IconStyle.Custom, foreground = 5, background = 6, colorsChosen = true))
-        val reloaded = settings().icon.value
-        assertEquals(IconSettings(IconStyle.Custom, 5, 6, colorsChosen = true), reloaded)
-        assertEquals(reloaded, reloaded.withAppColors(1, 2))
+        assertEquals(IconStyle.Light, s.icon.value.style)
+        s.setIcon(IconSettings(IconStyle.Dark))
+        assertEquals(IconSettings(IconStyle.Dark), settings().icon.value)
+    }
+
+    @Test fun `styles stored by earlier versions still read`() {
+        // "Default" was the colour icon; "Custom" (a pinned shortcut) kept it in the app list.
+        assertEquals(IconStyle.Colour, IconStyle.parse("Default"))
+        assertEquals(IconStyle.Colour, IconStyle.parse("Custom"))
+        assertEquals(IconStyle.Dark, IconStyle.parse("Dark"))
+        assertEquals(IconStyle.Light, IconStyle.parse(null))
+        assertEquals(IconStyle.Light, IconStyle.parse("Unknown"))
     }
 
     @Test fun `exactly one launcher alias is enabled for each style`() {
         for (style in IconStyle.entries) {
             val states = LauncherAliases.states("p", style)
             assertEquals(3, states.size)
-            assertEquals(1, states.count { it.second })
+            assertEquals(listOf(LauncherAliases.className("p", style)), states.filter { it.second }.map { it.first })
         }
-        assertEquals("p.LauncherDefault", LauncherAliases.className("p", IconStyle.Custom))
-        assertEquals("p.LauncherDark", LauncherAliases.className("p", IconStyle.Dark))
+        // Colour keeps its old alias name, so icons already on home screens survive.
+        assertEquals("p.LauncherDefault", LauncherAliases.className("p", IconStyle.Colour))
+        assertEquals("p.LauncherLight", LauncherAliases.className("p", IconStyle.Light))
     }
 }

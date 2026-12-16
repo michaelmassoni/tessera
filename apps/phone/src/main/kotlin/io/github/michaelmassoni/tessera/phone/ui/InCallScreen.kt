@@ -462,11 +462,13 @@ fun KeypadGrid(
     onKey: (String) -> Unit,
     onLongKey: (String) -> Unit,
     modifier: Modifier = Modifier,
+    /** When set, a long press on 1 calls voicemail (the dialler's keypad, while it's empty). */
+    onVoicemail: (() -> Unit)? = null,
 ) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Dialpad.keys.chunked(3).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                row.forEach { key -> DialKey(key, onKey, onLongKey) }
+                row.forEach { key -> DialKey(key, onKey, onLongKey, onVoicemail.takeIf { key == Dialpad.VOICEMAIL_KEY }) }
             }
         }
     }
@@ -478,6 +480,7 @@ private fun DialKey(
     key: String,
     onKey: (String) -> Unit,
     onLongKey: (String) -> Unit,
+    onVoicemail: (() -> Unit)?,
 ) {
     androidx.compose.material3.Surface(
         shape = CircleShape,
@@ -485,12 +488,23 @@ private fun DialKey(
         modifier =
             Modifier
                 .size(width = 88.dp, height = 64.dp)
-                .combinedClickable(onClick = { onKey(key) }, onLongClick = { onLongKey(Dialpad.longPress(key)) }),
+                .combinedClickable(
+                    onClick = { onKey(key) },
+                    onLongClickLabel = if (onVoicemail != null) stringResource(R.string.call_voicemail) else null,
+                    onLongClick = { if (onVoicemail != null) onVoicemail() else onLongKey(Dialpad.longPress(key)) },
+                ),
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             Text(key, style = MaterialTheme.typography.headlineSmall)
             val letters = Dialpad.letters(key)
-            if (letters.isNotEmpty()) {
+            if (onVoicemail != null) {
+                Icon(
+                    painterResource(R.drawable.ic_voicemail),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(16.dp),
+                )
+            } else if (letters.isNotEmpty()) {
                 Text(
                     letters,
                     style = MaterialTheme.typography.labelSmall,

@@ -235,7 +235,8 @@ class TesseraInCallService :
                 .setPriority(NotificationCompat.PRIORITY_MAX)
                 // The channels are silent (Telecom rings); state updates shouldn't pop up again either.
                 .setOnlyAlertOnce(true)
-        if (call.ringing) builder.setFullScreenIntent(open, true)
+        // A call screening silenced rings quietly in the shade, not over the screen.
+        if (call.ringing && !ScreenedCalls.isSilenced(this, call.number)) builder.setFullScreenIntent(open, true)
         if (call.active && call.connectedAt > 0) builder.setUsesChronometer(true).setWhen(call.connectedAt)
         // Call-style notifications must belong to a foreground service; a call in progress is one.
         // A notification problem must never take the call service down, so failures are swallowed.

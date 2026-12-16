@@ -7,7 +7,7 @@ android {
 
     defaultConfig {
         applicationId = "io.github.michaelmassoni.tessera.calculator"
-        versionCode = 10
-        versionName = "0.4.3"
+        versionCode = 11
+        versionName = "1.0.0"
     }
 }

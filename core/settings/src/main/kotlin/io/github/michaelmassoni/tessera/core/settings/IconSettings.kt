@@ -1,43 +1,46 @@
 package io.github.michaelmassoni.tessera.core.settings
 
 /**
- * Launcher icon styles. [Default], [Light] and [Dark] are icons built into the app and switched
- * with activity aliases. [Custom] can't be: Android has no API for an app to recolour its own
- * launcher icon. A custom icon is a pinned home-screen shortcut drawn in the chosen colours, and
- * the app drawer keeps the default icon. See docs/decisions.md (2026-11-19, app icons).
+ * Launcher icon styles, all built into the app and switched with activity aliases, in the order
+ * Settings lists them. [Light] is the default. See docs/decisions.md (2026-12-16, app icons).
  */
-enum class IconStyle { Default, Light, Dark, Custom }
-
-data class IconSettings(
-    val style: IconStyle = IconStyle.Default,
-    /** ARGB. */
-    val foreground: Int = DEFAULT_FOREGROUND,
-    /** ARGB. */
-    val background: Int = DEFAULT_BACKGROUND,
-    /** False until the user picks colours; until then the app shows its own icon colours. */
-    val colorsChosen: Boolean = false,
-) {
-    /** These colours, or the app's own icon colours if the user hasn't chosen any yet. */
-    fun withAppColors(
-        appForeground: Int,
-        appBackground: Int,
-    ) = if (colorsChosen) this else copy(foreground = appForeground, background = appBackground)
+enum class IconStyle {
+    Light,
+    Colour,
+    Dark,
+    ;
 
     companion object {
-        const val DEFAULT_FOREGROUND: Int = 0xFFFFFFFF.toInt()
-        const val DEFAULT_BACKGROUND: Int = 0xFF3E5F8A.toInt()
+        /**
+         * The style stored under [name], including names from earlier versions: "Default" was
+         * [Colour], and "Custom" (a pinned home-screen shortcut, since removed) kept the colour
+         * icon in the app list. Nothing stored means [Light].
+         */
+        fun parse(name: String?): IconStyle =
+            when (name) {
+                "Default", "Custom" -> Colour
+                else -> entries.firstOrNull { it.name == name } ?: Light
+            }
     }
 }
 
-/** The activity-alias names an app declares, one per built-in style (see the app's manifest). */
+data class IconSettings(
+    val style: IconStyle = IconStyle.Light,
+)
+
+/** The activity-alias names an app declares, one per style (see the app's manifest). */
 object LauncherAliases {
+    /**
+     * [IconStyle.Colour] keeps the alias name `LauncherDefault` from when it was the default:
+     * renaming an alias drops the icon from home screens.
+     */
     fun className(
         packageName: String,
         style: IconStyle,
-    ): String? =
+    ): String =
         when (style) {
-            IconStyle.Default, IconStyle.Custom -> "$packageName.LauncherDefault"
             IconStyle.Light -> "$packageName.LauncherLight"
+            IconStyle.Colour -> "$packageName.LauncherDefault"
             IconStyle.Dark -> "$packageName.LauncherDark"
         }
 
@@ -45,11 +48,5 @@ object LauncherAliases {
     fun states(
         packageName: String,
         style: IconStyle,
-    ): List<Pair<String, Boolean>> {
-        val enabled = className(packageName, style)
-        return listOf(IconStyle.Default, IconStyle.Light, IconStyle.Dark).map {
-            val name = className(packageName, it)!!
-            name to (name == enabled)
-        }
-    }
+    ): List<Pair<String, Boolean>> = IconStyle.entries.map { className(packageName, it) to (it == style) }
 }
