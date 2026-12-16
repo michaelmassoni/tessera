@@ -11,6 +11,9 @@ sdk-compile-minor = "1"
 sdk-target = "37"
 sdk-min = "31"
 build-tools = "37.0.0"
+# NDK and CMake for native code (Recorder's whisper.cpp; docs/decisions.md 2026-12-16). Also in flake.nix.
+ndk = "30.0.16248370"
+cmake = "4.1.2"
 
 agp = "9.5.2"
 kotlin = "2.4.21"
@@ -135,4 +138,5 @@ roborazzi = { id = "io.github.takahirom.roborazzi", version.ref = "roborazzi" }
 # Tessera convention plugins (build-logic/)
 tessera-android-application = { id = "tessera.android.application" }
 tessera-android-library = { id = "tessera.android.library" }
+tessera-android-native = { id = "tessera.android.native" }
 tessera-compose = { id = "tessera.compose" }

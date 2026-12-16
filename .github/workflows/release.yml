@@ -17,7 +17,10 @@ jobs:
       app: ${{ steps.tag.outputs.app }}
       version: ${{ steps.tag.outputs.version }}
     steps:
+      # Recorder builds whisper.cpp from a submodule (docs/decisions.md, 2026-12-16).
       - uses: actions/checkout@v7
+        with:
+          submodules: true
 
       - name: Parse tag
         id: tag
@@ -39,7 +42,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
 
       - name: Install Android SDK packages
-        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "platforms;android-37.1" "build-tools;37.0.0" > /dev/null
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "platforms;android-37.1" "build-tools;37.0.0" "ndk;30.0.16248370" "cmake;4.1.2" > /dev/null
 
       # Secrets: TESSERA_KEYSTORE_BASE64 (base64 of the keystore), TESSERA_KEYSTORE_PASSWORD,
       # TESSERA_KEY_ALIAS, TESSERA_KEY_PASSWORD. The keystore exists only on the runner.
@@ -81,6 +84,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           path: rebuild
+          submodules: true
 
       - uses: actions/setup-java@v6
         with:
@@ -94,7 +98,7 @@ jobs:
           cache-read-only: true
 
       - name: Install Android SDK packages
-        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "platforms;android-37.1" "build-tools;37.0.0" > /dev/null
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "platforms;android-37.1" "build-tools;37.0.0" "ndk;30.0.16248370" "cmake;4.1.2" > /dev/null
 
       - name: Build unsigned, without caches
         working-directory: rebuild

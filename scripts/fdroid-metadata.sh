@@ -71,7 +71,14 @@ for dir in apps/*/; do
     echo "      - update-java-alternatives -a"
     echo "    gradle:"
     echo "      - yes"
-    echo "    prebuild: sdkmanager 'platforms;android-37.1' 'build-tools;37.0.0'"
+    if [ "$app" = recorder ]; then
+      # whisper.cpp: a submodule built with the NDK (docs/decisions.md, 2026-12-16).
+      echo "    submodules: true"
+      echo "    ndk: 30.0.16248370"
+      echo "    prebuild: sdkmanager 'platforms;android-37.1' 'build-tools;37.0.0' 'cmake;4.1.2'"
+    else
+      echo "    prebuild: sdkmanager 'platforms;android-37.1' 'build-tools;37.0.0'"
+    fi
     echo
     echo "AllowedAPKSigningKeys: $cert"
     echo

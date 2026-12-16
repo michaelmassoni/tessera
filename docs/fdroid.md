@@ -22,6 +22,10 @@ same output. What else keeps builds reproducible:
 - `dependenciesInfo` off (F-Droid rejects Google's encrypted dependency blob).
 - Pinned build-tools (37.0.0) and compileSdk (37.1); JDK 21 on both sides.
 - No timestamps or machine paths in the APK; nothing generated from the build date.
+- Native code (Recorder's whisper.cpp, a git submodule): pinned NDK and CMake (`ndk` and `cmake` in
+  the version catalog; the recipe gets `submodules: true` and `ndk:`), source paths mapped out with
+  `-ffile-prefix-map`, and git hidden from ggml's CMake so no commit or "dirty" flag is built in
+  (`apps/recorder/src/main/cpp/CMakeLists.txt`).
 
 The release workflow checks this on every tag: a second job rebuilds the tag on a fresh machine,
 unsigned, and compares it with the published APK (`apksigcopier compare`). If that job fails, the

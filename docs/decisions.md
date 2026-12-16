@@ -4,6 +4,26 @@ Newest first. Each entry records the date, the decision, the reason and its stat
 entries wait for the maintainer's sign-off. Agreed changes to the founding decisions are recorded
 here.
 
+## 2026-12-16: Recorder transcribes with whisper.cpp; the suite's first native code (Accepted)
+
+At the maintainer's request, Recorder 0.4 transcribes recordings on the phone with whisper.cpp
+(MIT), pinned as a git submodule at `apps/recorder/src/main/cpp/whisper.cpp` (tag v1.9.6) and built
+from source with the NDK and CMake. Chosen over Android's own on-device recognizer (Google's
+speech service: absent on AOSP and GrapheneOS, and unconfirmed for recorded audio) and over
+sherpa-onnx (needs ONNX Runtime, much harder for F-Droid to build from source).
+
+- **NDK r30 (30.0.16248370) and CMake 4.1.2**, pinned in the version catalog and the Nix shell.
+  F-Droid's recipe for Recorder gets `submodules: true` and `ndk:`.
+- **Network:** the maintainer chose an in-app download of the model (base.en, Q5, 57 MB) over
+  picking a file by hand. Recorder gains `INTERNET`, used only for that download, after the person
+  asks for it, from a pinned Hugging Face revision checked against its SHA-256.
+- **ABIs:** arm64-v8a, with ggml's CPU variants chosen at run time (so older ARMv8.0 phones work
+  and newer ones get dot-product and FP16 code), and x86_64 for the emulator. Elsewhere the app
+  works without transcription.
+- **Reproducible builds:** source paths are mapped out of the binaries (`-ffile-prefix-map`) and
+  the toolchain is pinned, so the release workflow's rebuild in another folder must still match.
+- A `core:speech` module waits until a second app (Phone voicemail, Notes dictation) needs it.
+
 ## 2026-12-01: Health joins the suite; Money, Scanner and a family tree app don't (Accepted)
 
 At the maintainer's request, the suite now goes beyond the apps a phone ships with. **Health**
