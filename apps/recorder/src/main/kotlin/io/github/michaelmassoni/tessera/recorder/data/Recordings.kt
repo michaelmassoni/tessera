@@ -11,6 +11,7 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
 import io.github.michaelmassoni.tessera.recorder.engine.Names
+import io.github.michaelmassoni.tessera.recorder.engine.Transcript
 import io.github.michaelmassoni.tessera.recorder.engine.Trim
 import io.github.michaelmassoni.tessera.recorder.engine.Waveform
 import kotlinx.coroutines.channels.awaitClose
@@ -41,6 +42,7 @@ class Recordings(
     private val resolver = context.contentResolver
     private val collection: Uri = MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
     private val waves = File(context.filesDir, "waves")
+    private val transcripts = File(context.filesDir, "transcripts")
 
     /** Newest first. Pending (being recorded) and trashed ones are left out. */
     fun list(): List<Recording> = query(includePending = false).filter { !it.second }.map { it.first }
@@ -84,6 +86,7 @@ class Recordings(
     fun delete(uri: Uri) {
         runCatching { resolver.delete(uri, null, null) }
         waveFile(ContentUris.parseId(uri)).delete()
+        transcriptFile(ContentUris.parseId(uri)).delete()
     }
 
     /** Renames the file to [title]; false if Android refused. */
@@ -113,6 +116,7 @@ class Recordings(
         try {
             if (!AudioTrim.cut(context, recording.uri, startMs, endMs, tmp)) return null
             val wave = waveform(recording.id)?.let { Trim.waveform(it, startMs, endMs) }
+            val words = transcript(recording.id)?.trim(startMs, endMs)
             val target = if (copyTitle == null) recording.uri else create(copyTitle) ?: return null
             val ok =
                 runCatching {
@@ -124,10 +128,14 @@ class Recordings(
             }
             if (copyTitle != null) {
                 publish(target, wave ?: Waveform(ByteArray(0)))
+                words?.let { saveTranscript(ContentUris.parseId(target), it) }
             } else if (wave != null) {
                 saveWaveform(recording.id, wave)
             } else {
                 waveFile(recording.id).delete()
+            }
+            if (copyTitle == null) {
+                if (words != null) saveTranscript(recording.id, words) else transcriptFile(recording.id).delete()
             }
             return target
         } finally {
@@ -141,6 +149,35 @@ class Recordings(
     fun untrash(uri: Uri): Boolean = setTrashed(uri, false)
 
     fun waveform(id: Long): Waveform? = runCatching { Waveform.decode(waveFile(id).readBytes()) }.getOrNull()
+
+    /** The transcript of recording [id], if it has one (docs/recorder.md, "Where transcripts live"). */
+    fun transcript(id: Long): Transcript? =
+        transcriptFile(id).takeIf { it.exists() }?.let { f -> runCatching { Transcript.decode(f.readText()) }.getOrNull() }
+
+    /** Every transcript there is, by recording id, for search. */
+    fun transcripts(): Map<Long, Transcript> =
+        transcripts
+            .listFiles { f -> f.name.endsWith(".tsv") }
+            ?.mapNotNull { f ->
+                f.name
+                    .removeSuffix(".tsv")
+                    .toLongOrNull()
+                    ?.let { id -> transcript(id)?.let { id to it } }
+            }?.toMap()
+            .orEmpty()
+
+    fun saveTranscript(
+        id: Long,
+        transcript: Transcript,
+    ) {
+        transcripts.mkdirs()
+        val tmp = File(transcripts, "$id.tmp")
+        tmp.writeText(transcript.encode())
+        tmp.renameTo(transcriptFile(id))
+    }
+
+    /** A recording by [id], unless it was deleted or trashed. */
+    fun get(id: Long): Recording? = list().firstOrNull { it.id == id }
 
     /**
      * Recordings left pending because the app died while recording: those that play are
@@ -188,6 +225,8 @@ class Recordings(
     }
 
     private fun waveFile(id: Long) = File(waves, "$id.bin")
+
+    private fun transcriptFile(id: Long) = File(transcripts, "$id.tsv")
 
     /** Our recordings, each with whether it's still pending. */
     private fun query(includePending: Boolean): List<Pair<Recording, Boolean>> {

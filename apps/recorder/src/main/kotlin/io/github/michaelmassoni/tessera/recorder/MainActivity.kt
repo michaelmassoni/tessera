@@ -2,6 +2,7 @@ package io.github.michaelmassoni.tessera.recorder
 
 import android.Manifest
 import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
@@ -17,13 +18,18 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import io.github.michaelmassoni.tessera.core.settings.SettingsCategory
 import io.github.michaelmassoni.tessera.core.settings.SetupGate
 import io.github.michaelmassoni.tessera.core.settings.setTesseraContent
 import io.github.michaelmassoni.tessera.recorder.data.Recording
 import io.github.michaelmassoni.tessera.recorder.data.Recordings
+import io.github.michaelmassoni.tessera.recorder.data.SpeechModel
+import io.github.michaelmassoni.tessera.recorder.data.Whisper
 import io.github.michaelmassoni.tessera.recorder.engine.RecorderState
+import io.github.michaelmassoni.tessera.recorder.engine.Transcript
 import io.github.michaelmassoni.tessera.recorder.engine.Waveform
 import io.github.michaelmassoni.tessera.recorder.service.RecordingService
+import io.github.michaelmassoni.tessera.recorder.service.SpeechService
 import io.github.michaelmassoni.tessera.recorder.ui.RecorderActions
 import io.github.michaelmassoni.tessera.recorder.ui.RecorderApp
 import io.github.michaelmassoni.tessera.recorder.ui.RecorderUi
@@ -37,6 +43,9 @@ class MainActivity : ComponentActivity() {
     private val snackbar = SnackbarHostState()
     private var list by mutableStateOf(emptyList<Recording>())
     private var loaded by mutableStateOf(false)
+    private var transcripts by mutableStateOf(emptyMap<Long, Transcript>())
+    private var canTranscribe by mutableStateOf(false)
+    private var modelInstalled by mutableStateOf(false)
 
     /** Bumped to show the Recording screen (from the notification, the tile or a shortcut). */
     private var showRecording by mutableIntStateOf(0)
@@ -48,10 +57,12 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         RecordingService.ensureChannel(this)
+        SpeechService.ensureChannel(this)
         if (savedInstanceState == null) handle(intent)
         lifecycleScope.launch {
             recordings.changes().conflate().collect {
                 list = withContext(Dispatchers.IO) { recordings.list() }
+                transcripts = withContext(Dispatchers.IO) { recordings.transcripts() }
                 loaded = true
             }
         }
@@ -60,6 +71,12 @@ class MainActivity : ComponentActivity() {
             if (RecordingService.state.value == RecorderState.Idle) {
                 val lost = withContext(Dispatchers.IO) { recordings.recoverPending(RecordingService.recordingUri) }
                 if (lost > 0) snackbar.showSnackbar(getString(R.string.lost_recording))
+            }
+        }
+        lifecycleScope.launch {
+            canTranscribe = withContext(Dispatchers.IO) { Whisper.available }
+            SpeechService.finished.collect {
+                transcripts = withContext(Dispatchers.IO) { recordings.transcripts() }
             }
         }
         lifecycleScope.launch {
@@ -74,14 +91,24 @@ class MainActivity : ComponentActivity() {
             SetupGate(recorderSetup) {
                 val state by RecordingService.state.collectAsStateWithLifecycle()
                 val live by RecordingService.live.collectAsStateWithLifecycle()
+                val speech by SpeechService.status.collectAsStateWithLifecycle()
                 RecorderApp(
-                    RecorderUi(list, loaded, state, live),
+                    RecorderUi(list, loaded, state, live, transcripts, speech, canTranscribe, modelInstalled),
                     actions,
                     snackbar,
                     showRecording,
                     player = { recording, content -> MediaPlayerHost(recording, content) },
                 )
             }
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        // Settings may have downloaded or removed the model; a queue left from before carries on.
+        lifecycleScope.launch {
+            modelInstalled = withContext(Dispatchers.IO) { SpeechModel(this@MainActivity).installed }
+            SpeechService.resume(this@MainActivity)
         }
     }
 
@@ -166,6 +193,32 @@ class MainActivity : ComponentActivity() {
 
         override fun waveform(recording: Recording): Waveform? = waves.getOrPut(recording.id) { recordings.waveform(recording.id) }
 
+        override fun transcribe(recording: Recording) {
+            if (modelInstalled) SpeechService.transcribe(this@MainActivity, recording.id) else openTranscriptionSettings()
+        }
+
+        override fun stopTranscribing(recording: Recording) = SpeechService.stop(this@MainActivity, recording.id)
+
+        override fun openTranscriptionSettings() =
+            startActivity(SettingsCategory.intent(this@MainActivity, SettingsActivity::class.java, SettingsActivity.TRANSCRIPTION))
+
+        override fun copyTranscript(transcript: Transcript) {
+            getSystemService(ClipboardManager::class.java)
+                .setPrimaryClip(ClipData.newPlainText(getString(R.string.transcript), transcript.text()))
+        }
+
+        override fun shareTranscript(
+            recording: Recording,
+            transcript: Transcript,
+        ) {
+            val send =
+                Intent(Intent.ACTION_SEND)
+                    .setType("text/plain")
+                    .putExtra(Intent.EXTRA_SUBJECT, recording.title)
+                    .putExtra(Intent.EXTRA_TEXT, transcript.text())
+            startActivity(Intent.createChooser(send, null))
+        }
+
         override fun trim(
             recording: Recording,
             startMs: Long,
@@ -177,6 +230,7 @@ class MainActivity : ComponentActivity() {
                 val copyTitle = if (asCopy) getString(R.string.trimmed_title, recording.title) else null
                 val written = withContext(Dispatchers.IO) { recordings.trim(recording, startMs, endMs, copyTitle) }
                 waves.remove(recording.id)
+                transcripts = withContext(Dispatchers.IO) { recordings.transcripts() }
                 done(written != null)
                 val message =
                     when {

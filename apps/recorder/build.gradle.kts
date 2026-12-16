@@ -1,5 +1,6 @@
 plugins {
     alias(libs.plugins.tessera.android.application)
+    alias(libs.plugins.tessera.android.native)
 }
 
 android {
@@ -7,7 +8,7 @@ android {
 
     defaultConfig {
         applicationId = "io.github.michaelmassoni.tessera.recorder"
-        versionCode = 10
-        versionName = "0.3.1"
+        versionCode = 11
+        versionName = "0.4.0"
     }
 }

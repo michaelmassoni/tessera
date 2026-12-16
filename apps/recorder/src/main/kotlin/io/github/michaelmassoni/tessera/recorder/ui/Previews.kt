@@ -8,6 +8,8 @@ import io.github.michaelmassoni.tessera.core.design.TesseraPreviews
 import io.github.michaelmassoni.tessera.core.design.TesseraTheme
 import io.github.michaelmassoni.tessera.recorder.data.Recording
 import io.github.michaelmassoni.tessera.recorder.engine.RecorderState
+import io.github.michaelmassoni.tessera.recorder.engine.Segment
+import io.github.michaelmassoni.tessera.recorder.engine.Transcript
 import io.github.michaelmassoni.tessera.recorder.engine.Waveform
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -31,6 +33,18 @@ private val sample =
         Recording(2, Uri.EMPTY, "Guitar idea", "Guitar idea.m4a", at(22, 21, 14), 96_000, 1_500_000),
         Recording(3, Uri.EMPTY, "Recording 21 Nov 18:02", "Recording 21 Nov 18:02.m4a", at(21, 18, 2), 42_000, 340_000),
         Recording(4, Uri.EMPTY, "Lecture: week 9", "Lecture- week 9.m4a", at(19, 14, 0), 3_212_000, 26_000_000),
+    )
+
+private val standUp =
+    Transcript(
+        listOf(
+            Segment(0, 6_200, " Morning, everyone. Let's keep this short, we've got the demo at eleven."),
+            Segment(6_200, 13_800, " Priya, do you want to start with where the release branch is?"),
+            Segment(13_800, 22_400, " Sure. The last two bugs are fixed, and the build went green overnight."),
+            Segment(22_400, 30_000, " We're waiting on the translations, which should land by Thursday."),
+            Segment(31_500, 38_000, " Great. Anything blocking anyone?"),
+            Segment(38_000, 46_500, " Just the test devices. Two of them still need the new image."),
+        ),
     )
 
 /** Speech-like: syllables in phrases, with pauses. */
@@ -130,10 +144,63 @@ private fun PlayerPreview() {
         PlayerScreen(
             r,
             NoActions.waveform(r),
+            TranscriptState.None,
             Playback(positionMs = 290_000, durationMs = r.durationMs, playing = true, speed = 1.25f),
             NoControls,
             NoActions,
             {},
+        )
+    }
+}
+
+// With a transcript: the controls packed at the top, the line being played highlighted.
+@TesseraPreviews
+@Composable
+private fun PlayerTranscriptPreview() {
+    TesseraTheme(dynamicColor = false) {
+        val r = sample[0]
+        PlayerScreen(
+            r,
+            NoActions.waveform(r),
+            TranscriptState.Done(standUp),
+            Playback(positionMs = 14_000, durationMs = r.durationMs),
+            NoControls,
+            NoActions,
+            {},
+        )
+    }
+}
+
+@TesseraPreviews
+@Composable
+private fun PlayerTranscribingPreview() {
+    TesseraTheme(dynamicColor = false) {
+        val r = sample[3]
+        PlayerScreen(
+            r,
+            NoActions.waveform(r),
+            TranscriptState.Working(42),
+            Playback(durationMs = r.durationMs),
+            NoControls,
+            NoActions,
+            {},
+        )
+    }
+}
+
+// Searching finds words in transcripts, and shows them under the title.
+@TesseraPreviews
+@Composable
+private fun ListSearchTranscriptsPreview() {
+    TesseraTheme(dynamicColor = false) {
+        ListScreen(
+            RecorderUi(sample, loaded = true, transcripts = mapOf(1L to standUp)),
+            NoActions,
+            remember { SnackbarHostState() },
+            {},
+            {},
+            {},
+            initialQuery = "release",
         )
     }
 }

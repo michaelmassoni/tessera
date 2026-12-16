@@ -2,11 +2,16 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <!-- docs/recorder.md: recording, and keeping on with the screen off. No storage permission
-         (MediaStore lets the app manage its own files) and no network. -->
+         (MediaStore lets the app manage its own files). -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <!-- Transcription (docs/recorder.md): the one-off speech model download, after the person asks
+         for it, and transcribing in the background. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROCESSING" />
 
     <uses-feature
         android:name="android.hardware.microphone"
@@ -88,6 +93,12 @@
             android:name=".service.RecordingService"
             android:exported="false"
             android:foregroundServiceType="microphone" />
+
+        <!-- Downloads the speech model and transcribes recordings; only this app starts it. -->
+        <service
+            android:name=".service.SpeechService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync|mediaProcessing" />
 
         <!-- Quick Settings "Record". -->
         <service

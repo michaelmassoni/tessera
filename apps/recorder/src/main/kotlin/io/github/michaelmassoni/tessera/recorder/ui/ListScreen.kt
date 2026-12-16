@@ -74,15 +74,26 @@ internal fun ListScreen(
     onShowRecording: () -> Unit,
     onRecord: () -> Unit,
     modifier: Modifier = Modifier,
+    // For previews: the search already typed.
+    initialQuery: String = "",
 ) {
     var selected by rememberSaveable { mutableStateOf(emptySet<Long>()) }
-    var query by rememberSaveable { mutableStateOf("") }
+    var query by rememberSaveable { mutableStateOf(initialQuery) }
     val chosen = ui.recordings.filter { it.id in selected }
     // Back clears a selection, then the search (not while the keyboard is up: Back closes it first).
     BackHandler(selected.isNotEmpty()) { selected = emptySet() }
     BackHandler(selected.isEmpty() && query.isNotEmpty() && !keyboardVisible()) { query = "" }
+    // Titles first; a recording matched only by its transcript shows the words that matched.
+    val snippets =
+        remember(query, ui.transcripts) {
+            if (query.isBlank()) emptyMap() else ui.transcripts.mapNotNull { (id, t) -> t.snippet(query)?.let { id to it } }.toMap()
+        }
     val shown =
-        if (query.isBlank()) ui.recordings else ui.recordings.filter { it.title.contains(query.trim(), ignoreCase = true) }
+        if (query.isBlank()) {
+            ui.recordings
+        } else {
+            ui.recordings.filter { it.title.contains(query.trim(), ignoreCase = true) || it.id in snippets }
+        }
     Scaffold(
         modifier = modifier,
         topBar = {
@@ -173,7 +184,14 @@ internal fun ListScreen(
                                 },
                                 onLongClick = { selected = if (isSelected) selected - r.id else selected + r.id },
                                 onLongClickLabel = stringResource(R.string.select),
-                                supportingContent = { Text(dateLabel(r.dateMs)) },
+                                supportingContent = {
+                                    val snippet = snippets[r.id]?.takeUnless { r.title.contains(query.trim(), ignoreCase = true) }
+                                    if (snippet != null) {
+                                        Text(snippet, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    } else {
+                                        Text(dateLabel(r.dateMs))
+                                    }
+                                },
                                 trailingContent = { Text(Durations.clock(r.durationMs), style = MaterialTheme.typography.labelLarge) },
                                 leadingContent = {
                                     Icon(
