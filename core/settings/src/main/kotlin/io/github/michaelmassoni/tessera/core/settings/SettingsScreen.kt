@@ -76,13 +76,6 @@ interface SettingsActions {
 
     fun setIconStyle(style: IconStyle)
 
-    fun setCustomIcon(
-        foreground: Int,
-        background: Int,
-    )
-
-    fun pinCustomIcon()
-
     fun openSource()
 
     /** Saves this app's data to a file (the system file picker). */
@@ -111,7 +104,6 @@ fun SettingsScreen(
     shared: SharedState,
     icon: IconSettings,
     launcherIcon: LauncherIcon,
-    customPinned: Boolean,
     about: AboutInfo,
     actions: SettingsActions,
     category: String?,
@@ -123,7 +115,7 @@ fun SettingsScreen(
     categories: List<SettingsCategory> = emptyList(),
     importExport: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
-    val sharedCategories = sharedCategories(shared, icon, launcherIcon, customPinned, about, actions, importExport)
+    val sharedCategories = sharedCategories(shared, icon, launcherIcon, about, actions, importExport)
     val page = (categories + sharedCategories).firstOrNull { it.key == category }
     BackHandler(enabled = page != null, onBack = onClose)
     AnimatedContent(
@@ -215,7 +207,6 @@ private fun sharedCategories(
     shared: SharedState,
     icon: IconSettings,
     launcherIcon: LauncherIcon,
-    customPinned: Boolean,
     about: AboutInfo,
     actions: SettingsActions,
     importExport: (@Composable ColumnScope.() -> Unit)?,
@@ -233,7 +224,7 @@ private fun sharedCategories(
                 ),
         ) {
             AppearanceSection(shared, actions)
-            AppIconSection(icon, launcherIcon, customPinned, actions)
+            AppIconSection(icon, launcherIcon, actions)
         },
         SettingsCategory(
             key = SettingsCategory.BACKUP,
@@ -395,56 +386,29 @@ private fun AppearanceSection(
 private fun AppIconSection(
     icon: IconSettings,
     launcherIcon: LauncherIcon,
-    customPinned: Boolean,
     actions: SettingsActions,
 ) {
     Column {
-        var picking by rememberSaveable { mutableStateOf(false) }
         SettingsHeader(stringResource(R.string.settings_app_icon))
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 8.dp).selectableGroup(),
             horizontalArrangement = Arrangement.SpaceEvenly,
         ) {
             IconStyle.entries.forEach { style ->
-                val (fg, bg) =
-                    if (style == IconStyle.Custom) {
-                        icon.foreground to icon.background
-                    } else {
-                        val (bgRes, fgRes) = launcherIcon.colors.getValue(style)
-                        colorResource(fgRes).toArgb() to colorResource(bgRes).toArgb()
-                    }
+                val (bgRes, fgRes) = launcherIcon.colors.getValue(style)
                 IconChoice(
                     label = stringResource(style.label()),
                     selected = icon.style == style,
                     onSelect = { actions.setIconStyle(style) },
-                ) { IconPreview(launcherIcon.glyph, fg, bg) }
+                ) { IconPreview(launcherIcon.glyph, colorResource(fgRes).toArgb(), colorResource(bgRes).toArgb()) }
             }
         }
         Text(
-            stringResource(if (icon.style == IconStyle.Custom) R.string.settings_icon_custom_note else R.string.settings_icon_builtin_note),
+            stringResource(R.string.settings_icon_builtin_note),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
         )
-        if (icon.style == IconStyle.Custom) {
-            Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { picking = true }) { Text(stringResource(R.string.settings_icon_choose_colours)) }
-                FilledTonalButton(onClick = actions::pinCustomIcon) {
-                    Text(stringResource(if (customPinned) R.string.settings_icon_update else R.string.settings_icon_add))
-                }
-            }
-        }
-        if (picking) {
-            IconColorDialog(
-                glyph = launcherIcon.glyph,
-                initial = icon,
-                onApply = { fg, bg ->
-                    picking = false
-                    actions.setCustomIcon(fg, bg)
-                },
-                onDismiss = { picking = false },
-            )
-        }
     }
 }
 
@@ -470,10 +434,9 @@ private fun IconChoice(
 
 private fun IconStyle.label() =
     when (this) {
-        IconStyle.Default -> R.string.settings_icon_default
         IconStyle.Light -> R.string.settings_icon_light
+        IconStyle.Colour -> R.string.settings_icon_colour
         IconStyle.Dark -> R.string.settings_icon_dark
-        IconStyle.Custom -> R.string.settings_icon_custom
     }
 
 @Composable
@@ -544,20 +507,13 @@ private object PreviewActions : SettingsActions {
 
     override fun setIconStyle(style: IconStyle) = Unit
 
-    override fun setCustomIcon(
-        foreground: Int,
-        background: Int,
-    ) = Unit
-
-    override fun pinCustomIcon() = Unit
-
     override fun openSource() = Unit
 }
 
 private val previewIcon =
     LauncherIcon.of(
         glyph = DesignR.drawable.ic_palette,
-        defaultBackground = android.R.color.holo_blue_dark,
+        colourBackground = android.R.color.holo_blue_dark,
         lightBackground = android.R.color.white,
         lightForeground = android.R.color.holo_blue_dark,
         darkBackground = android.R.color.black,
@@ -582,9 +538,8 @@ private fun SettingsPreview(
     TesseraTheme(dynamicColor = false) {
         SettingsScreen(
             shared = SharedState(syncAll = true),
-            icon = IconSettings(style = IconStyle.Custom, foreground = 0xFF1B1B1F.toInt(), background = 0xFFFFD8A8.toInt()),
+            icon = IconSettings(style = IconStyle.Light),
             launcherIcon = previewIcon,
-            customPinned = false,
             about = AboutInfo("0.2.0"),
             actions = PreviewActions,
             category = category,
@@ -611,11 +566,3 @@ private fun SettingsBackupPreview() =
     SettingsPreview(category = SettingsCategory.BACKUP) {
         InfoSetting("Export subscriptions", "Save your shows as an OPML file", onClick = {}, external = false)
     }
-
-@Preview(showBackground = true)
-@Composable
-private fun IconColorDialogPreview() {
-    TesseraTheme(dynamicColor = false) {
-        IconColorDialog(glyph = DesignR.drawable.ic_palette, initial = IconSettings(), onApply = { _, _ -> }, onDismiss = {})
-    }
-}

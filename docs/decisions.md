@@ -4,6 +4,22 @@ Newest first. Each entry records the date, the decision, the reason and its stat
 entries wait for the maintainer's sign-off. Agreed changes to the founding decisions are recorded
 here.
 
+## 2026-12-16: Light is the default app icon; Custom removed (Accepted)
+
+At the maintainer's request, with the final hand-drawn icons: every app now starts on the
+**Light** icon (the app's colour on a pale tint), and Settings > Appearance offers Light, Colour
+and Dark, in that order. Replaces the icon styles of 2026-11-19.
+
+- **Custom is removed.** It was a pinned home-screen shortcut, so it never showed in the app list
+  and some launchers badged it. Three built-in styles are enough. A shortcut already pinned keeps
+  working (it opens MainActivity); the app no longer updates it.
+- **The aliases keep their names.** Colour stays `.LauncherDefault`: renaming an alias drops the
+  icon from home screens. Manifests now enable `.LauncherLight` instead, and `<application>`
+  (system Settings, Android Auto, accounts) uses `ic_launcher_light`.
+- **Stored choices carry over.** "Default" and "Custom" read as Colour, the icon those users saw
+  in the app list; no choice means Light. Users who never chose see their icon turn Light once,
+  after the update; some launchers drop it from the home screen when they do.
+
 ## 2026-12-16: F-Droid submission is not part of 1.0 (Accepted)
 
 The maintainer took F-Droid out of the 1.0 checklist. An app reaches 1.0 on the criteria in
@@ -589,7 +605,9 @@ two crashes, which are now fixed:
 
 Real-device and SIM testing is still needed before recommending it as the default.
 
-## 2026-11-19: Settings in every app; app icon styles; shared theme (Accepted)
+## 2026-11-19: Settings in every app; app icon styles; shared theme (Accepted
+
+*App icon styles superseded on 2026-12-16: Light is the default and Custom is removed (above).*
 
 **Request:** every app gets a settings page with an App icon setting (Dark, Light and Custom,
 where Custom takes any foreground and background colour) and an option to give every Tessera
