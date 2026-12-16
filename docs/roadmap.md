@@ -20,7 +20,7 @@ Shipped since the last update (2026-11-29):
 - **Clock** 0.11.0: naps, Expressive alarm details, vibrate by default; 0.11.1: naps under Sleep.
 - **Sports** 0.7.0: box score, live scores that keep up during games.
 - **Feeds** 0.4.4: says what a refresh brought; 0.5.0: Source & sync page, Test connection for yarr.
-- **Music** 0.15.2: Navidrome's generic cover kept out of the art cache; 0.16.0: Test connection.
+- **Music** 0.15.2: Navidrome's generic cover kept out of the art cache; 0.16.0: Test connection; 0.17.0: equalizer and ReplayGain; 1.0.0: the final icon.
 - **Calendar** 0.12.0: default calendar for new events.
 
 **Checked on the maintainer's phone (2026-12-16):** Gallery motion photos and mid-video trims, MMS
@@ -96,7 +96,7 @@ many. P3 is nice to have.
 | material3 | ✅ 1.5.0 stable (2026-11-26) | |
 | Compose 1.13 (BOM 2026.11.01) | ✅ 2026-11-26 | compileSdk 37.1. F-Droid recipes need `platforms;android-37.1`. |
 | `androidx.pdf` `1.0.0-beta01` (Files) | Pre-release | Checked 2026-12-16: still the newest (released 2026-08-26). Decide: accept for Files 1.0 or wait. |
-| Final icons | Commissioned, not yet delivered | `scripts/launcher-icons.sh` turns each glyph into the Colour, Light, Dark and monochrome icons. Blocks every app's 1.0. |
+| Final icons | Music delivered and shipped (2026-12-16); the rest commissioned | `scripts/launcher-icons.sh` turns each glyph into the Colour, Light, Dark and monochrome icons. Blocks every app's 1.0. |
 | Performance on a device | Not measured | The 2026-11-22 scan was by reading code. Check cold start and scrolling in Gallery and Music with real libraries before 1.0. |
 | Baseline profiles | On hold | Decided 2026-11-27. |
 | F-Droid submission | Ready, waiting | About 2027-02-19 (see above). |
@@ -108,7 +108,7 @@ many. P3 is nice to have.
 
 Current versions on 2026-12-16: Authenticator 0.1.2, Calculator 0.4.3, Calendar 0.12.0, Clock 0.11.1,
 Contacts 0.7.1, Feeds 0.5.0, Files 0.8.5, Gallery 0.10.0, Health 0.1.2, Messages 0.11.1,
-Music 0.16.0, Notes 0.7.1, Phone 0.11.2, Podcasts 0.6.1, Recorder 0.3.1, Sports 0.7.0, Tasks 0.6.3,
+Music 1.0.0, Notes 0.7.1, Phone 0.11.2, Podcasts 0.6.1, Recorder 0.3.1, Sports 0.7.0, Tasks 0.6.3,
 Wallet 0.2.1, Weather 0.8.6.
 
 | App | State | Still to do before 1.0 |
@@ -119,7 +119,7 @@ Wallet 0.2.1, Weather 0.8.6.
 | Sports | Complete; box score (0.7). WNBL has no source. | Icon |
 | Recorder | Trim (0.3), transcription with whisper.cpp (0.4) | Icon; transcription on the maintainer's Pixel (arm64 speed) |
 | Tasks | Complete for daily and medication use | Icon |
-| Music | Genres, offline downloads, Test connection (0.16) | Icon. Equalizer and ReplayGain under consideration. |
+| Music | Equalizer and ReplayGain (0.17), final icon. 1.0.0 on 2026-12-16 | Done |
 | Calendar | Search (0.10), default calendar (0.12) | Icon |
 | Files | Background copies, zip, bookmarks, archives (0.8) | Icon; `androidx.pdf` decision |
 | Podcasts | Widget (0.6), new-episode notifications | Icon; widget on a real home screen |
