@@ -31,6 +31,8 @@ data class Song(
     val starredAt: Long = 0,
     /** The genre tag as written (may hold several: see [Groups.splitGenres]); blank if untagged. */
     val genre: String = "",
+    /** A server song's ReplayGain (OpenSubsonic `replayGain`); null for local songs, whose tags are read as they play. */
+    val replayGain: ReplayGainInfo? = null,
 )
 
 data class Album(

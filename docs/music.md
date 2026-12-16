@@ -433,7 +433,7 @@ and goes back to it. (0.13.0 also had Folders; removed in 0.13.2 at the maintain
 ## Out of scope for v0.1
 
 - Lyrics.
-- Equalizer.
+- Equalizer (added in 0.17).
 - Gapless tuning.
 - Tag editing.
 
@@ -523,3 +523,64 @@ Everywhere a song's artists are shown (song rows, the mini player, the queue, th
 Android Auto, the widget, album artists in grids and lists) they read "Lil Baby, Young Thug"
 (`Library.artistLine`): the player's media item carries the commas, so every screen that reads it
 agrees. The full player's artists sheet (0.14.5) now links every artist.
+
+## Equalizer and ReplayGain (0.17)
+
+Asked for by the maintainer on 2026-12-16 (docs/roadmap.md, "Under consideration"). Both change
+only Music's own sound, never other apps', and neither applies while casting (the cast device
+fetches the file and plays it itself).
+
+### ReplayGain
+
+Songs mastered at different loudness play at about the same level, from tags written by a tagger
+(foobar2000, MusicBrainz Picard, `rsgain`, `loudgain`) or measured by the server.
+
+- **Settings > Playback > ReplayGain:** Off (the default, so nothing changes until it's chosen),
+  Track (every song at the same loudness) or Album (each album as a whole, keeping its quiet and
+  loud songs as the artist meant; songs without an album gain fall back to their track gain).
+- **Where the numbers come from:** a server song uses OpenSubsonic's `replayGain` (Navidrome
+  measures it on scan); otherwise the file's own tags, read as the song starts playing:
+  `REPLAYGAIN_TRACK_GAIN`, `REPLAYGAIN_ALBUM_GAIN` and their `_PEAK`s, from Vorbis comments
+  (FLAC, Ogg), ID3 `TXXX` frames (MP3) and iTunes `----` atoms (M4A), any case; Opus's
+  `R128_TRACK_GAIN`/`R128_ALBUM_GAIN` (Q7.8 dB against −23 LUFS, raised 5 dB to ReplayGain's
+  −18 LUFS reference). The LAME header's ReplayGain field is ignored: few encoders fill it in.
+- **Songs without tags** play as they are.
+- **No clipping:** a song is never raised past the point where its peak would clip (gain is
+  capped at 1/peak). Without a peak tag the gain is applied as tagged, and samples are clamped
+  rather than wrapping around.
+- **Exactly at the boundary:** the gain changes with the first sample of the next song, also
+  between gapless songs, because it's applied in ExoPlayer's audio pipeline (an audio processor
+  told which queue item each stretch of audio belongs to), not with the player's volume.
+- Changing the setting applies to the song already playing.
+- Engine: `ReplayGain` (reading tags, choosing the gain; unit tested) and `ReplayGainProcessor`
+  (applies it to 16-bit and float PCM; unit tested).
+
+### Equalizer
+
+- **Settings > Equalizer:** a switch (off by default), a preset, and ten bands from 31 Hz to
+  16 kHz, each −12 to +12 dB in 1 dB steps.
+- **Presets:** Flat, Bass boost, Bass reducer, Treble boost, Treble reducer, Vocal, Rock, Pop,
+  Jazz, Classical, Dance, Hip-hop, Acoustic and Custom. Moving a band turns the preset
+  into Custom; Custom remembers its own bands, so trying a preset and going back loses nothing.
+- **Sound:** Android's `DynamicsProcessing` effect (API 28, so on every phone Music supports) on
+  ExoPlayer's audio session: a ten-band pre-EQ, the preset's input gain lowered by its highest
+  boost (so a boost doesn't simply make everything louder), and a limiter at −1 dBFS so what's
+  left can't clip. The bands are the same on every phone (Android's older `Equalizer` effect
+  offers whatever bands the phone has, often five). Changes are heard at once.
+- **A phone without the effect** (it's in AOSP, but a vendor could remove it): the page says
+  "This phone doesn't offer an equalizer" and the controls are hidden.
+- **Bands** are horizontal sliders, one per row with the frequency and the level ("60 Hz",
+  "+3 dB"), so they keep 48 dp touch targets and read well with TalkBack (each slider is named
+  after its frequency and says its level) and at 200% font. Disabled while the switch is off.
+- Engine: `Equalizer` (bands, presets, the custom curve, input gain; unit tested).
+
+### Settings
+
+`settings.xml` (backed up with the rest): `replay_gain` (Off, Track, Album), `eq_on`,
+`eq_preset`, `eq_custom` (ten levels). The playback service listens for changes, so the sound
+changes while the settings page is open.
+
+### Not yet
+
+- A pre-amp, and a level for songs without tags.
+- Applying either while casting.

@@ -248,5 +248,7 @@ class PlayerConnection(
     }
 
     private fun mediaItem(song: Song): MediaItem =
-        PlaybackService.mediaItem(SavedItem(song.id.toString(), song.uri, song.title, song.artist, song.album, song.albumId, song.art))
+        PlaybackService.mediaItem(
+            SavedItem(song.id.toString(), song.uri, song.title, song.artist, song.album, song.albumId, song.art, song.replayGain),
+        )
 }

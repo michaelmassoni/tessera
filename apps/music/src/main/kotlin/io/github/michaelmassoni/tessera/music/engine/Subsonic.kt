@@ -7,6 +7,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.floatOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.longOrNull
 import java.net.URLEncoder
@@ -237,6 +238,7 @@ object Subsonic {
                     ?: o.string("genre").orEmpty(),
             // OpenSubsonic: "explicit", "clean" or blank; some servers abbreviate to "e" / "c".
             explicit = o.string("explicitStatus")?.lowercase() in setOf("explicit", "e"),
+            replayGain = replayGain(o["replayGain"] as? JsonObject),
         )
     }
 
@@ -284,6 +286,18 @@ object Subsonic {
             is JsonArray -> v
             is JsonObject -> listOf(v)
             else -> emptyList()
+        }
+
+    /** OpenSubsonic's `replayGain` object; null when it has no gain. */
+    private fun replayGain(o: JsonObject?): ReplayGainInfo? =
+        o
+            ?.let { ReplayGainInfo.of(it.float("trackGain"), it.float("albumGain"), it.float("trackPeak"), it.float("albumPeak")) }
+            ?.takeUnless { it.isEmpty }
+
+    private fun JsonObject.float(key: String): Float? =
+        (this[key] as? JsonPrimitive)?.let {
+            it.floatOrNull
+                ?: it.contentOrNull?.toFloatOrNull()
         }
 
     private fun JsonObject.string(key: String): String? = (this[key] as? JsonPrimitive)?.contentOrNull

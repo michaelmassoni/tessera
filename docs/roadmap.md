@@ -50,8 +50,8 @@ Researched at the maintainer's request; nothing here is agreed yet.
 
 | App | Item | Feasible? | Notes |
 |-----|------|-----------|-------|
-| Music | Equalizer | Yes | `android.media.audiofx.Equalizer` (and `DynamicsProcessing` for bass) on ExoPlayer's audio session: presets plus a band editor under Settings > Playback. Doesn't apply while casting. About one session. |
-| Music | ReplayGain | Yes | Reads the `REPLAYGAIN_TRACK/ALBUM_GAIN` tags (OpenSubsonic's `replayGain` for server songs) and sets the volume per song: Off, Track, Album. About one session. |
+| Music | Equalizer | Building (0.17, started 2026-12-16) | `DynamicsProcessing` on ExoPlayer's audio session: ten bands the same on every phone, presets, a limiter; Settings > Equalizer. Doesn't apply while casting. Spec: docs/music.md. |
+| Music | ReplayGain | Building (0.17, started 2026-12-16) | Tags or OpenSubsonic's `replayGain`, applied by an audio processor in ExoPlayer's sink so the gain changes exactly at the song boundary (gapless too): Off, Track, Album under Settings > Playback. Spec: docs/music.md. |
 | Phone | Voicemail button | Yes | Long press 1 calls voicemail (`TelephonyManager.getVoiceMailNumber`). Small. |
 | Phone | Visual voicemail | Maybe | `VisualVoicemailService` plus an OMTP IMAP client; only if the maintainer's carrier offers OMTP visual voicemail (check whether Google's Phone app shows a voicemail tab on that SIM). Needs network access. Several sessions, all testing on the phone. |
 | Phone | Call screening (rules) | Yes | `CallScreeningService`: silence or decline unknown numbers, numbers not in Contacts, hidden numbers, or a prefix list, with a notification and an optional SMS reply. |

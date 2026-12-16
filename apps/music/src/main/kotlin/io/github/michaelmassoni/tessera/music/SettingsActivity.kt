@@ -32,11 +32,13 @@ import io.github.michaelmassoni.tessera.core.settings.SettingsCategory
 import io.github.michaelmassoni.tessera.core.settings.SwitchSetting
 import io.github.michaelmassoni.tessera.core.settings.TesseraSettingsActivity
 import io.github.michaelmassoni.tessera.core.settings.rememberLocalNetworkAccess
+import io.github.michaelmassoni.tessera.music.audio.EqualizerEffect
 import io.github.michaelmassoni.tessera.music.data.DownloadStore
 import io.github.michaelmassoni.tessera.music.data.Downloads
 import io.github.michaelmassoni.tessera.music.data.LyricsRepository
 import io.github.michaelmassoni.tessera.music.data.MusicSettings
 import io.github.michaelmassoni.tessera.music.engine.ConnectionResult
+import io.github.michaelmassoni.tessera.music.engine.Equalizer
 import io.github.michaelmassoni.tessera.music.engine.ServerAccount
 import io.github.michaelmassoni.tessera.music.engine.ServerProblem
 import io.github.michaelmassoni.tessera.music.server.MusicSource
@@ -44,8 +46,12 @@ import io.github.michaelmassoni.tessera.music.server.ServerPlayback
 import io.github.michaelmassoni.tessera.music.server.ServerStore
 import io.github.michaelmassoni.tessera.music.server.StreamQuality
 import io.github.michaelmassoni.tessera.music.server.signIn
+import io.github.michaelmassoni.tessera.music.ui.EqualizerSettings
+import io.github.michaelmassoni.tessera.music.ui.PlaybackSettings
 import io.github.michaelmassoni.tessera.music.ui.ServerSignInFields
 import io.github.michaelmassoni.tessera.music.ui.SignInFields
+import io.github.michaelmassoni.tessera.music.ui.label
+import io.github.michaelmassoni.tessera.music.ui.replayGainSummary
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -71,6 +77,10 @@ class SettingsActivity : TesseraSettingsActivity() {
         var quality by remember { mutableStateOf(store.quality) }
         val settings = remember { MusicSettings(context) }
         var online by remember { mutableStateOf(settings.onlineLyrics) }
+        var replayGain by remember { mutableStateOf(settings.replayGain) }
+        var eqOn by remember { mutableStateOf(settings.equalizerOn) }
+        var eqPreset by remember { mutableStateOf(settings.equalizerPreset) }
+        var eqCustom by remember { mutableStateOf(settings.equalizerCustom) }
         val sourceSummary =
             when (source) {
                 MusicSource.Local -> {
@@ -109,6 +119,47 @@ class SettingsActivity : TesseraSettingsActivity() {
                 ) { DownloadsPage() }
             } else {
                 null
+            },
+            SettingsCategory(
+                key = "playback",
+                title = stringResource(R.string.settings_playback),
+                icon = DesignR.drawable.ic_volume_up,
+                summary = replayGainSummary(replayGain),
+            ) {
+                PlaybackSettings(mode = replayGain, onMode = {
+                    settings.replayGain = it
+                    replayGain = it
+                })
+            },
+            SettingsCategory(
+                key = "equalizer",
+                title = stringResource(R.string.equalizer),
+                icon = DesignR.drawable.ic_tune,
+                summary = if (eqOn) eqPreset.label() else stringResource(R.string.equalizer_off),
+            ) {
+                val levels = Equalizer.levels(eqPreset, eqCustom)
+                EqualizerSettings(
+                    available = EqualizerEffect.available,
+                    on = eqOn,
+                    preset = eqPreset,
+                    levels = levels,
+                    onOn = {
+                        settings.equalizerOn = it
+                        eqOn = it
+                    },
+                    onPreset = {
+                        settings.equalizerPreset = it
+                        eqPreset = it
+                    },
+                    // Moving a band makes the curve heard the custom one.
+                    onBand = { band, db ->
+                        val custom = Equalizer.withBand(levels, band, db)
+                        settings.equalizerCustom = custom
+                        settings.equalizerPreset = Equalizer.Preset.Custom
+                        eqCustom = custom
+                        eqPreset = Equalizer.Preset.Custom
+                    },
+                )
             },
             SettingsCategory(
                 key = "lyrics",
