@@ -7,9 +7,10 @@ record. Strike items through when they ship, with the version.
 ## Where things stand (2026-12-16)
 
 Every P1 and P2 from the 2026-11-26 review has shipped. Since 2026-11-29 the maintainer has used the
-apps daily on their Pixel and bugs have been fixed as they were reported (no open GitHub issues). What
-stands between most apps and 1.0 is now outside the code: final icons, the `androidx.pdf` decision,
-and the hand accessibility pass. F-Droid submission is separate from 1.0 (decided 2026-12-16).
+apps daily on their Pixel and bugs have been fixed as they were reported (no open GitHub issues). On
+2026-12-16 the maintainer shipped all 19 apps as **1.0.0** together, with the final hand-drawn icons
+(Light by default). The remaining checks below (phone, hand accessibility pass) carry on as
+follow-ups. F-Droid submission is separate from 1.0 (about 2027-02-19).
 
 Shipped since the last update (2026-11-29):
 
@@ -28,12 +29,11 @@ receiving. No issues.
 
 ## Next, in this order
 
-1. **Decide `androidx.pdf` for Files.** Still `1.0.0-beta01` on 2026-12-16 (no beta02, RC or
-   stable since 2026-08-26). Either accept the beta for Files 1.0 in `decisions.md`, or ship Files
-   last and hope for stable.
+1. **`androidx.pdf` for Files:** Files 1.0 ships on `1.0.0-beta01` (accepted 2026-12-16). Move to
+   stable when it comes.
 2. **Real-phone checks still open:** Phone call waiting, Bluetooth and proximity; the Podcasts widget
    on a home screen.
-3. **Hand accessibility pass:** TalkBack order and 200% font, wave 1 apps first.
+3. **Hand accessibility pass:** TalkBack order and 200% font, on every app.
 4. **Under consideration (2026-12-16), see below:** Music equalizer and ReplayGain, Phone voicemail
    and call screening, Recorder transcription.
 5. **New apps:** Health's next item is the widget (`docs/health.md`, "Roadmap after 0.1"). Wallet's
@@ -95,9 +95,9 @@ many. P3 is nice to have.
 | Accessibility audit | Partly | TalkBack quick actions done (#147). Every preview is checked by Google's Accessibility Test Framework (`core:testing`); findings fail the build since 2026-11-29 (#190). Still to do: TalkBack order and 200% font by hand on the phone. |
 | material3 | ✅ 1.5.0 stable (2026-11-26) | |
 | Compose 1.13 (BOM 2026.11.01) | ✅ 2026-11-26 | compileSdk 37.1. F-Droid recipes need `platforms;android-37.1`. |
-| `androidx.pdf` `1.0.0-beta01` (Files) | Pre-release | Checked 2026-12-16: still the newest (released 2026-08-26). Decide: accept for Files 1.0 or wait. |
-| Final icons | Delivered 2026-12-16, in the apps for review | `scripts/launcher-icons.sh` turns each glyph into the Colour, Light, Dark and monochrome icons. Traced from the artist's PNGs (the brief asked for SVGs). |
-| Performance on a device | Not measured | The 2026-11-22 scan was by reading code. Check cold start and scrolling in Gallery and Music with real libraries before 1.0. |
+| `androidx.pdf` `1.0.0-beta01` (Files) | Accepted for 1.0 (2026-12-16) | Still the newest on 2026-12-16 (released 2026-08-26). Move to stable when it comes. |
+| ~~Final icons~~ | ✅ 1.0.0 (2026-12-16) | `scripts/launcher-icons.sh` turns each glyph into the Colour, Light, Dark and monochrome icons. Traced from the artist's PNGs (the brief asked for SVGs). |
+| Performance on a device | Not measured | The 2026-11-22 scan was by reading code. Check cold start and scrolling in Gallery and Music with real libraries. |
 | Baseline profiles | On hold | Decided 2026-11-27. |
 | F-Droid submission | Ready, waiting | About 2027-02-19 (see above). Not part of 1.0. |
 | ~~StrictMode in debug builds~~ | ✅ | `core:settings`. |
@@ -106,39 +106,34 @@ many. P3 is nice to have.
 
 ## Apps
 
-Current versions on 2026-12-16: Authenticator 0.1.2, Calculator 0.4.3, Calendar 0.12.0, Clock 0.11.1,
-Contacts 0.7.1, Feeds 0.5.0, Files 0.8.5, Gallery 0.10.0, Health 0.1.2, Messages 0.11.1,
-Music 0.16.0, Notes 0.7.1, Phone 0.11.2, Podcasts 0.6.1, Recorder 0.3.1, Sports 0.7.0, Tasks 0.6.3,
-Wallet 0.2.1, Weather 0.8.6.
+Current versions on 2026-12-16: every app is 1.0.0.
 
-| App | State | Still to do before 1.0 |
+| App | State at 1.0 | Still to do |
 |-----|-------|------------------------|
-| Calculator | Complete for its spec | Icon |
-| Clock | Complete; naps (0.11) | Icon |
-| Weather | Complete for its spec. Radar stays out (no free source). | Icon |
-| Sports | Complete; box score (0.7). WNBL has no source. | Icon |
-| Recorder | Trim (0.3), transcription with whisper.cpp (0.4) | Icon; transcription on the maintainer's Pixel (arm64 speed) |
-| Tasks | Complete for daily and medication use | Icon |
-| Music | Genres, offline downloads, Test connection (0.16) | Icon. Equalizer and ReplayGain under consideration. |
-| Calendar | Search (0.10), default calendar (0.12) | Icon |
-| Files | Background copies, zip, bookmarks, archives (0.8) | Icon; `androidx.pdf` decision |
-| Podcasts | Widget (0.6), new-episode notifications | Icon; widget on a real home screen |
-| Feeds | Swipe between articles (0.4), Test connection (0.5) | Icon |
-| Notes | Links, colours, reminders, images (0.7) | Icon |
-| Contacts | Photos, merge, QR (0.7) | Icon |
-| Gallery | Search, drag to select, motion photos, video trimming, Pixel Camera thumbnail (0.10). Checked on the phone 2026-12-16. | Icon |
-| Messages | Search, links, delivery reports (0.11). MMS checked on the phone 2026-12-16. RCS is out of scope (no open API). | Icon |
-| Phone | Recents search, dual SIM, swipe to answer (0.11) | Icon; call waiting, Bluetooth, proximity on the phone. Voicemail button and call screening under consideration. |
+| Calculator | Complete for its spec | |
+| Clock | Complete; naps (0.11) | |
+| Weather | Complete for its spec. Radar stays out (no free source). | |
+| Sports | Complete; box score (0.7). WNBL has no source. | |
+| Recorder | Trim (0.3), transcription with whisper.cpp (0.4) | Transcription on the maintainer's Pixel (arm64 speed) |
+| Tasks | Complete for daily and medication use | |
+| Music | Genres, offline downloads, Test connection (0.16), equalizer and ReplayGain (0.17) | |
+| Calendar | Search (0.10), default calendar (0.12) | |
+| Files | Background copies, zip, bookmarks, archives (0.8) | Stable `androidx.pdf` when it comes |
+| Podcasts | Widget (0.6), new-episode notifications | Widget on a real home screen |
+| Feeds | Swipe between articles (0.4), Test connection (0.5) | |
+| Notes | Links, colours, reminders, images (0.7) | |
+| Contacts | Photos, merge, QR (0.7) | |
+| Gallery | Search, drag to select, motion photos, video trimming, Pixel Camera thumbnail (0.10). Checked on the phone 2026-12-16. | |
+| Messages | Search, links, delivery reports (0.11). MMS checked on the phone 2026-12-16. RCS is out of scope (no open API). | |
+| Phone | Recents search, dual SIM, swipe to answer (0.11) | Call waiting, Bluetooth, proximity on the phone. Voicemail button and call screening under consideration. |
 | Authenticator | 0.1: codes, imports, app lock, encrypted backup | Test vectors and importer tests; time in daily use |
 | Wallet | 0.2: cards, pictures, logos | Google Wallet importer (needs a Takeout sample) |
 | Health | 0.1: dashboard, steps, habits | Widget, then the spec's "Roadmap after 0.1" |
 
 ## Order
 
-1. `androidx.pdf` decision; remaining phone checks; hand accessibility pass on wave 1.
+1. Remaining phone checks; hand accessibility pass.
 2. Decide the items under consideration, and spec the agreed ones in each app's doc.
 3. Authenticator tests, Health widget.
-4. **1.0 gate:** final icons. F-Droid submission (about 2027-02-19) follows on its own schedule and doesn't hold back a 1.0. Ship in waves: Calculator,
-   Clock, Weather, Sports, Recorder and Tasks first; then Notes, Contacts, Calendar, Files, Feeds,
-   Music, Podcasts, Gallery, Messages, Phone; Authenticator, Wallet and Health when they've had
-   time in use.
+4. ~~**1.0**~~ All 19 apps shipped 1.0.0 together on 2026-12-16, not in waves. F-Droid submission
+   (about 2027-02-19) follows on its own schedule.

@@ -8,8 +8,8 @@ android {
 
     defaultConfig {
         applicationId = "io.github.michaelmassoni.tessera.podcasts"
-        versionCode = 13
-        versionName = "0.6.1"
+        versionCode = 14
+        versionName = "1.0.0"
     }
 }
 

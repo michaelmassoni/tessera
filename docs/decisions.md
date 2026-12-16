@@ -4,6 +4,14 @@ Newest first. Each entry records the date, the decision, the reason and its stat
 entries wait for the maintainer's sign-off. Agreed changes to the founding decisions are recorded
 here.
 
+## 2026-12-16: Every app ships 1.0.0 together (Accepted)
+
+At the maintainer's request, all 19 apps go to 1.0.0 at once with the final icons, instead of the
+waves in `docs/roadmap.md`. The checks still open (Phone call waiting, Bluetooth and proximity on
+the phone, the Podcasts widget on a home screen, the hand TalkBack and 200% font pass) continue
+after 1.0. Files 1.0 ships on `androidx.pdf` `1.0.0-beta01`, accepting the pre-release (see
+2026-11-25); it moves to stable when one comes.
+
 ## 2026-12-16: Light is the default app icon; Custom removed (Accepted)
 
 At the maintainer's request, with the final hand-drawn icons: every app now starts on the
