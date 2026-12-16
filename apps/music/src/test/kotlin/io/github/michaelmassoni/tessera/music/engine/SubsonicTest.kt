@@ -118,6 +118,23 @@ class SubsonicTest {
     }
 
     @Test
+    fun `the server's ReplayGain is read`() {
+        val reply =
+            Subsonic.response(
+                """
+                {"subsonic-response":{"status":"ok","album":{"song":[
+                  {"id":"a","replayGain":{"trackGain":-7.5,"albumGain":-6.2,"trackPeak":0.98,"albumPeak":1.0}},
+                  {"id":"b","replayGain":{}},
+                  {"id":"c"}
+                ]}}}
+                """.trimIndent(),
+            )
+        val gains = Subsonic.albumSongs(reply).map { it.replayGain }
+        assertEquals(ReplayGainInfo(-7.5f, -6.2f, 0.98f, 1.0f), gains[0])
+        assertEquals(listOf(null, null), gains.drop(1))
+    }
+
+    @Test
     fun `a single result object is a list of one`() {
         val reply = Subsonic.response("""{"subsonic-response":{"status":"ok","album":{"song":{"id":"x","title":"Only"}}}}""")
         assertEquals(listOf("Only"), Subsonic.albumSongs(reply).map { it.title })

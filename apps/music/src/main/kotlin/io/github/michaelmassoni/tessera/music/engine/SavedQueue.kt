@@ -15,6 +15,8 @@ data class SavedItem(
     val albumId: Long = 0,
     /** A server song's cover art id. */
     val art: String? = null,
+    /** A server song's ReplayGain, which the server measured (local songs' come from their tags). */
+    val gain: ReplayGainInfo? = null,
 )
 
 /** The queue and where playback was, kept across the app being closed. */

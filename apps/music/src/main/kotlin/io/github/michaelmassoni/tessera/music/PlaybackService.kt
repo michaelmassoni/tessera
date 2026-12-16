@@ -2,6 +2,7 @@ package io.github.michaelmassoni.tessera.music
 
 import android.app.PendingIntent
 import android.content.Intent
+import android.content.SharedPreferences
 import android.os.Bundle
 import androidx.annotation.OptIn
 import androidx.core.net.toUri
@@ -33,6 +34,9 @@ import io.github.michaelmassoni.tessera.core.cast.Cast
 import io.github.michaelmassoni.tessera.core.cast.CastContent
 import io.github.michaelmassoni.tessera.core.cast.CastMedia
 import io.github.michaelmassoni.tessera.core.cast.RemotePlayer
+import io.github.michaelmassoni.tessera.music.audio.EqualizerEffect
+import io.github.michaelmassoni.tessera.music.audio.MusicRenderers
+import io.github.michaelmassoni.tessera.music.audio.ReplayGainProcessor
 import io.github.michaelmassoni.tessera.music.data.LibraryLoader
 import io.github.michaelmassoni.tessera.music.data.LikeStore
 import io.github.michaelmassoni.tessera.music.data.MusicSettings
@@ -41,6 +45,7 @@ import io.github.michaelmassoni.tessera.music.engine.BrowseTree
 import io.github.michaelmassoni.tessera.music.engine.Library
 import io.github.michaelmassoni.tessera.music.engine.PlayingFrom
 import io.github.michaelmassoni.tessera.music.engine.QueueOrder
+import io.github.michaelmassoni.tessera.music.engine.ReplayGainInfo
 import io.github.michaelmassoni.tessera.music.engine.SavedItem
 import io.github.michaelmassoni.tessera.music.engine.SavedQueue
 import io.github.michaelmassoni.tessera.music.engine.Song
@@ -86,13 +91,23 @@ class PlaybackService : MediaLibraryService() {
     private lateinit var exo: ExoPlayer
     private var remote: RemotePlayer? = null
 
+    // ReplayGain and the equalizer (docs/music.md, Equalizer and ReplayGain), following the settings.
+    private val settings by lazy { MusicSettings(this) }
+
+    @OptIn(UnstableApi::class)
+    private lateinit var replayGain: ReplayGainProcessor
+    private val equalizer = EqualizerEffect()
+    private var soundListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
+
     // The media source factory and bitmap loader are unstable in Media3 1.x, but the documented way to stream through a cache.
+    // So are custom renderers and audio processors, the way to apply ReplayGain at the song boundary.
     @OptIn(UnstableApi::class)
     override fun onCreate() {
         super.onCreate()
+        replayGain = ReplayGainProcessor { window -> replayGain(window.mediaItem.mediaMetadata.extras) }
         val player =
             ExoPlayer
-                .Builder(this)
+                .Builder(this, MusicRenderers(this, replayGain))
                 .setAudioAttributes(
                     AudioAttributes
                         .Builder()
@@ -106,6 +121,14 @@ class PlaybackService : MediaLibraryService() {
                 .build()
         // Shuffle reorders the queue itself (see [reorderForShuffle]), so the player keeps to the queue order.
         player.setShuffleOrder(ShuffleOrder.UnshuffledShuffleOrder(0))
+        equalizer.attach(player.audioSessionId)
+        player.addListener(
+            object : Player.Listener {
+                override fun onAudioSessionIdChanged(audioSessionId: Int) = equalizer.attach(audioSessionId)
+            },
+        )
+        applySound()
+        soundListener = settings.onSoundChange(::applySound)
         session =
             MediaLibrarySession
                 .Builder(this, player, Callback())
@@ -219,6 +242,13 @@ class PlaybackService : MediaLibraryService() {
         updateButtons(session.player)
     }
 
+    /** Puts the ReplayGain and equalizer settings into effect, at once for the song playing. */
+    @OptIn(UnstableApi::class)
+    private fun applySound() {
+        replayGain.mode = settings.replayGain
+        equalizer.set(settings.equalizerOn, settings.equalizerLevels)
+    }
+
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = session
 
     /** Stop when the user swipes the app away while nothing is playing. */
@@ -234,6 +264,8 @@ class PlaybackService : MediaLibraryService() {
         session?.run {
             saveQueue(player)
             remote?.release()
+            equalizer.release()
+            soundListener?.let(settings::stopListening)
             exo.release()
             release()
         }
@@ -401,6 +433,7 @@ class PlaybackService : MediaLibraryService() {
                     album = m.albumTitle?.toString().orEmpty(),
                     albumId = m.extras?.getLong(EXTRA_ALBUM_ID) ?: 0,
                     art = m.extras?.getString(EXTRA_ART),
+                    gain = replayGain(m.extras),
                 )
             }
         if (items.isEmpty()) return null
@@ -550,7 +583,10 @@ class PlaybackService : MediaLibraryService() {
      */
     @OptIn(UnstableApi::class)
     private fun queueItems(queue: BrowseTree.Queue): MediaItemsWithStartPosition {
-        val items = queue.songs.map { s -> mediaItem(SavedItem(s.id.toString(), s.uri, s.title, s.artist, s.album, s.albumId, s.art)) }
+        val items =
+            queue.songs.map { s ->
+                mediaItem(SavedItem(s.id.toString(), s.uri, s.title, s.artist, s.album, s.albumId, s.art, s.replayGain))
+            }
         val player = session?.player
         player?.playlistMetadata = playlistMetadata(queue.from)
         if (queue.shuffle) {
@@ -748,6 +784,17 @@ class PlaybackService : MediaLibraryService() {
 
         private const val EXTRA_FROM_KIND = "from_kind"
         private const val EXTRA_FROM_ID = "from_id"
+        private const val EXTRA_GAIN = "replay_gain"
+
+        private fun Float?.orNaN() = this ?: Float.NaN
+
+        /** A server song's ReplayGain, carried in its media item (NaN for a value it lacks). */
+        fun replayGain(extras: Bundle?): ReplayGainInfo? =
+            extras
+                ?.getFloatArray(EXTRA_GAIN)
+                ?.takeIf { it.size == 4 }
+                ?.let { ReplayGainInfo.of(it[0], it[1], it[2], it[3]) }
+                ?.takeUnless { it.isEmpty }
 
         /** "Playing from" travels as the queue's (playlist) metadata, which every controller sees. */
         fun playlistMetadata(from: PlayingFrom?): MediaMetadata =
@@ -792,6 +839,12 @@ class PlaybackService : MediaLibraryService() {
                             Bundle().apply {
                                 putLong(EXTRA_ALBUM_ID, item.albumId)
                                 item.art?.let { putString(EXTRA_ART, it) }
+                                item.gain?.let { g ->
+                                    putFloatArray(
+                                        EXTRA_GAIN,
+                                        floatArrayOf(g.trackGain.orNaN(), g.albumGain.orNaN(), g.trackPeak.orNaN(), g.albumPeak.orNaN()),
+                                    )
+                                }
                             },
                         ).apply { item.art?.let { setArtworkUri(ArtProvider.uri(it)) } }
                         .build(),
