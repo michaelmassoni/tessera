@@ -1,5 +1,6 @@
 package io.github.michaelmassoni.tessera.music.audio
 
+import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.Timeline
 import androidx.media3.common.audio.AudioProcessor.AudioFormat
@@ -20,7 +21,7 @@ import kotlin.math.roundToInt
  * A song's values come from its media item (a server's, see [fromItem]) and its file's tags, which
  * [TagReadingAudioRenderer] notes with [noteTags] just before the song's audio reaches the sink.
  */
-@UnstableApi
+@OptIn(UnstableApi::class)
 class ReplayGainProcessor(
     private val fromItem: (Timeline.Window) -> ReplayGainInfo?,
 ) : BaseAudioProcessor() {

@@ -94,7 +94,6 @@ class PlaybackService : MediaLibraryService() {
     // ReplayGain and the equalizer (docs/music.md, Equalizer and ReplayGain), following the settings.
     private val settings by lazy { MusicSettings(this) }
 
-    @OptIn(UnstableApi::class)
     private lateinit var replayGain: ReplayGainProcessor
     private val equalizer = EqualizerEffect()
     private var soundListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
