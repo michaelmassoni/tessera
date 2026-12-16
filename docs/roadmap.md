@@ -52,9 +52,9 @@ Researched at the maintainer's request; nothing here is agreed yet.
 |-----|------|-----------|-------|
 | Music | Equalizer | Building (0.17, started 2026-12-16) | `DynamicsProcessing` on ExoPlayer's audio session: ten bands the same on every phone, presets, a limiter; Settings > Equalizer. Doesn't apply while casting. Spec: docs/music.md. |
 | Music | ReplayGain | Building (0.17, started 2026-12-16) | Tags or OpenSubsonic's `replayGain`, applied by an audio processor in ExoPlayer's sink so the gain changes exactly at the song boundary (gapless too): Off, Track, Album under Settings > Playback. Spec: docs/music.md. |
-| Phone | Voicemail button | Yes | Long press 1 calls voicemail (`TelephonyManager.getVoiceMailNumber`). Small. |
+| Phone | Voicemail button | Built (1.0, 2026-12-16) | Long press 1 on an empty keypad calls voicemail (`voicemail:` through Telecom). |
 | Phone | Visual voicemail | Maybe | `VisualVoicemailService` plus an OMTP IMAP client; only if the maintainer's carrier offers OMTP visual voicemail (check whether Google's Phone app shows a voicemail tab on that SIM). Needs network access. Several sessions, all testing on the phone. |
-| Phone | Call screening (rules) | Yes | `CallScreeningService`: silence or decline unknown numbers, numbers not in Contacts, hidden numbers, or a prefix list, with a notification and an optional SMS reply. |
+| Phone | Call screening (rules) | Built (1.0, 2026-12-16) | `CallScreeningService` while default: Ring, Silence or Decline for numbers not in Contacts, hidden numbers and reported spam; repeat callers within 15 minutes ring; a notification for each declined call. A prefix list and an SMS reply are not built. Still to check on the Pixel: a real screened call. |
 | Phone | Google-style Call Screen, Hold for Me, call recording | No | All need the call's audio, which Android gives only to privileged system apps (`CAPTURE_AUDIO_OUTPUT`). |
 | Recorder | Transcription | Built (0.4, 2026-12-16) | whisper.cpp from source, base.en model (57 MB) downloaded once when turned on. Spec: docs/recorder.md; decision 2026-12-16. Still to check on the Pixel: speed on arm64. |
 
@@ -125,7 +125,7 @@ Current versions on 2026-12-16: every app is 1.0.0.
 | Contacts | Photos, merge, QR (0.7) | |
 | Gallery | Search, drag to select, motion photos, video trimming, Pixel Camera thumbnail (0.10). Checked on the phone 2026-12-16. | |
 | Messages | Search, links, delivery reports (0.11). MMS checked on the phone 2026-12-16. RCS is out of scope (no open API). | |
-| Phone | Recents search, dual SIM, swipe to answer (0.11) | Call waiting, Bluetooth, proximity on the phone. Voicemail button and call screening under consideration. |
+| Phone | Recents search, dual SIM, swipe to answer (0.11); call screening and voicemail on long press 1 (1.0) | Call waiting, Bluetooth, proximity on the phone. A real screened call on the phone. |
 | Authenticator | 0.1: codes, imports, app lock, encrypted backup | Test vectors and importer tests; time in daily use |
 | Wallet | 0.2: cards, pictures, logos | Google Wallet importer (needs a Takeout sample) |
 | Health | 0.1: dashboard, steps, habits | Widget, then the spec's "Roadmap after 0.1" |

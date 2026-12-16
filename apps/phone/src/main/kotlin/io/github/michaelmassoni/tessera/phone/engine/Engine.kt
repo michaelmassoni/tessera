@@ -22,6 +22,9 @@ object Dialpad {
 
     fun letters(key: String): String = letters[key].orEmpty()
 
+    /** A long press on it calls voicemail, on an empty keypad. */
+    const val VOICEMAIL_KEY = "1"
+
     /** What a long press types: + for 0, otherwise the key itself. */
     fun longPress(key: String): String = if (key == "0") "+" else key
 

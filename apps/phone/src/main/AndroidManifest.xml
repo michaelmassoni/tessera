@@ -41,6 +41,16 @@
             </intent-filter>
         </activity>
 
+        <!-- Call screening (docs/phone.md): Telecom binds the default phone app's screening service. -->
+        <service
+            android:name=".call.ScreeningService"
+            android:exported="true"
+            android:permission="android.permission.BIND_SCREENING_SERVICE">
+            <intent-filter>
+                <action android:name="android.telecom.CallScreeningService" />
+            </intent-filter>
+        </service>
+
         <activity
             android:name=".call.InCallActivity"
             android:excludeFromRecents="true"

@@ -140,6 +140,22 @@ class PhoneRepository(
         )
     }
 
+    /**
+     * Numbers that called since [sinceMs] (any outcome: answered, missed, declined), for call
+     * screening's repeat callers. Raw, as the call log has them.
+     */
+    fun callersSince(sinceMs: Long): List<String> =
+        runCatching {
+            resolver
+                .query(
+                    CallLog.Calls.CONTENT_URI,
+                    arrayOf(CallLog.Calls.NUMBER),
+                    "${CallLog.Calls.DATE} > ? AND ${CallLog.Calls.TYPE} != ?",
+                    arrayOf(sinceMs.toString(), CallLog.Calls.OUTGOING_TYPE.toString()),
+                    null,
+                )?.use { c -> buildList { while (c.moveToNext()) c.getString(0)?.let(::add) } }
+        }.getOrNull().orEmpty()
+
     /** The contact name for [number], if any (used for incoming calls). */
     fun nameFor(number: String): Pair<String, String?>? {
         if (number.isBlank()) return null
@@ -161,7 +177,8 @@ class PhoneRepository(
 
 /**
  * Numbers reported as spam (E.164), on this phone only: they're labelled "Suspected spam" in
- * Recents and when they call, never blocked or silenced. Included in Tessera backups.
+ * Recents and when they call. They ring unless Settings > Call screening says otherwise (1.0).
+ * Included in Tessera backups.
  */
 class SpamReports(
     context: android.content.Context,
