@@ -6,10 +6,9 @@ Package `io.github.michaelmassoni.tessera.recorder`. Status: v0.1 (2026-11-23).
 
 A voice recorder in the spirit of Pixel Recorder: one big button to start, a live waveform while
 it records, and a list of recordings to play back, rename, share and delete. Recording carries on
-with the screen off or in another app. Fully offline: no network permission.
+with the screen off or in another app. Offline: the one network use is the speech model download for transcription (0.4), when asked for.
 
-Out of scope for v0.1: transcription (it would need a large on-device speech model, such as
-whisper.cpp; possible later), cutting out the middle (trimming came in 0.3), noise reduction, recording calls (Android
+Out of scope for v0.1: transcription (came in 0.4, below), cutting out the middle (trimming came in 0.3), noise reduction, recording calls (Android
 doesn't allow it), widgets.
 
 ## Where recordings live
@@ -79,7 +78,7 @@ recording notification; optional); restore.
 | `POST_NOTIFICATIONS` | The notification while recording (Android requires one for the service) |
 | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MICROPHONE` | Keep recording with the screen off or in another app |
 
-No storage permission (MediaStore lets the app manage its own files), no network.
+No storage permission (MediaStore lets the app manage its own files), no network (until 0.4: transcription downloads its speech model once, below).
 
 ## Engine (pure Kotlin, unit tested)
 
@@ -117,3 +116,83 @@ reloads a replaced recording (its size changed).
 
 **0.3.1:** the trim handles are kept out of Android's back gesture, so a handle at the screen's edge
 can be dragged inwards.
+
+## Transcription (0.4)
+
+Agreed with the maintainer on 2026-12-16 (docs/decisions.md): recordings are transcribed on the
+phone with [whisper.cpp](https://github.com/ggml-org/whisper.cpp) (MIT), built from source. Audio
+never leaves the phone. The speech model is downloaded once, when transcription is turned on; that
+download is Recorder's only network use.
+
+### Turning it on
+
+- **Settings > Transcription:** "Transcribe recordings", off by default. Turning it on asks first:
+  "Download the speech model? 57 MB, once, from Hugging Face. Transcription then runs on this
+  phone, and recordings never leave it." **Download** / **Cancel**.
+- The download runs in a foreground service with a progress notification ("Downloading the speech
+  model · 40%", Cancel), and the Settings row shows the same progress. It resumes where it stopped
+  (HTTP range), and the finished file must match the pinned SHA-256 before it's used; a mismatch is
+  deleted and the row says "Download failed. Try again".
+- The model: `ggml-base.en-q5_1.bin` (59,721,011 bytes) at a pinned Hugging Face revision
+  (`SpeechModel`). English only: other languages come out as poor English.
+- **Remove speech model** frees the space and turns transcription off.
+- A phone whose CPU has no build of the library (32-bit ARM, x86) shows "Transcription isn't
+  available on this phone" instead of the switch.
+
+### When recordings are transcribed
+
+- With transcription on, a recording is transcribed after Stop, in the background. Older
+  recordings, and any made while it was off, have a **Transcribe** button in the player.
+- One at a time, in a foreground service (`mediaProcessing` on Android 15+, `dataSync` before),
+  queued in order. Notification: "Transcribing Recording 23 Nov 10.42 · 40%", with Cancel.
+- If Android won't let the service start (the app was in the background when a recording stopped
+  from the notification), the recording stays queued and starts the next time the app opens.
+- If the app is killed mid-way, the partial result is thrown away and the recording is queued again.
+
+### How (`engine`, unit tested where it's plain Kotlin)
+
+- `AudioDecoder` (MediaExtractor and MediaCodec) decodes the recording to 16-bit PCM, mixes it down
+  to mono and `Resampler` brings it to 16 kHz, Whisper's rate.
+- Audio goes to Whisper in pieces of about five minutes (memory stays near 20 MB however long the
+  recording is). `Chunks` cuts each piece at the quietest moment of the last 20 seconds before
+  the five-minute mark, so a word is rarely cut in half. Whisper's state carries over between
+  pieces, so the text before is the context for the next.
+- Four threads; greedy decoding; timestamps per segment.
+- Speed depends on the phone; on a recent Pixel it should run several times faster than real time.
+
+### Where transcripts live
+
+Beside the waveform, in the app's own storage: `transcripts/<id>.tsv`, one segment a line: start ms,
+end ms and the text, tab-separated (`Transcript`). Like waveforms, they're not in Tessera backups.
+Trim cuts and shifts the transcript with the audio (`Transcript.trim`); a segment that straddles a
+cut is kept, clipped to it. A recording that's trashed keeps its transcript until it's deleted for
+good.
+
+### In the player
+
+- Under the controls, a **Transcript** section:
+  - None yet: **Transcribe** (or, without the model, "Turn on transcription in Settings", which opens
+    it).
+  - Queued or running: "Transcribing · 40%" with a progress bar and **Cancel**.
+  - Done: the segments, each with its start time. The segment being played is highlighted; tap one
+    to play from there. An empty result says "No speech found".
+- The top bar's menu adds **Copy transcript**, **Share transcript** (plain text, a paragraph after
+  each pause of over 1.5 s) and **Transcribe again**.
+
+### In the list
+
+Search matches transcripts as well as titles. A recording matched by its transcript shows the
+matching words under its title.
+
+### Accessibility
+
+Each segment is one TalkBack item: "1:05, <text>", with the click label "Play from 1:05". Progress
+is announced at 25% steps, not every percent.
+
+### Permissions added
+
+| Permission | Why |
+|------------|-----|
+| `INTERNET` | The one-off model download, only after the person asks for it |
+| `FOREGROUND_SERVICE_DATA_SYNC` | The model download, and transcribing before Android 15 |
+| `FOREGROUND_SERVICE_MEDIA_PROCESSING` | Transcribing (Android 15+) |

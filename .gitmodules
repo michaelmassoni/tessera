@@ -1,0 +1,3 @@
+[submodule "apps/recorder/src/main/cpp/whisper.cpp"]
+	path = apps/recorder/src/main/cpp/whisper.cpp
+	url = https://github.com/ggml-org/whisper.cpp

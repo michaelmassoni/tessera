@@ -6,6 +6,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -28,6 +29,8 @@ import io.github.michaelmassoni.tessera.recorder.MainActivity
 import io.github.michaelmassoni.tessera.recorder.R
 import io.github.michaelmassoni.tessera.recorder.data.Quality
 import io.github.michaelmassoni.tessera.recorder.data.Recordings
+import io.github.michaelmassoni.tessera.recorder.data.SpeechModel
+import io.github.michaelmassoni.tessera.recorder.data.Transcription
 import io.github.michaelmassoni.tessera.recorder.engine.Durations
 import io.github.michaelmassoni.tessera.recorder.engine.Names
 import io.github.michaelmassoni.tessera.recorder.engine.RecorderState
@@ -214,6 +217,10 @@ class RecordingService : Service() {
                 if (save && wrote) {
                     recordings.publish(target, levels.build())
                     _saved.tryEmit(Saved(target, reason))
+                    // While this service is still in the foreground, so Android lets the next one start.
+                    if (Transcription.enabled(this@RecordingService) && SpeechModel(this@RecordingService).installed) {
+                        SpeechService.transcribe(this@RecordingService, ContentUris.parseId(target))
+                    }
                 } else {
                     recordings.delete(target)
                 }

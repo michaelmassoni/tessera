@@ -2,9 +2,12 @@ package io.github.michaelmassoni.tessera.recorder.ui
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -14,6 +17,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
@@ -56,6 +61,7 @@ import io.github.michaelmassoni.tessera.core.design.R as DesignR
 internal fun PlayerScreen(
     recording: Recording,
     waveform: Waveform?,
+    transcript: TranscriptState,
     playback: Playback,
     controls: PlaybackControls,
     actions: RecorderActions,
@@ -64,6 +70,7 @@ internal fun PlayerScreen(
     snackbar: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     var renaming by rememberSaveable { mutableStateOf(false) }
+    var menu by remember { mutableStateOf(false) }
     var trimming by rememberSaveable { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     val duration = playback.durationMs.takeIf { it > 0 } ?: recording.durationMs
@@ -111,91 +118,104 @@ internal fun PlayerScreen(
                     IconButton(onClick = { actions.delete(listOf(recording)) }) {
                         Icon(painterResource(DesignR.drawable.ic_delete), contentDescription = stringResource(R.string.delete))
                     }
+                    if (transcript is TranscriptState.Done) {
+                        Box {
+                            IconButton(onClick = { menu = true }) {
+                                Icon(
+                                    painterResource(DesignR.drawable.ic_more_vert),
+                                    contentDescription = stringResource(R.string.more_options),
+                                )
+                            }
+                            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                                if (!transcript.transcript.isEmpty) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.copy_transcript)) },
+                                        onClick = {
+                                            menu = false
+                                            actions.copyTranscript(transcript.transcript)
+                                        },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.share_transcript)) },
+                                        onClick = {
+                                            menu = false
+                                            actions.shareTranscript(recording, transcript.transcript)
+                                        },
+                                    )
+                                }
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.transcribe_again)) },
+                                    onClick = {
+                                        menu = false
+                                        actions.transcribe(recording)
+                                    },
+                                )
+                            }
+                        }
+                    }
                 },
             )
         },
     ) { padding ->
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 24.dp),
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.clickable { renaming = true }.padding(vertical = 8.dp),
-            ) {
-                Text(
-                    recording.title,
-                    style = MaterialTheme.typography.headlineMedium,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-                Icon(
-                    painterResource(DesignR.drawable.ic_edit),
-                    contentDescription = stringResource(R.string.rename),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
-            Text(
-                dateLabel(recording.dateMs),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.weight(1f))
-            PlayerWaveform(
-                waveform,
-                progress,
-                onSeek = { controls.seekTo((it * duration).toLong()) },
-                description =
-                    stringResource(
-                        R.string.waveform_description,
-                        Durations.clock(duration),
-                        Durations.clock(playback.positionMs),
-                    ),
-                modifier = Modifier.fillMaxWidth().widthIn(max = 720.dp).height(140.dp),
-            )
-            Row(Modifier.fillMaxWidth().widthIn(max = 720.dp).padding(top = 8.dp)) {
-                Text(Durations.clock(playback.positionMs), style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
-                Text(
-                    Durations.clock(duration),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Spacer(Modifier.weight(1f))
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(24.dp),
-            ) {
-                IconButton(onClick = { controls.skip(-SKIP_MS) }, modifier = Modifier.size(56.dp)) {
-                    Icon(
-                        painterResource(DesignR.drawable.ic_replay_10),
-                        contentDescription = stringResource(R.string.back_10),
-                        modifier = Modifier.size(32.dp),
+        BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
+            val pane = transcript != TranscriptState.Unavailable
+            // Side by side when there's width to spare (landscape, tablets); stacked on a phone.
+            val sideBySide = pane && maxWidth >= 600.dp && maxWidth > maxHeight
+            val transcriptPane =
+                @Composable { paneModifier: Modifier ->
+                    TranscriptPane(
+                        transcript,
+                        playback.positionMs,
+                        playback.playing,
+                        onTranscribe = { actions.transcribe(recording) },
+                        onStop = { actions.stopTranscribing(recording) },
+                        onOpenSettings = actions::openTranscriptionSettings,
+                        onSeek = controls::seekTo,
+                        modifier = paneModifier,
                     )
                 }
-                FilledIconButton(onClick = controls::toggle, modifier = Modifier.size(88.dp)) {
-                    Icon(
-                        painterResource(if (playback.playing) DesignR.drawable.ic_pause_filled else DesignR.drawable.ic_play_arrow_filled),
-                        contentDescription = stringResource(if (playback.playing) R.string.pause else R.string.play),
-                        modifier = Modifier.size(40.dp),
-                    )
+            when {
+                sideBySide -> {
+                    Row(Modifier.fillMaxSize()) {
+                        PlayerControls(
+                            recording,
+                            waveform,
+                            playback,
+                            controls,
+                            duration,
+                            progress,
+                            true,
+                            { renaming = true },
+                            Modifier.weight(1f),
+                        )
+                        transcriptPane(Modifier.weight(1f).fillMaxHeight().padding(end = 16.dp))
+                    }
                 }
-                IconButton(onClick = { controls.skip(SKIP_MS) }, modifier = Modifier.size(56.dp)) {
-                    Icon(
-                        painterResource(DesignR.drawable.ic_forward_10),
-                        contentDescription = stringResource(R.string.forward_10),
-                        modifier = Modifier.size(32.dp),
-                    )
+
+                // A transcript to read gets the room; the controls take only what they need.
+                pane && transcript is TranscriptState.Done -> {
+                    Column(Modifier.fillMaxSize()) {
+                        PlayerControls(recording, waveform, playback, controls, duration, progress, false, { renaming = true })
+                        transcriptPane(Modifier.weight(1f).padding(horizontal = 12.dp))
+                    }
                 }
-            }
-            TextButton(onClick = controls::nextSpeed, modifier = Modifier.padding(top = 16.dp, bottom = 32.dp)) {
-                Icon(painterResource(DesignR.drawable.ic_speed), contentDescription = null, modifier = Modifier.size(20.dp))
-                Text(
-                    stringResource(R.string.speed, speedLabel(playback.speed)),
-                    modifier = Modifier.padding(start = 8.dp),
-                )
+
+                else -> {
+                    Column(Modifier.fillMaxSize()) {
+                        PlayerControls(
+                            recording,
+                            waveform,
+                            playback,
+                            controls,
+                            duration,
+                            progress,
+                            true,
+                            { renaming = true },
+                            Modifier.weight(1f),
+                        )
+                        if (pane) transcriptPane(Modifier)
+                    }
+                }
             }
         }
     }
@@ -222,6 +242,107 @@ internal fun PlayerScreen(
             },
             dismissButton = { TextButton(onClick = { renaming = false }) { Text(stringResource(R.string.cancel)) } },
         )
+    }
+}
+
+/**
+ * Title, date, the waveform to seek in and the play controls. [fill] spreads them over the
+ * height given; otherwise they're packed at the top, under a transcript's worth of room.
+ */
+@Composable
+private fun PlayerControls(
+    recording: Recording,
+    waveform: Waveform?,
+    playback: Playback,
+    controls: PlaybackControls,
+    duration: Long,
+    progress: Float,
+    fill: Boolean,
+    onRename: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = modifier.padding(horizontal = 24.dp),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.clickable(onClick = onRename).padding(vertical = 8.dp),
+        ) {
+            Text(
+                recording.title,
+                style = MaterialTheme.typography.headlineMedium,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            Icon(
+                painterResource(DesignR.drawable.ic_edit),
+                contentDescription = stringResource(R.string.rename),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+        Text(
+            dateLabel(recording.dateMs),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (fill) Spacer(Modifier.weight(1f)) else Spacer(Modifier.height(16.dp))
+        PlayerWaveform(
+            waveform,
+            progress,
+            onSeek = { controls.seekTo((it * duration).toLong()) },
+            description =
+                stringResource(
+                    R.string.waveform_description,
+                    Durations.clock(duration),
+                    Durations.clock(playback.positionMs),
+                ),
+            modifier = Modifier.fillMaxWidth().widthIn(max = 720.dp).height(if (fill) 140.dp else 112.dp),
+        )
+        Row(Modifier.fillMaxWidth().widthIn(max = 720.dp).padding(top = 8.dp)) {
+            Text(Durations.clock(playback.positionMs), style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+            Text(
+                Durations.clock(duration),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (fill) Spacer(Modifier.weight(1f)) else Spacer(Modifier.height(16.dp))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(24.dp),
+        ) {
+            IconButton(onClick = { controls.skip(-SKIP_MS) }, modifier = Modifier.size(56.dp)) {
+                Icon(
+                    painterResource(DesignR.drawable.ic_replay_10),
+                    contentDescription = stringResource(R.string.back_10),
+                    modifier = Modifier.size(32.dp),
+                )
+            }
+            FilledIconButton(onClick = controls::toggle, modifier = Modifier.size(88.dp)) {
+                Icon(
+                    painterResource(if (playback.playing) DesignR.drawable.ic_pause_filled else DesignR.drawable.ic_play_arrow_filled),
+                    contentDescription = stringResource(if (playback.playing) R.string.pause else R.string.play),
+                    modifier = Modifier.size(40.dp),
+                )
+            }
+            IconButton(onClick = { controls.skip(SKIP_MS) }, modifier = Modifier.size(56.dp)) {
+                Icon(
+                    painterResource(DesignR.drawable.ic_forward_10),
+                    contentDescription = stringResource(R.string.forward_10),
+                    modifier = Modifier.size(32.dp),
+                )
+            }
+        }
+        TextButton(onClick = controls::nextSpeed, modifier = Modifier.padding(top = 16.dp, bottom = if (fill) 32.dp else 8.dp)) {
+            Icon(painterResource(DesignR.drawable.ic_speed), contentDescription = null, modifier = Modifier.size(20.dp))
+            Text(
+                stringResource(R.string.speed, speedLabel(playback.speed)),
+                modifier = Modifier.padding(start = 8.dp),
+            )
+        }
     }
 }
 

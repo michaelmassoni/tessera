@@ -13,14 +13,65 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import io.github.michaelmassoni.tessera.recorder.data.Recording
 import io.github.michaelmassoni.tessera.recorder.engine.RecorderState
+import io.github.michaelmassoni.tessera.recorder.engine.Transcript
 import io.github.michaelmassoni.tessera.recorder.engine.Waveform
+import io.github.michaelmassoni.tessera.recorder.service.SpeechStatus
 
 data class RecorderUi(
     val recordings: List<Recording> = emptyList(),
     val loaded: Boolean = false,
     val state: RecorderState = RecorderState.Idle,
     val live: FloatArray = FloatArray(0),
+    /** Saved transcripts by recording id. */
+    val transcripts: Map<Long, Transcript> = emptyMap(),
+    val speech: SpeechStatus = SpeechStatus(),
+    /** Whether this phone can transcribe (it has the native library). */
+    val canTranscribe: Boolean = false,
+    val modelInstalled: Boolean = false,
 )
+
+/** The player's Transcript section for one recording (docs/recorder.md, "In the player"). */
+sealed interface TranscriptState {
+    /** This phone can't transcribe: no section. */
+    data object Unavailable : TranscriptState
+
+    data object NeedsModel : TranscriptState
+
+    data object None : TranscriptState
+
+    data object Queued : TranscriptState
+
+    data class Working(
+        val percent: Int,
+    ) : TranscriptState
+
+    data class Done(
+        val transcript: Transcript,
+    ) : TranscriptState
+}
+
+/** What the Transcript section shows for [id]. */
+fun RecorderUi.transcriptState(id: Long): TranscriptState {
+    val queue = speech.queue
+    return when {
+        !canTranscribe -> {
+            TranscriptState.Unavailable
+        }
+
+        speech.working && queue.firstOrNull() == id -> {
+            TranscriptState.Working(speech.progress)
+        }
+
+        id in queue -> {
+            TranscriptState.Queued
+        }
+
+        else -> {
+            transcripts[id]?.let { TranscriptState.Done(it) }
+                ?: if (modelInstalled) TranscriptState.None else TranscriptState.NeedsModel
+        }
+    }
+}
 
 /** What the screens ask for. */
 interface RecorderActions {
@@ -47,6 +98,21 @@ interface RecorderActions {
     fun openSettings()
 
     fun waveform(recording: Recording): Waveform?
+
+    /** Queues [recording] for transcription (again, if it has a transcript). */
+    fun transcribe(recording: Recording) = Unit
+
+    fun stopTranscribing(recording: Recording) = Unit
+
+    /** Settings > Transcription, to turn it on. */
+    fun openTranscriptionSettings() = Unit
+
+    fun copyTranscript(transcript: Transcript) = Unit
+
+    fun shareTranscript(
+        recording: Recording,
+        transcript: Transcript,
+    ) = Unit
 
     /** Trims [recording] to [startMs]..[endMs], into a new recording or over it; [done] says whether it worked. */
     fun trim(
@@ -120,6 +186,7 @@ fun RecorderApp(
                     PlayerScreen(
                         open,
                         actions.waveform(open),
+                        ui.transcriptState(open.id),
                         playback,
                         controls,
                         actions,

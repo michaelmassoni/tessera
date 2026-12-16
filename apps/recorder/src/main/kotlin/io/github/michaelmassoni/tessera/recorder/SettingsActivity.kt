@@ -1,16 +1,38 @@
 package io.github.michaelmassoni.tessera.recorder
 
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.michaelmassoni.tessera.core.settings.ChoiceSetting
+import io.github.michaelmassoni.tessera.core.settings.InfoSetting
 import io.github.michaelmassoni.tessera.core.settings.LauncherIcon
 import io.github.michaelmassoni.tessera.core.settings.SettingsCategory
+import io.github.michaelmassoni.tessera.core.settings.SwitchSetting
 import io.github.michaelmassoni.tessera.core.settings.TesseraSettingsActivity
 import io.github.michaelmassoni.tessera.recorder.data.Quality
+import io.github.michaelmassoni.tessera.recorder.data.SpeechModel
+import io.github.michaelmassoni.tessera.recorder.data.Transcription
+import io.github.michaelmassoni.tessera.recorder.data.Whisper
+import io.github.michaelmassoni.tessera.recorder.service.SpeechService
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import io.github.michaelmassoni.tessera.core.design.R as DesignR
 
 class SettingsActivity : TesseraSettingsActivity() {
@@ -54,6 +76,117 @@ class SettingsActivity : TesseraSettingsActivity() {
                     },
                 )
             },
+            transcription(),
         )
+    }
+
+    /** Settings > Transcription (docs/recorder.md, "Turning it on"). */
+    @Composable
+    private fun transcription(): SettingsCategory {
+        val status by SpeechService.status.collectAsStateWithLifecycle()
+        val available by produceState(true) { value = withContext(Dispatchers.IO) { Whisper.available } }
+        var enabled by remember { mutableStateOf(Transcription.enabled(this)) }
+        var installed by remember { mutableStateOf(false) }
+        var asking by remember { mutableStateOf(false) }
+        val scope = rememberCoroutineScope()
+        // Again when a download ends: it may have failed, and turned transcription back off.
+        LaunchedEffect(status.downloading == null, status.downloadFailed) {
+            installed = withContext(Dispatchers.IO) { SpeechModel(this@SettingsActivity).installed }
+            enabled = Transcription.enabled(this@SettingsActivity)
+        }
+
+        fun setEnabled(on: Boolean) {
+            enabled = on
+            Transcription.setEnabled(this, on)
+        }
+        return SettingsCategory(
+            key = TRANSCRIPTION,
+            title = stringResource(R.string.settings_transcription),
+            icon = DesignR.drawable.ic_lyrics,
+            summary =
+                stringResource(
+                    if (enabled && installed) R.string.settings_transcription_on else R.string.settings_transcription_off,
+                ),
+        ) {
+            if (!available) {
+                InfoSetting(
+                    title = stringResource(R.string.settings_transcription),
+                    summary = stringResource(R.string.transcription_unavailable),
+                )
+                return@SettingsCategory
+            }
+            val downloading = status.downloading
+            SwitchSetting(
+                title = stringResource(R.string.transcribe_setting),
+                checked = enabled,
+                summary =
+                    when {
+                        downloading != null -> stringResource(R.string.downloading_model, downloading)
+                        status.downloadFailed -> stringResource(R.string.download_failed)
+                        else -> stringResource(R.string.transcribe_setting_summary)
+                    },
+                onCheckedChange = { on ->
+                    when {
+                        !on -> {
+                            setEnabled(false)
+                            if (downloading != null) SpeechService.cancelDownload(this@SettingsActivity)
+                        }
+
+                        installed -> {
+                            setEnabled(true)
+                        }
+
+                        else -> {
+                            asking = true
+                        }
+                    }
+                },
+            )
+            if (downloading != null) {
+                LinearProgressIndicator(
+                    progress = { downloading / 100f },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+            }
+            Text(
+                stringResource(R.string.transcription_english),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+            if (installed) {
+                InfoSetting(
+                    title = stringResource(R.string.remove_model),
+                    summary = stringResource(R.string.remove_model_summary, SpeechModel.SIZE_MB),
+                    external = false,
+                    onClick = {
+                        setEnabled(false)
+                        installed = false
+                        SpeechService.clear(this@SettingsActivity)
+                        scope.launch(Dispatchers.IO) { SpeechModel(this@SettingsActivity).remove() }
+                    },
+                )
+            }
+            if (asking) {
+                AlertDialog(
+                    onDismissRequest = { asking = false },
+                    title = { Text(stringResource(R.string.download_model_title)) },
+                    text = { Text(stringResource(R.string.download_model_text, SpeechModel.SIZE_MB)) },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            asking = false
+                            setEnabled(true)
+                            SpeechService.download(this@SettingsActivity)
+                        }) { Text(stringResource(R.string.download)) }
+                    },
+                    dismissButton = { TextButton(onClick = { asking = false }) { Text(stringResource(R.string.cancel)) } },
+                )
+            }
+        }
+    }
+
+    companion object {
+        /** The Transcription page's key, to open it from the player. */
+        const val TRANSCRIPTION = "transcription"
     }
 }

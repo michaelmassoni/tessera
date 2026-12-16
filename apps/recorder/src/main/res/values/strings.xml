@@ -89,6 +89,38 @@
     <string name="quality_standard">Standard: for voice, about 1 MB a minute</string>
     <string name="quality_high">High: stereo, for music, about 2 MB a minute</string>
 
+    <!-- Transcription (docs/recorder.md) -->
+    <string name="transcript">Transcript</string>
+    <string name="transcribe">Transcribe</string>
+    <string name="transcribe_needs_model">Turn on transcription in Settings</string>
+    <string name="transcribing">Transcribing · %1$d%%</string>
+    <string name="transcribe_queued">Waiting to transcribe</string>
+    <string name="stop_transcribing">Stop transcribing</string>
+    <string name="no_speech">No speech found</string>
+    <string name="more_options">More options</string>
+    <string name="copy_transcript">Copy transcript</string>
+    <string name="share_transcript">Share transcript</string>
+    <string name="transcribe_again">Transcribe again</string>
+    <string name="play_from">Play from %1$s</string>
+    <string name="channel_transcription">Transcription</string>
+    <string name="transcribe_starting">Getting ready to transcribe</string>
+    <string name="transcribing_progress">Transcribing %1$s · %2$d%%</string>
+    <string name="downloading_model_progress">Downloading the speech model · %1$d%%</string>
+    <string name="settings_transcription">Transcription</string>
+    <string name="settings_transcription_on">Recordings are transcribed on this phone</string>
+    <string name="settings_transcription_off">Off</string>
+    <string name="transcribe_setting">Transcribe recordings</string>
+    <string name="transcribe_setting_summary">New recordings are transcribed on this phone. They never leave it.</string>
+    <string name="transcription_unavailable">Transcription isn\'t available on this phone</string>
+    <string name="transcription_english">English only for now: other languages come out as poor English.</string>
+    <string name="download_model_title">Download the speech model?</string>
+    <string name="download_model_text">%1$d MB, once, from Hugging Face. Transcription then runs on this phone, and recordings never leave it.</string>
+    <string name="download">Download</string>
+    <string name="downloading_model">Downloading the speech model · %1$d%%</string>
+    <string name="download_failed">Download failed. Try again</string>
+    <string name="remove_model">Remove speech model</string>
+    <string name="remove_model_summary">Frees %1$d MB and turns transcription off</string>
+
     <!-- First run -->
     <string name="setup_microphone_title">Microphone</string>
     <string name="setup_microphone_text">Recorder needs the microphone to record. It only listens while you\'re recording.</string>

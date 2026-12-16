@@ -16,6 +16,10 @@
         # 37.1: compileSdk (Compose 1.13 needs it); 37.0: the emulator image and targetSdk.
         platformVersions = [ "37.0" "37.1" ] ++ pkgs.lib.optional (imageApi != null && imageApi != "37.0") imageApi;
         buildToolsVersions = [ buildToolsVersion ];
+        # Recorder builds whisper.cpp (docs/recorder.md). Keep in step with ndk and cmake in libs.versions.toml.
+        includeNDK = true;
+        ndkVersions = [ "30.0.16248370" ];
+        cmakeVersions = [ "4.1.2" ];
       } // pkgs.lib.optionalAttrs (imageApi != null) {
         includeEmulator = true;
         includeSystemImages = true;

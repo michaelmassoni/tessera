@@ -1,0 +1,1 @@
+Transcription: recordings are transcribed on your phone with Whisper (English). Turn it on in Settings > Transcription, which downloads the 57 MB speech model once. Tap a line to play from there, search finds words in transcripts, and you can copy or share the text.

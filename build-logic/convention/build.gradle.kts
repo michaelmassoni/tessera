@@ -23,6 +23,10 @@ gradlePlugin {
             id = "tessera.android.library"
             implementationClass = "tessera.buildlogic.AndroidLibraryConventionPlugin"
         }
+        register("androidNative") {
+            id = "tessera.android.native"
+            implementationClass = "tessera.buildlogic.AndroidNativeConventionPlugin"
+        }
         register("compose") {
             id = "tessera.compose"
             implementationClass = "tessera.buildlogic.ComposeConventionPlugin"
