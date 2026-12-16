@@ -9,7 +9,7 @@ record. Strike items through when they ship, with the version.
 Every P1 and P2 from the 2026-11-26 review has shipped. Since 2026-11-29 the maintainer has used the
 apps daily on their Pixel and bugs have been fixed as they were reported (no open GitHub issues). What
 stands between most apps and 1.0 is now outside the code: final icons, the `androidx.pdf` decision,
-the hand accessibility pass and the F-Droid date.
+and the hand accessibility pass. F-Droid submission is separate from 1.0 (decided 2026-12-16).
 
 Shipped since the last update (2026-11-29):
 
@@ -96,10 +96,10 @@ many. P3 is nice to have.
 | material3 | ✅ 1.5.0 stable (2026-11-26) | |
 | Compose 1.13 (BOM 2026.11.01) | ✅ 2026-11-26 | compileSdk 37.1. F-Droid recipes need `platforms;android-37.1`. |
 | `androidx.pdf` `1.0.0-beta01` (Files) | Pre-release | Checked 2026-12-16: still the newest (released 2026-08-26). Decide: accept for Files 1.0 or wait. |
-| Final icons | Commissioned, not yet delivered | `scripts/launcher-icons.sh` turns each glyph into the Colour, Light, Dark and monochrome icons. Blocks every app's 1.0. |
+| Final icons | Delivered 2026-12-16, in the apps for review | `scripts/launcher-icons.sh` turns each glyph into the Colour, Light, Dark and monochrome icons. Traced from the artist's PNGs (the brief asked for SVGs). |
 | Performance on a device | Not measured | The 2026-11-22 scan was by reading code. Check cold start and scrolling in Gallery and Music with real libraries before 1.0. |
 | Baseline profiles | On hold | Decided 2026-11-27. |
-| F-Droid submission | Ready, waiting | About 2027-02-19 (see above). |
+| F-Droid submission | Ready, waiting | About 2027-02-19 (see above). Not part of 1.0. |
 | ~~StrictMode in debug builds~~ | ✅ | `core:settings`. |
 | ~~Launcher shortcuts~~ | ✅ | Calendar, Clock, Contacts, Files, Gallery, Messages, Notes, Phone, Podcasts, Recorder, Tasks. |
 | ~~Quick Settings tiles~~ | ✅ | Clock (stopwatch, timer), Notes (new note), Recorder. |
@@ -138,7 +138,7 @@ Wallet 0.2.1, Weather 0.8.6.
 1. `androidx.pdf` decision; remaining phone checks; hand accessibility pass on wave 1.
 2. Decide the items under consideration, and spec the agreed ones in each app's doc.
 3. Authenticator tests, Health widget.
-4. **1.0 gate:** final icons, F-Droid submission (about 2027-02-19). Ship in waves: Calculator,
+4. **1.0 gate:** final icons. F-Droid submission (about 2027-02-19) follows on its own schedule and doesn't hold back a 1.0. Ship in waves: Calculator,
    Clock, Weather, Sports, Recorder and Tasks first; then Notes, Contacts, Calendar, Files, Feeds,
    Music, Podcasts, Gallery, Messages, Phone; Authenticator, Wallet and Health when they've had
    time in use.

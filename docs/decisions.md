@@ -4,6 +4,13 @@ Newest first. Each entry records the date, the decision, the reason and its stat
 entries wait for the maintainer's sign-off. Agreed changes to the founding decisions are recorded
 here.
 
+## 2026-12-16: F-Droid submission is not part of 1.0 (Accepted)
+
+The maintainer took F-Droid out of the 1.0 checklist. An app reaches 1.0 on the criteria in
+`docs/roadmap.md` (parity, real-phone testing, accessibility, no pre-release dependencies, final
+icon, no open P1s) and ships through GitHub and Obtainium; F-Droid submission still waits for
+about 2027-02-19 (three months of development) but no longer holds back a 1.0.
+
 ## 2026-12-16: Recorder transcribes with whisper.cpp; the suite's first native code (Accepted)
 
 At the maintainer's request, Recorder 0.4 transcribes recordings on the phone with whisper.cpp
