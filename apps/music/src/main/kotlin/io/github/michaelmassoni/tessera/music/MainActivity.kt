@@ -389,11 +389,12 @@ class MainActivity : ComponentActivity() {
         library = library.copy(playlists = updated)
         val text = Playlists.encode(updated)
         lifecycleScope.launch(Dispatchers.IO) {
-            runCatching {
-                val temp = File(playlistFile.path + ".tmp")
-                temp.writeText(text)
-                temp.renameTo(playlistFile)
-            }
+            val _ =
+                runCatching {
+                    val temp = File(playlistFile.path + ".tmp")
+                    temp.writeText(text)
+                    temp.renameTo(playlistFile)
+                }
         }
     }
 

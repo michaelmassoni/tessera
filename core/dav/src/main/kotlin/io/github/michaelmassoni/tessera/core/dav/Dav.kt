@@ -134,7 +134,7 @@ object Dav {
             DocumentBuilderFactory.newInstance().apply {
                 isNamespaceAware = true
                 // No external entities or DTDs from a server.
-                runCatching { setFeature("http://apache.org/xml/features/disallow-doctype-decl", true) }
+                val _ = runCatching { setFeature("http://apache.org/xml/features/disallow-doctype-decl", true) }
                 isExpandEntityReferences = false
             }
         val doc = factory.newDocumentBuilder().parse(InputSource(StringReader(body)))

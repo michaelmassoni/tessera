@@ -72,7 +72,7 @@ class LyricsRepository(
         }
         // A miss because something couldn't be reached isn't remembered: next time may work.
         if (found != null || reachedEverything) {
-            runCatching { f.writeText(json.encodeToString(Cached.serializer(), Cached(found, System.currentTimeMillis(), online))) }
+            val _ = runCatching { f.writeText(json.encodeToString(Cached.serializer(), Cached(found, System.currentTimeMillis(), online))) }
         }
         return found
     }

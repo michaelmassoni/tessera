@@ -150,7 +150,7 @@ class FilesViewModel(
             }
         }
         // Items kept longer than 30 days go for good.
-        viewModelScope.launch(io) { runCatching { trash.purge() } }
+        viewModelScope.launch(io) { val _ = runCatching { trash.purge() } }
     }
 
     // ------------------------------------------------------------------ navigation

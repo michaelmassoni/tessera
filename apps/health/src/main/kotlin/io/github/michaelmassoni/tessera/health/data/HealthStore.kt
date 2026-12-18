@@ -60,7 +60,7 @@ class HealthStore(
 
     @Synchronized
     fun saveStepState(state: StepState) {
-        runCatching { write(stepFile, json.encodeToString(state)) }
+        val _ = runCatching { write(stepFile, json.encodeToString(state)) }
     }
 
     private fun write(

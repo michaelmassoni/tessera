@@ -55,7 +55,7 @@ class RecordTile : TileService() {
     companion object {
         /** Asks the system to redraw the tile (after recording starts or stops). */
         fun refresh(context: Context) {
-            runCatching { requestListeningState(context, ComponentName(context, RecordTile::class.java)) }
+            val _ = runCatching { requestListeningState(context, ComponentName(context, RecordTile::class.java)) }
         }
     }
 }

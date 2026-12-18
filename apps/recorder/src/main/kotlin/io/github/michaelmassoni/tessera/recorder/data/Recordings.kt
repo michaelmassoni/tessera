@@ -84,7 +84,7 @@ class Recordings(
     }
 
     fun delete(uri: Uri) {
-        runCatching { resolver.delete(uri, null, null) }
+        val _ = runCatching { resolver.delete(uri, null, null) }
         waveFile(ContentUris.parseId(uri)).delete()
         transcriptFile(ContentUris.parseId(uri)).delete()
     }
@@ -247,25 +247,26 @@ class Recordings(
                 if (includePending) putInt(MediaStore.QUERY_ARG_MATCH_PENDING, MediaStore.MATCH_INCLUDE)
             }
         val out = mutableListOf<Pair<Recording, Boolean>>()
-        runCatching {
-            resolver.query(collection, projection, args, null)?.use { c ->
-                while (c.moveToNext()) {
-                    val id = c.getLong(0)
-                    val name = c.getString(1).orEmpty()
-                    val recording =
-                        Recording(
-                            id = id,
-                            uri = ContentUris.withAppendedId(collection, id),
-                            title = name.substringBeforeLast('.'),
-                            fileName = name,
-                            dateMs = c.getLong(2) * 1000,
-                            durationMs = c.getLong(3).takeIf { it > 0 } ?: (waveform(id)?.durationMs ?: 0),
-                            sizeBytes = c.getLong(4),
-                        )
-                    out += recording to (c.getInt(5) == 1)
+        val _ =
+            runCatching {
+                resolver.query(collection, projection, args, null)?.use { c ->
+                    while (c.moveToNext()) {
+                        val id = c.getLong(0)
+                        val name = c.getString(1).orEmpty()
+                        val recording =
+                            Recording(
+                                id = id,
+                                uri = ContentUris.withAppendedId(collection, id),
+                                title = name.substringBeforeLast('.'),
+                                fileName = name,
+                                dateMs = c.getLong(2) * 1000,
+                                durationMs = c.getLong(3).takeIf { it > 0 } ?: (waveform(id)?.durationMs ?: 0),
+                                sizeBytes = c.getLong(4),
+                            )
+                        out += recording to (c.getInt(5) == 1)
+                    }
                 }
             }
-        }
         return out
     }
 

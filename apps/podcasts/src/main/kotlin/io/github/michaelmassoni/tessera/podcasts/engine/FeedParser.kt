@@ -63,7 +63,7 @@ object FeedParser {
                 "http://xml.org/sax/features/external-general-entities",
                 "http://xml.org/sax/features/external-parameter-entities",
                 "http://apache.org/xml/features/nonvalidating/load-external-dtd",
-            ).forEach { runCatching { factory.setFeature(it, false) } }
+            ).forEach { val _ = runCatching { factory.setFeature(it, false) } }
             factory.newSAXParser().parse(InputSource(input), handler)
         } catch (_: SAXException) {
             // A feed broken near the end still gives the items before the break.

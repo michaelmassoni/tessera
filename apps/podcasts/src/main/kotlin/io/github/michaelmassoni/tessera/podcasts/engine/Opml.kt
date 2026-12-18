@@ -35,7 +35,7 @@ object Opml {
             }
         try {
             val factory = SAXParserFactory.newInstance()
-            runCatching { factory.setFeature("http://xml.org/sax/features/external-general-entities", false) }
+            val _ = runCatching { factory.setFeature("http://xml.org/sax/features/external-general-entities", false) }
             factory.newSAXParser().parse(InputSource(input), handler)
         } catch (_: SAXException) {
             // Keep what was read before the error.

@@ -43,7 +43,7 @@ class StopwatchTile : TileService() {
     companion object {
         /** Asks the system to redraw the tile (the stopwatch changed in the app). */
         fun refresh(context: Context) {
-            runCatching { requestListeningState(context, ComponentName(context, StopwatchTile::class.java)) }
+            val _ = runCatching { requestListeningState(context, ComponentName(context, StopwatchTile::class.java)) }
         }
     }
 }

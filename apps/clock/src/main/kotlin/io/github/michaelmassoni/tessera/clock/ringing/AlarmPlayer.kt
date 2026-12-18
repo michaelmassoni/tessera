@@ -54,10 +54,11 @@ class AlarmPlayer(
     }
 
     fun stop() {
-        player?.runCatching {
-            stop()
-            release()
-        }
+        val _ =
+            player?.runCatching {
+                stop()
+                release()
+            }
         player = null
         handler.removeCallbacksAndMessages(null)
         tone?.release()
@@ -97,7 +98,7 @@ class AlarmPlayer(
                 override fun run() {
                     val p = player ?: return
                     val volume = Crescendo.volume(SystemClock.elapsedRealtime() - started, durationMs)
-                    runCatching { p.setVolume(volume, volume) }
+                    val _ = runCatching { p.setVolume(volume, volume) }
                     if (volume < 1f) handler.postDelayed(this, Crescendo.STEP_MS)
                 }
             }

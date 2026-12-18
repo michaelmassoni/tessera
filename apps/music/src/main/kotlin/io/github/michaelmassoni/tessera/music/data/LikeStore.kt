@@ -47,10 +47,11 @@ object LikeStore {
             changes.value = updated
             val f = file(context)
             val temp = File(f.path + ".tmp")
-            runCatching {
-                temp.writeText(Json.encodeToString(serializer, updated))
-                temp.renameTo(f)
-            }
+            val _ =
+                runCatching {
+                    temp.writeText(Json.encodeToString(serializer, updated))
+                    temp.renameTo(f)
+                }
         }
     }
 
@@ -62,7 +63,7 @@ object LikeStore {
     ) {
         write(context, read(context) + (song.id to LikeChange(liked, System.currentTimeMillis())))
         val serverId = Subsonic.songId(song.uri) ?: return
-        client(context)?.let { runCatching { it.star(serverId, liked) } }
+        client(context)?.let { val _ = runCatching { it.star(serverId, liked) } }
     }
 
     fun isLiked(

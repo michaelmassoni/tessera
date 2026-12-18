@@ -63,7 +63,7 @@ internal object AudioTrim {
         } catch (_: Exception) {
             false
         } finally {
-            runCatching { muxer?.release() }
+            val _ = runCatching { muxer?.release() }
             extractor.release()
         }
     }

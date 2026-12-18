@@ -195,7 +195,7 @@ class SubsonicClient(
         id: String,
         submission: Boolean,
     ) {
-        runCatching { call("scrobble", listOf("id" to id, "submission" to submission.toString())) }
+        val _ = runCatching { call("scrobble", listOf("id" to id, "submission" to submission.toString())) }
     }
 
     companion object {

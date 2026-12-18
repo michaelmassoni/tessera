@@ -327,28 +327,36 @@ class MessagesRepository(
         ) {
             if ((hits[thread]?.first ?: Long.MIN_VALUE) < date) hits[thread] = date to text
         }
-        runCatching {
-            resolver
-                .query("content://sms".toUri(), arrayOf("thread_id", "date", "body"), "body LIKE ? ESCAPE '\\'", arrayOf(like), null)
-                ?.use { c -> while (c.moveToNext()) hit(c.getLong(0), c.getLong(1), c.getString(2).orEmpty()) }
-        }
-        runCatching {
-            val parts = mutableMapOf<Long, String>()
-            resolver
-                .query(
-                    "content://mms/part".toUri(),
-                    arrayOf("mid", "text"),
-                    "ct = 'text/plain' AND text LIKE ? ESCAPE '\\'",
-                    arrayOf(like),
-                    null,
-                )?.use { c -> while (c.moveToNext()) parts.putIfAbsent(c.getLong(0), c.getString(1).orEmpty()) }
-            parts.keys.chunked(500).forEach { chunk ->
+        val _ =
+            runCatching {
                 resolver
-                    .query("content://mms".toUri(), arrayOf("_id", "thread_id", "date"), "_id IN (${chunk.joinToString(",")})", null, null)
-                    // MMS dates are in seconds.
-                    ?.use { c -> while (c.moveToNext()) hit(c.getLong(1), c.getLong(2) * 1000, parts[c.getLong(0)].orEmpty()) }
+                    .query("content://sms".toUri(), arrayOf("thread_id", "date", "body"), "body LIKE ? ESCAPE '\\'", arrayOf(like), null)
+                    ?.use { c -> while (c.moveToNext()) hit(c.getLong(0), c.getLong(1), c.getString(2).orEmpty()) }
             }
-        }
+        val _ =
+            runCatching {
+                val parts = mutableMapOf<Long, String>()
+                resolver
+                    .query(
+                        "content://mms/part".toUri(),
+                        arrayOf("mid", "text"),
+                        "ct = 'text/plain' AND text LIKE ? ESCAPE '\\'",
+                        arrayOf(like),
+                        null,
+                    )?.use { c -> while (c.moveToNext()) parts.putIfAbsent(c.getLong(0), c.getString(1).orEmpty()) }
+                parts.keys.chunked(500).forEach { chunk ->
+                    resolver
+                        .query(
+                            "content://mms".toUri(),
+                            arrayOf("_id", "thread_id", "date"),
+                            "_id IN (${chunk.joinToString(",")})",
+                            null,
+                            null,
+                        )
+                        // MMS dates are in seconds.
+                        ?.use { c -> while (c.moveToNext()) hit(c.getLong(1), c.getLong(2) * 1000, parts[c.getLong(0)].orEmpty()) }
+                }
+            }
         return hits.mapValues { it.value.second }
     }
 
@@ -362,16 +370,17 @@ class MessagesRepository(
     fun suggestions(query: String): List<Pair<String, String>> {
         if (query.isBlank()) return emptyList()
         val out = mutableListOf<Pair<String, String>>()
-        runCatching {
-            resolver
-                .query(
-                    Uri.withAppendedPath(ContactsContract.CommonDataKinds.Phone.CONTENT_FILTER_URI, Uri.encode(query)),
-                    arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME_PRIMARY, ContactsContract.CommonDataKinds.Phone.NUMBER),
-                    null,
-                    null,
-                    null,
-                )?.use { c -> while (c.moveToNext() && out.size < 8) out += c.getString(0).orEmpty() to c.getString(1).orEmpty() }
-        }
+        val _ =
+            runCatching {
+                resolver
+                    .query(
+                        Uri.withAppendedPath(ContactsContract.CommonDataKinds.Phone.CONTENT_FILTER_URI, Uri.encode(query)),
+                        arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME_PRIMARY, ContactsContract.CommonDataKinds.Phone.NUMBER),
+                        null,
+                        null,
+                        null,
+                    )?.use { c -> while (c.moveToNext() && out.size < 8) out += c.getString(0).orEmpty() to c.getString(1).orEmpty() }
+            }
         return out
     }
 

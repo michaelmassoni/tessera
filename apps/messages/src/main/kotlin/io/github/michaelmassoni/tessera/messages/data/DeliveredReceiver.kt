@@ -23,9 +23,10 @@ class DeliveredReceiver : BroadcastReceiver() {
         val status = SmsMessage.createFromPdu(pdu, intent.getStringExtra("format"))?.status ?: return
         val pending = goAsync()
         Thread {
-            runCatching {
-                context.contentResolver.update(row, ContentValues().apply { put(Telephony.Sms.STATUS, status) }, null, null)
-            }
+            val _ =
+                runCatching {
+                    context.contentResolver.update(row, ContentValues().apply { put(Telephony.Sms.STATUS, status) }, null, null)
+                }
             pending.finish()
         }.start()
     }

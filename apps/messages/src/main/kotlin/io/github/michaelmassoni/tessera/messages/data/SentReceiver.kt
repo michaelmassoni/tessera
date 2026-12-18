@@ -21,7 +21,7 @@ class SentReceiver : BroadcastReceiver() {
         intent.getStringExtra(EXTRA_ROW)?.toUri()?.let { row ->
             val pending = goAsync()
             Thread {
-                runCatching { MessageStore(context).setSmsSent(row, ok) }
+                val _ = runCatching { MessageStore(context).setSmsSent(row, ok) }
                 pending.finish()
             }.start()
         }

@@ -71,7 +71,7 @@ internal object LiveWake {
 
     @Synchronized
     fun stop(context: Context) {
-        receiver?.let { runCatching { context.applicationContext.unregisterReceiver(it) } }
+        receiver?.let { val _ = runCatching { context.applicationContext.unregisterReceiver(it) } }
         receiver = null
     }
 }

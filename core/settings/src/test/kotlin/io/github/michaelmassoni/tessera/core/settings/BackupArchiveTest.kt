@@ -58,9 +58,10 @@ class BackupArchiveTest {
         val bytes = ByteArrayOutputStream().also { BackupArchive.write(it, manifest, from) }.toByteArray()
         val to = roots("d")
         File(to.getValue("files"), "mine.json").writeText("mine")
-        runCatching {
-            BackupArchive.restore(ByteArrayInputStream(bytes), to, tmp.newFolder("s1")) { throw IOException("other app") }
-        }
+        val _ =
+            runCatching {
+                BackupArchive.restore(ByteArrayInputStream(bytes), to, tmp.newFolder("s1")) { throw IOException("other app") }
+            }
         assertTrue(File(to.getValue("files"), "mine.json").exists())
 
         val evil =

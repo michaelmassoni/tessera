@@ -230,22 +230,23 @@ object CalendarAccounts {
      */
     fun syncedElsewhere(context: Context): Map<String, String> {
         val out = mutableMapOf<String, String>()
-        runCatching {
-            context.contentResolver
-                .query(
-                    Calendars.CONTENT_URI,
-                    arrayOf(Calendars.NAME, Calendars.ACCOUNT_TYPE),
-                    "${Calendars.ACCOUNT_TYPE} != ?",
-                    arrayOf(ACCOUNT_TYPE),
-                    null,
-                )?.use { c ->
-                    while (c.moveToNext()) {
-                        val name = c.getString(0) ?: continue
-                        if (!name.startsWith("http")) continue
-                        runCatching { URI(name).path.trimEnd('/') }.getOrNull()?.let { out[it] = c.getString(1).orEmpty() }
+        val _ =
+            runCatching {
+                context.contentResolver
+                    .query(
+                        Calendars.CONTENT_URI,
+                        arrayOf(Calendars.NAME, Calendars.ACCOUNT_TYPE),
+                        "${Calendars.ACCOUNT_TYPE} != ?",
+                        arrayOf(ACCOUNT_TYPE),
+                        null,
+                    )?.use { c ->
+                        while (c.moveToNext()) {
+                            val name = c.getString(0) ?: continue
+                            if (!name.startsWith("http")) continue
+                            runCatching { URI(name).path.trimEnd('/') }.getOrNull()?.let { out[it] = c.getString(1).orEmpty() }
+                        }
                     }
-                }
-        }
+            }
         return out
     }
 

@@ -132,7 +132,7 @@ class CastSession(
         // After anything already queued (a STOP), on the writer: never network on the caller's thread.
         val transport = transportId
         execute {
-            transport?.let { runCatching { send(it, CastProtocol.CONNECTION, CastProtocol.close()) } }
+            transport?.let { val _ = runCatching { send(it, CastProtocol.CONNECTION, CastProtocol.close()) } }
             try {
                 socket?.close()
             } catch (_: IOException) {

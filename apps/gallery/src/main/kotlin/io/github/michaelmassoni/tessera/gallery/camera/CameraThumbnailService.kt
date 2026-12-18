@@ -128,7 +128,7 @@ class CameraThumbnailService : AccessibilityService() {
     private fun removeCover() {
         val view = cover ?: return
         cover = null
-        runCatching { getSystemService(WindowManager::class.java).removeView(view) }
+        val _ = runCatching { getSystemService(WindowManager::class.java).removeView(view) }
     }
 
     companion object {

@@ -209,7 +209,7 @@ class SettingsActivity : TesseraSettingsActivity() {
             var fields by rememberSaveable(stateSaver = YarrFieldsSaver) { mutableStateOf(initial) }
             val network = rememberLocalNetworkAccess()
             val sign = remember { YarrSignInState(network) { subscriptions.useYarr(it.address, it.username, it.password) } }
-            val connect = {
+            val connect: () -> Unit = {
                 scope.launch {
                     sign.connect(fields) {
                         signingIn = false

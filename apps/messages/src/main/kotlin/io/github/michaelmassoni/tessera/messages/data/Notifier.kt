@@ -78,20 +78,21 @@ class Notifier(
                 openIntent(thread),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
-        runCatching {
-            ShortcutManagerCompat.pushDynamicShortcut(
-                context,
-                ShortcutInfoCompat
-                    .Builder(context, shortcutId)
-                    .setShortLabel(title)
-                    .setLongLived(true)
-                    .setLocusId(LocusIdCompat(shortcutId))
-                    .setIcon(IconCompat.createWithResource(context, R.mipmap.ic_launcher))
-                    .setIntent(openIntent(thread).setAction(Intent.ACTION_VIEW))
-                    .setPersons(addresses.map(::person).toTypedArray())
-                    .build(),
-            )
-        }
+        val _ =
+            runCatching {
+                ShortcutManagerCompat.pushDynamicShortcut(
+                    context,
+                    ShortcutInfoCompat
+                        .Builder(context, shortcutId)
+                        .setShortLabel(title)
+                        .setLongLived(true)
+                        .setLocusId(LocusIdCompat(shortcutId))
+                        .setIcon(IconCompat.createWithResource(context, R.mipmap.ic_launcher))
+                        .setIntent(openIntent(thread).setAction(Intent.ACTION_VIEW))
+                        .setPersons(addresses.map(::person).toTypedArray())
+                        .build(),
+                )
+            }
 
         val notification =
             NotificationCompat

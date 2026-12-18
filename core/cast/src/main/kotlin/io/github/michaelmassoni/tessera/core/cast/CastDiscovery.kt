@@ -71,10 +71,10 @@ class CastDiscovery(
     }
 
     fun stop() {
-        listener?.let { l -> runCatching { nsd.stopServiceDiscovery(l) } }
+        listener?.let { l -> val _ = runCatching { nsd.stopServiceDiscovery(l) } }
         listener = null
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            callbacks.values.forEach { runCatching { nsd.unregisterServiceInfoCallback(it) } }
+            callbacks.values.forEach { val _ = runCatching { nsd.unregisterServiceInfoCallback(it) } }
         }
         callbacks.clear()
         pending.clear()
@@ -167,7 +167,7 @@ class CastDiscovery(
 
     private fun lost(serviceName: String) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            callbacks.remove(serviceName)?.let { runCatching { nsd.unregisterServiceInfoCallback(it) } }
+            callbacks.remove(serviceName)?.let { val _ = runCatching { nsd.unregisterServiceInfoCallback(it) } }
         }
         val id = byService.remove(serviceName) ?: return
         _devices.update { list -> list.filterNot { it.id == id } }

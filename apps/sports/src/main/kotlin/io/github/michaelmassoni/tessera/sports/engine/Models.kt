@@ -24,11 +24,9 @@ data class Team(
      */
     fun logoOnDark(): String? =
         logoDark ?: logo?.takeIf { DARK_PATH_FROM in it && "/i/teamlogos/" in it }?.replace(DARK_PATH_FROM, "/500-dark/") ?: logo
-
-    private companion object {
-        const val DARK_PATH_FROM = "/500/"
-    }
 }
+
+private const val DARK_PATH_FROM = "/500/"
 
 enum class GameState { Scheduled, Live, Final, Postponed }
 

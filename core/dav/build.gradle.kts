@@ -12,7 +12,7 @@ dependencies {
     implementation(project(":core:settings"))
     implementation(libs.androidx.core.ktx)
     // WebDAV needs PROPFIND, REPORT, MKCALENDAR and PROPPATCH, which HttpURLConnection refuses.
-    implementation(libs.okhttp)
+    api(libs.okhttp)
     implementation(libs.work.runtime)
     testImplementation(libs.okhttp.mockwebserver)
 }

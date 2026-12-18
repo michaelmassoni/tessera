@@ -101,8 +101,8 @@ object AudioDecoder {
         } catch (_: Exception) {
             return false
         } finally {
-            runCatching { codec?.stop() }
-            runCatching { codec?.release() }
+            val _ = runCatching { codec?.stop() }
+            val _ = runCatching { codec?.release() }
             extractor.release()
         }
     }

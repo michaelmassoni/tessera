@@ -156,7 +156,7 @@ class Mms(
         store.deleteMms(id)
         // Tell the MMSC we have it, or it may send the notification again.
         val ack = retrieved.transactionId?.let(Pdu::acknowledge) ?: Pdu.notifyResponse(transactionId)
-        runCatching { sendPdu(ack, subscription, null) }
+        val _ = runCatching { sendPdu(ack, subscription, null) }
         return thread
     }
 

@@ -184,7 +184,7 @@ object ServerLibrary {
                 dir.listFiles()?.forEach { f ->
                     if (f.isFile && !f.name.startsWith(".") && runCatching { sha1(f.readBytes()) == digest }.getOrDefault(false)) f.delete()
                 }
-                runCatching { marker.createNewFile() }
+                val _ = runCatching { marker.createNewFile() }
             }
             placeholderDigest = digest
             return digest
