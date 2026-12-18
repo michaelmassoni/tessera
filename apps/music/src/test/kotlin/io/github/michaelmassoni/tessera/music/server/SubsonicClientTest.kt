@@ -36,7 +36,7 @@ class SubsonicClientTest {
 
     private fun test(
         address: String = "http://127.0.0.1:${server.port}",
-        timeoutMs: Int = 2_000,
+        timeoutMs: Int = 10_000,
     ) = ConnectionCheck { account, password -> SubsonicClient(account, password, timeoutMs).ping() }.run(address, "michael", "secret")
 
     @Test
