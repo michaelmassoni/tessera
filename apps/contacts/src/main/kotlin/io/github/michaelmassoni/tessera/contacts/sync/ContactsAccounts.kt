@@ -130,17 +130,18 @@ object ContactsAccounts {
                 ContentResolver.removePeriodicSync(account, ContactsContract.AUTHORITY, it.extras)
             }
             // Contacts outside any group are shown (apps that honour visibility would hide them).
-            runCatching {
-                context.contentResolver.insert(
-                    asSyncAdapter(ContactsContract.Settings.CONTENT_URI, account),
-                    ContentValues().apply {
-                        put(ContactsContract.Settings.ACCOUNT_NAME, account.name)
-                        put(ContactsContract.Settings.ACCOUNT_TYPE, account.type)
-                        put(ContactsContract.Settings.UNGROUPED_VISIBLE, 1)
-                        put(ContactsContract.Settings.SHOULD_SYNC, 1)
-                    },
-                )
-            }
+            val _ =
+                runCatching {
+                    context.contentResolver.insert(
+                        asSyncAdapter(ContactsContract.Settings.CONTENT_URI, account),
+                        ContentValues().apply {
+                            put(ContactsContract.Settings.ACCOUNT_NAME, account.name)
+                            put(ContactsContract.Settings.ACCOUNT_TYPE, account.type)
+                            put(ContactsContract.Settings.UNGROUPED_VISIBLE, 1)
+                            put(ContactsContract.Settings.SHOULD_SYNC, 1)
+                        },
+                    )
+                }
         }
         val keep = chosen.map { it.href }.toSet()
         existing.filterKeys { it !in keep }.values.forEach { manager.removeAccountExplicitly(it) }

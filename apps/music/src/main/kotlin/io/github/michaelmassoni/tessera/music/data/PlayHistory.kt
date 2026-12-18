@@ -31,10 +31,11 @@ object PlayHistory {
             val updated = read(context) + (songId to System.currentTimeMillis())
             val f = file(context)
             val temp = File(f.path + ".tmp")
-            runCatching {
-                temp.writeText(Json.encodeToString(serializer, updated))
-                temp.renameTo(f)
-            }
+            val _ =
+                runCatching {
+                    temp.writeText(Json.encodeToString(serializer, updated))
+                    temp.renameTo(f)
+                }
         }
     }
 }

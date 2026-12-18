@@ -204,7 +204,7 @@ private fun WidgetSettingsScreen(
                         factory = { FrameLayout(it) },
                         update = { frame ->
                             frame.removeAllViews()
-                            remote?.let { views -> runCatching { frame.addView(views.apply(context, frame)) } }
+                            remote?.let { views -> val _ = runCatching { frame.addView(views.apply(context, frame)) } }
                         },
                         modifier = Modifier.size(320.dp, 360.dp),
                     )

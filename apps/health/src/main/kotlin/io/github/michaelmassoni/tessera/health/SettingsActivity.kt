@@ -168,7 +168,7 @@ class SettingsActivity : TesseraSettingsActivity() {
                 InfoSetting(
                     title = stringResource(R.string.settings_health_connect),
                     summary = stringResource(R.string.settings_health_connect_summary),
-                    onClick = { runCatching { startActivity(connect.settingsIntent()) } },
+                    onClick = { val _ = runCatching { startActivity(connect.settingsIntent()) } },
                 )
             }
             InfoSetting(

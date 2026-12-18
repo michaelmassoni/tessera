@@ -65,9 +65,12 @@ class SettingsActivity : TesseraSettingsActivity() {
                             },
                         ),
                     onClick = {
-                        runCatching {
-                            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:${CameraRedirect.PHOTOS}".toUri()))
-                        }
+                        val _ =
+                            runCatching {
+                                startActivity(
+                                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:${CameraRedirect.PHOTOS}".toUri()),
+                                )
+                            }
                     },
                 )
             },
@@ -77,10 +80,11 @@ class SettingsActivity : TesseraSettingsActivity() {
     /** Gallery's page in Android's accessibility settings, else the list. */
     private fun openAccessibility() {
         val service = ComponentName(this, CameraThumbnailService::class.java).flattenToString()
-        runCatching {
-            startActivity(
-                Intent("android.settings.ACCESSIBILITY_DETAILS_SETTINGS").putExtra(Intent.EXTRA_COMPONENT_NAME, service),
-            )
-        }.recoverCatching { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+        val _ =
+            runCatching {
+                startActivity(
+                    Intent("android.settings.ACCESSIBILITY_DETAILS_SETTINGS").putExtra(Intent.EXTRA_COMPONENT_NAME, service),
+                )
+            }.recoverCatching { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
     }
 }

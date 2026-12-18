@@ -261,7 +261,7 @@ class DownloadWorker(
             plan.download.forEachIndexed { i, song ->
                 val progress = DownloadProgress(i, plan.download.size)
                 Downloads.setProgress(progress)
-                runCatching { setForeground(foreground(progress)) }
+                val _ = runCatching { setForeground(foreground(progress)) }
                 val id = Offline.serverId(song) ?: return@forEachIndexed
                 try {
                     withContext(Dispatchers.IO) { fetch(client.streamUrl(id, kbps), account, id) }

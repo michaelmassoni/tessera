@@ -258,7 +258,7 @@ class CastSessionTest {
                         "-keypass",
                         "secret",
                     ).redirectErrorStream(true).start()
-                process.inputStream.readBytes()
+                val _ = process.inputStream.readBytes()
                 check(process.waitFor() == 0) { "keytool failed" }
                 val ks = KeyStore.getInstance("PKCS12").apply { store.inputStream().use { load(it, "secret".toCharArray()) } }
                 dir.deleteRecursively()

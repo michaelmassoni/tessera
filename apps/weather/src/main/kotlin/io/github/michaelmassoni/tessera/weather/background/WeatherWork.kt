@@ -147,7 +147,7 @@ object WeatherJobs {
                 .setContentIntent(open)
                 .setAutoCancel(true)
                 .build()
-        runCatching { NotificationManagerCompat.from(context).notify(id, notification) }
+        val _ = runCatching { NotificationManagerCompat.from(context).notify(id, notification) }
     }
 
     internal fun morningId() = ID_MORNING
@@ -168,7 +168,7 @@ class CheckWorker(
         val place = WeatherJobs.primaryPlace(context) ?: return Result.success()
         val forecast = runCatching { WeatherJobs.refresh(context, place) }.getOrElse { return Result.retry() }
         // Places only a widget shows (set in its settings) are kept fresh too.
-        WeatherWidgets.otherPlaces(context).forEach { runCatching { WeatherJobs.refresh(context, it) } }
+        WeatherWidgets.otherPlaces(context).forEach { val _ = runCatching { WeatherJobs.refresh(context, it) } }
         WeatherWidgets.refresh(context)
         val now = System.currentTimeMillis()
         if (settings.rainAlerts) {
@@ -192,14 +192,15 @@ class CheckWorker(
             }
         }
         if (settings.warningAlerts && Bom.covers(place.latitude, place.longitude)) {
-            runCatching {
-                val warnings = Warnings.parse(WeatherApi().get(Warnings.listUrl(Bom.geohash(place.latitude, place.longitude))), now)
-                Alerts.newWarnings(warnings, settings.seenWarnings).forEach { w ->
-                    WeatherJobs.notify(context, WeatherJobs.warningId(w.id), WeatherJobs.CHANNEL_WARNINGS, w.shortTitle, w.title)
+            val _ =
+                runCatching {
+                    val warnings = Warnings.parse(WeatherApi().get(Warnings.listUrl(Bom.geohash(place.latitude, place.longitude))), now)
+                    Alerts.newWarnings(warnings, settings.seenWarnings).forEach { w ->
+                        WeatherJobs.notify(context, WeatherJobs.warningId(w.id), WeatherJobs.CHANNEL_WARNINGS, w.shortTitle, w.title)
+                    }
+                    // Remember what's in force now; expired ones drop out, so the set stays small.
+                    settings.seenWarnings = warnings.map { it.id }.toSet()
                 }
-                // Remember what's in force now; expired ones drop out, so the set stays small.
-                settings.seenWarnings = warnings.map { it.id }.toSet()
-            }
         }
         return Result.success()
     }

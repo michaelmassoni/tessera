@@ -61,7 +61,9 @@ class Syncer(
             val reply = client.put(href, body, if (t.href == null || moved) null else t.etag)
             when {
                 reply.code in 200..299 -> {
-                    if (moved) runCatching { client.delete(t.href, t.etag) }
+                    if (moved) {
+                        val _ = runCatching { client.delete(t.href, t.etag) }
+                    }
                     store.update { d ->
                         d.replace(t.id) { current ->
                             current.copy(

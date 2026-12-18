@@ -47,7 +47,7 @@ object ServerPlayback {
     /** Empties the cache (Settings > Clear). */
     fun clearCache(context: Context) {
         val c = cache(context)
-        c.keys.toList().forEach { runCatching { c.removeResource(it) } }
+        c.keys.toList().forEach { val _ = runCatching { c.removeResource(it) } }
     }
 
     /** What ExoPlayer reads through: local files as before; server songs resolved and cached. */

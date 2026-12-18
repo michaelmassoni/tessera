@@ -184,13 +184,17 @@ class RecordingService : Service() {
 
     private fun pause() {
         val r = recorder ?: return
-        if (session?.pause(SystemClock.elapsedRealtime()) == true) runCatching { r.pause() }
+        if (session?.pause(SystemClock.elapsedRealtime()) == true) {
+            val _ = runCatching { r.pause() }
+        }
         publish(force = true)
     }
 
     private fun resume() {
         val r = recorder ?: return
-        if (session?.resume(SystemClock.elapsedRealtime()) == true) runCatching { r.resume() }
+        if (session?.resume(SystemClock.elapsedRealtime()) == true) {
+            val _ = runCatching { r.resume() }
+        }
         publish(force = true)
     }
 
@@ -235,9 +239,9 @@ class RecordingService : Service() {
     }
 
     private fun releaseRecorder() {
-        runCatching { recorder?.release() }
+        val _ = runCatching { recorder?.release() }
         recorder = null
-        runCatching { file?.close() }
+        val _ = runCatching { file?.close() }
         file = null
     }
 

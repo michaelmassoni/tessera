@@ -623,7 +623,7 @@ private fun dial(
     context: Context,
     tel: String,
 ) {
-    runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, tel.toUri())) }
+    val _ = runCatching { context.startActivity(Intent(Intent.ACTION_DIAL, tel.toUri())) }
 }
 
 /** Long-press on a link, email address or number in a message: copy it, or open it. */
@@ -704,7 +704,7 @@ private fun openLink(
     if (link.target.startsWith("tel:")) {
         dial(context, link.target)
     } else {
-        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, link.target.toUri())) }
+        val _ = runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, link.target.toUri())) }
     }
 }
 

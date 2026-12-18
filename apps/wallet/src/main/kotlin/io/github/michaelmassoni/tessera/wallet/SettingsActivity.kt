@@ -107,8 +107,9 @@ class SettingsActivity : TesseraSettingsActivity() {
     /** An app's Open by default page; its general app info if Android has no such page for it. */
     private fun openByDefault(pkg: String) {
         val uri = "package:$pkg".toUri()
-        runCatching { startActivity(Intent(Settings.ACTION_APP_OPEN_BY_DEFAULT_SETTINGS, uri)) }
-            .recoverCatching { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, uri)) }
+        val _ =
+            runCatching { startActivity(Intent(Settings.ACTION_APP_OPEN_BY_DEFAULT_SETTINGS, uri)) }
+                .recoverCatching { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, uri)) }
     }
 
     override val importExport: @Composable ColumnScope.() -> Unit = {

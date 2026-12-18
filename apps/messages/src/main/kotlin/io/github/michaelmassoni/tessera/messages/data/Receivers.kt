@@ -169,7 +169,7 @@ class HeadlessSmsSendService : Service() {
         val recipients = intent?.data?.let(::recipients).orEmpty()
         if (intent?.action == TelephonyManager.ACTION_RESPOND_VIA_MESSAGE && !text.isNullOrEmpty() && recipients.isNotEmpty()) {
             background.execute {
-                runCatching { MessagesRepository(this).send(recipients, text) }
+                val _ = runCatching { MessagesRepository(this).send(recipients, text) }
                 stopSelf(startId)
             }
         } else {

@@ -51,7 +51,7 @@ class TesseraInCallService :
             runCatching { where.describe(number) to SpamNumbers.isReported(number, spam.all(), home) }.getOrDefault(null to false)
         }
         // libphonenumber reads its data on first use: do that now, not when a call rings.
-        thread(name = "callerid-warmup") { runCatching { where.describe("+61390000000") } }
+        thread(name = "callerid-warmup") { val _ = runCatching { where.describe("+61390000000") } }
         val telecom = getSystemService(android.telecom.TelecomManager::class.java)
         CallManager.accountLabel = { handle ->
             runCatching {

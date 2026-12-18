@@ -75,7 +75,7 @@ class ScheduledMessages(
         try {
             MessagesRepository(context).send(message.addresses, message.text, message.attachments.map(String::toUri))
         } finally {
-            message.attachments.forEach { runCatching { File(it.toUri().path!!).delete() } }
+            message.attachments.forEach { val _ = runCatching { File(it.toUri().path!!).delete() } }
         }
     }
 
@@ -111,7 +111,7 @@ class ScheduledMessages(
         deleteFiles: Boolean = true,
     ) {
         save(all().filterNot { it.id == message.id })
-        if (deleteFiles) message.attachments.forEach { runCatching { File(it.toUri().path!!).delete() } }
+        if (deleteFiles) message.attachments.forEach { val _ = runCatching { File(it.toUri().path!!).delete() } }
     }
 
     private fun save(list: List<ScheduledMessage>) = prefs.edit { putString(KEY, encode(list)) }

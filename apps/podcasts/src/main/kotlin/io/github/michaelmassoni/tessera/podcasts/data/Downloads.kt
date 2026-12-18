@@ -175,7 +175,7 @@ class DownloadWorker(
             return Result.success()
         }
         Downloads.ensureChannel(applicationContext)
-        runCatching { setForeground(foreground(0)) }
+        val _ = runCatching { setForeground(foreground(0)) }
         val name = Downloads.fileName(episodeId, episode.audioUrl, episode.audioType)
         val target = Downloads.file(applicationContext, name)
         val part = File(target.path + ".part")
@@ -215,7 +215,7 @@ class DownloadWorker(
                             if (percent != shown) {
                                 shown = percent
                                 setProgress(workDataOf(Downloads.KEY_EPISODE to episodeId, Downloads.KEY_PROGRESS to percent))
-                                runCatching { setForeground(foreground(percent)) }
+                                val _ = runCatching { setForeground(foreground(percent)) }
                             }
                         }
                     }

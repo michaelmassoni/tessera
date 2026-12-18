@@ -667,9 +667,10 @@ class ContactsSync(
         raw: Long,
         bytes: ByteArray,
     ) {
-        runCatching {
-            resolver.openAssetFileDescriptor(displayPhotoUri(raw), "rw")?.use { fd -> fd.createOutputStream().use { it.write(bytes) } }
-        }
+        val _ =
+            runCatching {
+                resolver.openAssetFileDescriptor(displayPhotoUri(raw), "rw")?.use { fd -> fd.createOutputStream().use { it.write(bytes) } }
+            }
     }
 
     private fun displayPhoto(raw: Long): ByteArray? =

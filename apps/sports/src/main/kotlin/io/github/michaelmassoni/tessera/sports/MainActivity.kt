@@ -156,7 +156,7 @@ class MainActivity : ComponentActivity() {
 
         override fun openPage(url: String) {
             // Without a browser there's nothing to open it with.
-            runCatching { startActivity(Intent(Intent.ACTION_VIEW, url.toUri()).addCategory(Intent.CATEGORY_BROWSABLE)) }
+            val _ = runCatching { startActivity(Intent(Intent.ACTION_VIEW, url.toUri()).addCategory(Intent.CATEGORY_BROWSABLE)) }
         }
     }
 }

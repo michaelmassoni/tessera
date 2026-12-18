@@ -132,7 +132,7 @@ class MainActivity : ComponentActivity() {
         }
         // Alarms can be lost (exact-alarm access revoked, force stop): set them again, and send
         // anything overdue.
-        lifecycleScope.launch(Dispatchers.IO) { runCatching { scheduled.rearm() } }
+        lifecycleScope.launch(Dispatchers.IO) { val _ = runCatching { scheduled.rearm() } }
     }
 
     override fun onResume() {
@@ -254,7 +254,9 @@ class MainActivity : ComponentActivity() {
         if (thread == null || !resumed) return
         lifecycleScope.launch(Dispatchers.IO) {
             Notifier(this@MainActivity).cancel(thread)
-            if (isDefaultSmsApp()) runCatching { store.markRead(listOf(thread)) }
+            if (isDefaultSmsApp()) {
+                val _ = runCatching { store.markRead(listOf(thread)) }
+            }
         }
     }
 

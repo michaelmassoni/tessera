@@ -118,7 +118,7 @@ private fun YarrPage(
     var fields by rememberSaveable(stateSaver = YarrFieldsSaver) { mutableStateOf(YarrFields()) }
     val network = rememberLocalNetworkAccess()
     val sign = remember { YarrSignInState(network) { Subscriptions(context).useYarr(it.address, it.username, it.password) } }
-    val connect = { scope.launch { sign.connect(fields, next) } }
+    val connect: () -> Unit = { scope.launch { sign.connect(fields, next) } }
     SetupPage(
         image = { SetupIcon(DesignR.drawable.ic_dns) },
         title = stringResource(R.string.connect_yarr),
