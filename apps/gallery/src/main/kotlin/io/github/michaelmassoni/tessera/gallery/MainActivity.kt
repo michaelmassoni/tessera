@@ -6,6 +6,7 @@ import android.app.PendingIntent
 import android.app.WallpaperManager
 import android.content.ActivityNotFoundException
 import android.content.ClipData
+import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.database.ContentObserver
@@ -427,9 +428,16 @@ class MainActivity : ComponentActivity() {
                 .setDataAndType(item.uri.toUri(), item.mimeType)
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
 
-        override fun canEdit(item: MediaItem): Boolean = packageManager.queryIntentActivities(editIntent(item), 0).isNotEmpty()
+        // Gallery's own Markup answers Edit too; "Open in another app" means another app.
+        override fun canEdit(item: MediaItem): Boolean =
+            packageManager.queryIntentActivities(editIntent(item), 0).any { it.activityInfo.packageName != packageName }
 
-        override fun edit(item: MediaItem) = start(Intent.createChooser(editIntent(item), getString(R.string.action_edit)))
+        override fun edit(item: MediaItem) =
+            start(
+                Intent
+                    .createChooser(editIntent(item), getString(R.string.action_edit))
+                    .putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, arrayOf(ComponentName(this@MainActivity, MarkupActivity::class.java))),
+            )
 
         override fun setWallpaper(
             item: MediaItem,

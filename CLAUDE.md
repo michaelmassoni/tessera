@@ -80,8 +80,9 @@ docs/decisions.md dated decision log
 - Wrap every screen in `TesseraTheme`. Use Material 3 / Expressive components and
   `MaterialTheme` tokens (colorScheme, typography, shapes, motionScheme).
 - Don't hard-code colors in UI code. The exceptions are launcher icon backgrounds, Notes' note
-  colours (tinted onto the theme) and Wallet's card colours (an issuer's own, with black or white
-  text; docs/decisions.md); the monochrome layer covers themed icons.
+  colours (tinted onto the theme), Wallet's card colours (an issuer's own, with black or white
+  text; docs/decisions.md) and Gallery's markup ink (part of the saved picture); the monochrome
+  layer covers themed icons.
 - Don't build a custom widget that duplicates a Material component.
 - Required in every app: dynamic color, dark mode, edge-to-edge (`enableEdgeToEdge()` with
   insets handled by Scaffold or `WindowInsets`), predictive back (don't intercept back without

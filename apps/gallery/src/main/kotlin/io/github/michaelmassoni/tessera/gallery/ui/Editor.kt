@@ -7,6 +7,8 @@ import android.graphics.Matrix
 import android.graphics.Paint
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
@@ -49,7 +51,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -60,6 +62,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -69,6 +72,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.withSave
 import io.github.michaelmassoni.tessera.gallery.R
+import io.github.michaelmassoni.tessera.gallery.data.MarkPainter
 import io.github.michaelmassoni.tessera.gallery.engine.Adjustments
 import io.github.michaelmassoni.tessera.gallery.engine.Affine
 import io.github.michaelmassoni.tessera.gallery.engine.AutoEnhance
@@ -76,11 +80,17 @@ import io.github.michaelmassoni.tessera.gallery.engine.EditColor
 import io.github.michaelmassoni.tessera.gallery.engine.EditGeometry
 import io.github.michaelmassoni.tessera.gallery.engine.EditHistory
 import io.github.michaelmassoni.tessera.gallery.engine.EditState
+import io.github.michaelmassoni.tessera.gallery.engine.Ink
+import io.github.michaelmassoni.tessera.gallery.engine.InkSize
+import io.github.michaelmassoni.tessera.gallery.engine.Mark
+import io.github.michaelmassoni.tessera.gallery.engine.Markup
 import io.github.michaelmassoni.tessera.gallery.engine.MediaItem
 import io.github.michaelmassoni.tessera.gallery.engine.NormRect
+import io.github.michaelmassoni.tessera.gallery.engine.Pt
 import io.github.michaelmassoni.tessera.gallery.engine.Ratio
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
 import kotlin.math.abs
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -107,12 +117,44 @@ interface EditorActions {
         onDone: (Boolean) -> Unit,
     )
 
+    /** Whether Save over original is offered: only for photos in MediaStore. */
+    fun canOverwrite(item: MediaItem): Boolean = true
+
     fun canEditElsewhere(item: MediaItem): Boolean
 
     fun editElsewhere(item: MediaItem)
 }
 
-private enum class Mode { Crop, Adjust }
+private enum class Mode { Crop, Adjust, Markup }
+
+/** What a finger on the photo is doing in Markup. */
+private sealed interface MarkDrag {
+    data class Draw(
+        val points: List<Pt>,
+    ) : MarkDrag
+
+    data class Shape(
+        val from: Pt,
+    ) : MarkDrag
+
+    data class Move(
+        val index: Int,
+        val from: Pt,
+        val original: Mark,
+    ) : MarkDrag
+
+    data class Handle(
+        val index: Int,
+        val handle: Int,
+    ) : MarkDrag
+
+    data class Erase(
+        val last: Pt,
+    ) : MarkDrag
+
+    /** The Text tool: a tap places text. */
+    data object Tap : MarkDrag
+}
 
 private enum class Slide(
     val label: Int,
@@ -153,18 +195,32 @@ fun Editor(
     actions: EditorActions,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    startInMarkup: Boolean = false,
 ) {
     var history by rememberSaveable(stateSaver = HistorySaver) { mutableStateOf(EditHistory()) }
     var live by remember { mutableStateOf<EditState?>(null) }
-    var mode by rememberSaveable { mutableStateOf(Mode.Crop) }
+    var mode by rememberSaveable { mutableStateOf(if (startInMarkup) Mode.Markup else Mode.Crop) }
+    var tool by rememberSaveable { mutableStateOf(MarkupTool.Pen) }
+    var ink by rememberSaveable { mutableStateOf(Ink.Red) }
+    var inkSize by rememberSaveable { mutableStateOf(InkSize.Medium) }
+    var pixelate by rememberSaveable { mutableStateOf(false) }
+    // The selected mark, by its place in the current state's marks.
+    var selected by remember { mutableStateOf<Int?>(null) }
+    var drag by remember { mutableStateOf<MarkDrag?>(null) }
+    // Text being placed at a point, or edited (by index).
+    var textAt by remember { mutableStateOf<Pt?>(null) }
+    var textEditing by remember { mutableStateOf<Int?>(null) }
     var slide by rememberSaveable { mutableStateOf(Slide.Brightness) }
     var comparing by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var confirmDiscard by rememberSaveable { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
-    val bitmap by produceState<Bitmap?>(null, item.id) {
+    var failed by remember { mutableStateOf(false) }
+    val bitmap by produceState<Bitmap?>(null, item.id, item.uri) {
         value =
-            withContext(Dispatchers.IO) { runCatching { actions.preview(item) }.getOrNull() }
+            withContext(Dispatchers.IO) {
+                runCatching { actions.preview(item) }.onFailure { failed = true }.getOrNull()
+            }
     }
     val current = history.current
     val shown = live ?: current
@@ -173,6 +229,142 @@ fun Editor(
         history = history.push(state)
         live = null
     }
+
+    fun go(next: EditHistory) {
+        history = next
+        live = null
+        selected = null
+    }
+    val aspect =
+        bitmap?.let { b -> EditGeometry.frame(b.width, b.height, shown.quarterTurns).let { (w, h) -> w.toFloat() / h } } ?: 1f
+
+    fun withMark(
+        marks: List<Mark>,
+        index: Int,
+        mark: Mark,
+    ) = marks.toMutableList().also { it[index] = mark }
+
+    fun newShape(
+        from: Pt,
+        to: Pt,
+    ): Mark =
+        when (tool) {
+            MarkupTool.Arrow -> Mark.Arrow(from, to, ink, inkSize)
+            MarkupTool.Redact -> Mark.Redact(Markup.rect(from, to), pixelate = pixelate)
+            else -> Mark.Box(Markup.rect(from, to), ink, inkSize)
+        }
+
+    fun stroke(points: List<Pt>) = Mark.Stroke(points, ink, inkSize, highlighter = tool == MarkupTool.Highlighter)
+    val markup =
+        object : MarkupInput {
+            override fun down(p: Pt) {
+                val marks = current.marks
+                val sel = selected?.let { marks.getOrNull(it) }
+                val handle = sel?.let { Markup.handleAt(it, p, aspect) }
+                drag =
+                    when {
+                        sel != null && handle != null -> MarkDrag.Handle(selected!!, handle)
+                        sel != null && Markup.hit(marks, p, aspect) == selected -> MarkDrag.Move(selected!!, p, sel)
+                        tool == MarkupTool.Pen || tool == MarkupTool.Highlighter -> MarkDrag.Draw(listOf(p))
+                        tool == MarkupTool.Eraser -> MarkDrag.Erase(p)
+                        tool == MarkupTool.Text -> MarkDrag.Tap
+                        else -> MarkDrag.Shape(p)
+                    }
+            }
+
+            override fun move(p: Pt) {
+                val marks = current.marks
+                live =
+                    when (val d = drag) {
+                        is MarkDrag.Draw -> {
+                            drag = MarkDrag.Draw(d.points + p)
+                            current.copy(marks = marks + stroke(d.points + p))
+                        }
+
+                        is MarkDrag.Shape -> {
+                            selected = null
+                            current.copy(marks = marks + newShape(d.from, p))
+                        }
+
+                        is MarkDrag.Move -> {
+                            current.copy(marks = withMark(marks, d.index, Markup.move(d.original, p.x - d.from.x, p.y - d.from.y)))
+                        }
+
+                        is MarkDrag.Handle -> {
+                            current.copy(marks = withMark(marks, d.index, Markup.dragHandle(marks[d.index], d.handle, p)))
+                        }
+
+                        is MarkDrag.Erase -> {
+                            selected = null
+                            drag = MarkDrag.Erase(p)
+                            val base = live ?: current
+                            base.copy(marks = Markup.erase(base.marks, d.last, p, aspect))
+                        }
+
+                        MarkDrag.Tap, null -> {
+                            live
+                        }
+                    }
+            }
+
+            override fun up(
+                moved: Boolean,
+                p: Pt,
+            ) {
+                val d = drag
+                drag = null
+                if (moved) {
+                    when (d) {
+                        is MarkDrag.Draw -> {
+                            selected = null
+                            push(current.copy(marks = current.marks + stroke(Markup.simplify(d.points, aspect))))
+                        }
+
+                        is MarkDrag.Shape -> {
+                            live?.let { push(it) }
+                        }
+
+                        else -> {
+                            live?.let(::push)
+                        }
+                    }
+                    live = null
+                    return
+                }
+                live = null
+                val hit = Markup.hit(current.marks, p, aspect)
+                when {
+                    hit != null && hit == selected -> {
+                        if (current.marks[hit] is Mark.Text) textEditing = hit
+                    }
+
+                    hit != null -> {
+                        selected = hit
+                    }
+
+                    selected != null -> {
+                        selected = null
+                    }
+
+                    tool == MarkupTool.Text -> {
+                        textAt = p
+                    }
+
+                    tool == MarkupTool.Pen || tool == MarkupTool.Highlighter -> {
+                        push(current.copy(marks = current.marks + stroke(listOf(p))))
+                    }
+
+                    tool == MarkupTool.Eraser -> {
+                        push(current.copy(marks = Markup.erase(current.marks, p, p, aspect)))
+                    }
+                }
+            }
+
+            override fun cancel() {
+                drag = null
+                live = null
+            }
+        }
     val close = { if (current.isIdentity || saving) onClose() else confirmDiscard = true }
     BackHandler(onBack = close)
 
@@ -187,10 +379,10 @@ fun Editor(
                     }
                 },
                 actions = {
-                    IconButton(onClick = { history = history.undo() }, enabled = history.canUndo && !saving) {
+                    IconButton(onClick = { go(history.undo()) }, enabled = history.canUndo && !saving) {
                         Icon(painterResource(DesignR.drawable.ic_undo), contentDescription = stringResource(R.string.edit_undo))
                     }
-                    IconButton(onClick = { history = history.redo() }, enabled = history.canRedo && !saving) {
+                    IconButton(onClick = { go(history.redo()) }, enabled = history.canRedo && !saving) {
                         Icon(painterResource(DesignR.drawable.ic_redo), contentDescription = stringResource(R.string.edit_redo))
                     }
                     Button(
@@ -208,23 +400,26 @@ fun Editor(
                             Icon(painterResource(DesignR.drawable.ic_more_vert), contentDescription = stringResource(R.string.action_more))
                         }
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.edit_save_over)) },
-                                enabled = !current.isIdentity,
-                                onClick = {
-                                    menu = false
-                                    saving = true
-                                    actions.overwrite(item, current) { ok ->
-                                        saving = false
-                                        if (ok) onClose()
-                                    }
-                                },
-                            )
+                            if (actions.canOverwrite(item)) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.edit_save_over)) },
+                                    enabled = !current.isIdentity,
+                                    onClick = {
+                                        menu = false
+                                        saving = true
+                                        actions.overwrite(item, current) { ok ->
+                                            saving = false
+                                            if (ok) onClose()
+                                        }
+                                    },
+                                )
+                            }
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.edit_reset)) },
                                 enabled = !current.isIdentity,
                                 onClick = {
                                     menu = false
+                                    selected = null
                                     push(EditState())
                                 },
                             )
@@ -244,7 +439,9 @@ fun Editor(
 
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 val image = bitmap
-                if (image == null) {
+                if (image == null && failed) {
+                    Text(stringResource(R.string.edit_open_failed), style = MaterialTheme.typography.bodyLarge)
+                } else if (image == null) {
                     LoadingIndicator()
                 } else {
                     EditPreview(
@@ -261,6 +458,8 @@ fun Editor(
                                 shown
                             },
                         cropping = mode == Mode.Crop,
+                        markup = if (mode == Mode.Markup && !saving) markup else null,
+                        selected = selected?.let { shown.marks.getOrNull(it) }.takeIf { mode == Mode.Markup },
                         onCrop = { crop, done -> if (done) push(shown.copy(crop = crop)) else live = shown.copy(crop = crop) },
                         onCompare = { comparing = it },
                     )
@@ -272,7 +471,19 @@ fun Editor(
                 }
             }
 
-            Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp)) {
+            Column(
+                Modifier.fillMaxWidth().navigationBarsPadding().padding(
+                    horizontal =
+                        if (mode ==
+                            Mode.Markup
+                        ) {
+                            8.dp
+                        } else {
+                            16.dp
+                        },
+                    vertical = 8.dp,
+                ),
+            ) {
                 val aspect =
                     bitmap?.let { b ->
                         EditGeometry.frame(b.width, b.height, shown.quarterTurns).let { (w, h) -> w.toFloat() / h }
@@ -298,7 +509,12 @@ fun Editor(
                                     }
                                 }
                                     ?: 1f
-                            push(turned.copy(crop = EditGeometry.fit(shown.ratio, newAspect)))
+                            push(
+                                turned.copy(
+                                    crop = EditGeometry.fit(shown.ratio, newAspect),
+                                    marks = Markup.turn(shown.marks, shown.flipped),
+                                ),
+                            )
                         }) {
                             Icon(
                                 painterResource(DesignR.drawable.ic_rotate_right),
@@ -307,7 +523,13 @@ fun Editor(
                         }
                         IconButton(onClick = {
                             val c = shown.crop
-                            push(shown.copy(flipped = !shown.flipped, crop = NormRect(1f - c.right, c.top, 1f - c.left, c.bottom)))
+                            push(
+                                shown.copy(
+                                    flipped = !shown.flipped,
+                                    crop = NormRect(1f - c.right, c.top, 1f - c.left, c.bottom),
+                                    marks = Markup.flip(shown.marks),
+                                ),
+                            )
                         }) { Icon(painterResource(DesignR.drawable.ic_flip), contentDescription = stringResource(R.string.edit_flip)) }
                         val label = stringResource(R.string.edit_straighten_value, shown.straighten.roundToInt())
                         EditSlider(
@@ -319,6 +541,39 @@ fun Editor(
                         )
                         Text(label, style = MaterialTheme.typography.labelMedium, modifier = Modifier.width(56.dp).padding(start = 8.dp))
                     }
+                } else if (mode == Mode.Markup) {
+                    val index = selected
+                    val sel = index?.let { current.marks.getOrNull(it) }
+                    val style = sel?.let { Markup.style(it) }
+
+                    // With a mark selected, the options change it; otherwise they're what the next mark gets.
+                    fun change(mark: Mark) {
+                        if (index != null) push(current.copy(marks = withMark(current.marks, index, mark)))
+                    }
+                    MarkupBar(
+                        tool = tool,
+                        ink = style?.first ?: ink,
+                        size = style?.second ?: inkSize,
+                        pixelate = (sel as? Mark.Redact)?.pixelate ?: pixelate,
+                        options =
+                            when {
+                                sel is Mark.Redact -> MarkupOptions.Redact
+                                sel != null -> MarkupOptions.Ink
+                                else -> tool.options
+                            },
+                        selecting = sel != null,
+                        onTool = {
+                            tool = it
+                            selected = null
+                        },
+                        onInk = { i -> if (sel != null) change(Markup.restyle(sel, ink = i)) else ink = i },
+                        onSize = { z -> if (sel != null) change(Markup.restyle(sel, size = z)) else inkSize = z },
+                        onPixelate = { on -> if (sel is Mark.Redact) change(sel.copy(pixelate = on)) else pixelate = on },
+                        onDelete = {
+                            if (index != null) push(current.copy(marks = current.marks.filterIndexed { n, _ -> n != index }))
+                            selected = null
+                        },
+                    )
                 } else {
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         AssistChip(
@@ -347,16 +602,30 @@ fun Editor(
                         )
                     }
                 }
-                val modes = listOf(Mode.Crop to R.string.edit_mode_crop, Mode.Adjust to R.string.edit_mode_adjust)
+                val modes =
+                    listOf(
+                        Mode.Crop to R.string.edit_mode_crop,
+                        Mode.Adjust to R.string.edit_mode_adjust,
+                        Mode.Markup to R.string.edit_mode_markup,
+                    )
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = 8.dp)) {
                     modes.forEachIndexed { i, (m, label) ->
                         SegmentedButton(
                             selected = mode == m,
-                            onClick = { mode = m },
+                            onClick = {
+                                mode = m
+                                selected = null
+                            },
                             shape = SegmentedButtonDefaults.itemShape(i, modes.size),
                             icon = {
                                 Icon(
-                                    painterResource(if (m == Mode.Crop) DesignR.drawable.ic_crop else DesignR.drawable.ic_tune),
+                                    painterResource(
+                                        when (m) {
+                                            Mode.Crop -> DesignR.drawable.ic_crop
+                                            Mode.Adjust -> DesignR.drawable.ic_tune
+                                            Mode.Markup -> DesignR.drawable.ic_draw
+                                        },
+                                    ),
                                     contentDescription = null,
                                 )
                             },
@@ -365,6 +634,42 @@ fun Editor(
                 }
             }
         }
+    }
+
+    if (textAt != null || textEditing != null) {
+        val editing = textEditing?.let { current.marks.getOrNull(it) as? Mark.Text }
+        MarkupTextDialog(
+            initial = editing?.text.orEmpty(),
+            onDone = { words ->
+                val at = textAt
+                val index = textEditing
+                when {
+                    index != null && editing != null -> {
+                        push(
+                            current.copy(
+                                marks =
+                                    if (words.isBlank()) {
+                                        current.marks.filterIndexed { n, _ -> n != index }
+                                    } else {
+                                        withMark(current.marks, index, editing.copy(text = words))
+                                    },
+                            ),
+                        )
+                    }
+
+                    at != null && words.isNotBlank() -> {
+                        push(current.copy(marks = current.marks + Mark.Text(at, words, ink, inkSize)))
+                    }
+                }
+                if (words.isBlank()) selected = null
+                textAt = null
+                textEditing = null
+            },
+            onDismiss = {
+                textAt = null
+                textEditing = null
+            },
+        )
     }
 
     if (confirmDiscard) {
@@ -404,6 +709,8 @@ private fun EditPreview(
     cropping: Boolean,
     onCrop: (NormRect, Boolean) -> Unit,
     onCompare: (Boolean) -> Unit,
+    markup: MarkupInput? = null,
+    selected: Mark? = null,
 ) {
     val touch = with(LocalDensity.current) { 28.dp.toPx() }
     val scheme = MaterialTheme.colorScheme
@@ -431,6 +738,20 @@ private fun EditPreview(
                     if (!state.adjust.isIdentity) colorFilter = ColorMatrixColorFilter(ColorMatrix(EditColor.matrix(state.adjust)))
                 }
             }
+        // Frame pixels to view pixels, for the marks: they sit on the frame, before the crop.
+        val frameToView =
+            (if (cropping) Affine() else Affine.translate(-state.crop.left * frameW, -state.crop.top * frameH))
+                .then(Affine.scale(scale))
+                .then(Affine.translate(left, top))
+        val toPt by rememberUpdatedState { o: Offset ->
+            val fx = (o.x - left) / scale + (if (cropping) 0f else state.crop.left * frameW)
+            val fy = (o.y - top) / scale + (if (cropping) 0f else state.crop.top * frameH)
+            Pt(fx / frameW, fy / frameH)
+        }
+        val painter = remember(frameW, frameH) { MarkPainter(frameW, frameH) }
+        // The gesture outlives recompositions; it reaches the current handler through here.
+        val input by rememberUpdatedState(markup)
+        val density = LocalDensity.current.density
         // The crop frame in view pixels.
         val c = state.crop
         val cropLeft = left + c.left * frameW * scale
@@ -443,7 +764,44 @@ private fun EditPreview(
         val bounds by rememberUpdatedState(floatArrayOf(cropLeft, cropTop, cropRight, cropBottom))
         val latest by rememberUpdatedState(state)
         val gestures =
-            if (cropping) {
+            if (markup != null) {
+                Modifier.pointerInput(Unit) {
+                    awaitEachGesture {
+                        val down = awaitFirstDown()
+                        down.consume()
+                        val markup = input ?: return@awaitEachGesture
+                        markup.down(toPt(down.position))
+                        var moved = false
+                        var done = false
+                        while (!done) {
+                            val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id }
+                            when {
+                                change == null -> {
+                                    markup.cancel()
+                                    done = true
+                                }
+
+                                !change.pressed -> {
+                                    markup.up(moved, toPt(change.position))
+                                    done = true
+                                }
+
+                                else -> {
+                                    if (!moved &&
+                                        (change.position - down.position).getDistance() > viewConfiguration.touchSlop
+                                    ) {
+                                        moved = true
+                                    }
+                                    if (moved) {
+                                        change.consume()
+                                        markup.move(toPt(change.position))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            } else if (cropping) {
                 Modifier.pointerInput(state.quarterTurns, state.ratio, scale) {
                     detectDragGestures(
                         onDragStart = { p ->
@@ -486,6 +844,12 @@ private fun EditPreview(
                     // Straightening turns the photo past the frame's edges; only the frame shows.
                     clipRect(left, top, left + contentW * scale, top + contentH * scale)
                     drawBitmap(image, Matrix().apply { setValues(toView.values()) }, paint)
+                    if (state.marks.isNotEmpty() || selected != null) {
+                        concat(Matrix().apply { setValues(frameToView.values()) })
+                        val toFrame = EditGeometry.toFrame(image.width, image.height, state)
+                        painter.draw(this, state.marks, image, toFrame, paint)
+                        selected?.let { painter.selection(this, it, frameW / frameH, scheme.primary.toArgb(), density / scale) }
+                    }
                 }
             }
             if (cropping) {
@@ -544,43 +908,33 @@ private fun pickHandle(
     }
 }
 
-/** The edit history survives rotation: each state as numbers. */
+/**
+ * The edit history survives rotation, as JSON. A long markup history can outgrow what a saved
+ * state may hold, so past [MAX_SAVED] characters only the current state is kept.
+ */
 private val HistorySaver =
-    listSaver<EditHistory, Float>(
+    Saver<EditHistory, String>(
         save = { h ->
-            listOf(h.index.toFloat()) +
-                h.states.flatMap { s ->
-                    listOf(
-                        s.quarterTurns.toFloat(),
-                        if (s.flipped) 1f else 0f,
-                        s.straighten,
-                        s.crop.left,
-                        s.crop.top,
-                        s.crop.right,
-                        s.crop.bottom,
-                        s.ratio.ordinal.toFloat(),
-                        s.adjust.brightness,
-                        s.adjust.contrast,
-                        s.adjust.saturation,
-                        s.adjust.warmth,
-                    )
-                }
+            Json.encodeToString(h).takeIf { it.length <= MAX_SAVED } ?: Json.encodeToString(EditHistory(listOf(h.current)))
         },
-        restore = { v ->
-            val states =
-                v.drop(1).chunked(12).map { f ->
-                    EditState(
-                        quarterTurns = f[0].toInt(),
-                        flipped = f[1] != 0f,
-                        straighten = f[2],
-                        crop = NormRect(f[3], f[4], f[5], f[6]),
-                        ratio = Ratio.entries[f[7].toInt()],
-                        adjust = Adjustments(f[8], f[9], f[10], f[11]),
-                    )
-                }
-            EditHistory(states.ifEmpty { listOf(EditState()) }, v[0].toInt().coerceIn(0, (states.size - 1).coerceAtLeast(0)))
-        },
+        restore = { runCatching { Json.decodeFromString<EditHistory>(it) }.getOrNull() },
     )
+
+private const val MAX_SAVED = 200_000
+
+/** Touches on the photo in Markup, as points on the frame. */
+interface MarkupInput {
+    fun down(p: Pt)
+
+    fun move(p: Pt)
+
+    fun up(
+        moved: Boolean,
+        p: Pt,
+    )
+
+    fun cancel()
+}
 
 /** A slider that follows [value] from outside (undo, Auto, Reset) while still being draggable. */
 @OptIn(ExperimentalMaterial3Api::class)

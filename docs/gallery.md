@@ -97,11 +97,49 @@ For photos (JPEG, PNG, WebP, HEIC). Videos aren't edited.
 - EXIF orientation is applied when the photo is opened, and the saved copy is upright with
   orientation "normal". Date taken, camera details and GPS are copied to it.
 
+### Markup (1.1)
+
+The editor's third mode, beside Crop and Adjust, for drawing on a photo or screenshot before
+sharing it: what Google's Markup does. Added 2026-12-19.
+
+- **Tools**, in a row that fits a phone: **Pen**, **Highlighter** (wide and see-through),
+  **Arrow**, **Box**, **Text**, **Redact** and **Eraser**. Under them, the tool's options.
+- **Ink:** six colours (black, white, red, yellow, green, blue) and a size button that steps
+  through Small, Medium and Large (TalkBack reads "Size: Medium"), for every tool but Redact and
+  the Eraser. Ink colours are the drawing's own, not the theme's (docs/decisions.md, 2026-12-19).
+- **Redact** offers **Solid** (a black box, the default) or **Pixelate** (a box of large squares).
+- **Pen and Highlighter** draw a freehand stroke, smoothed. **Arrow** and **Box** drag from one
+  corner or end to the other. **Text** asks for the words (a text field), then places them where
+  you tapped. **Redact** and **Pixelate** drag a box over what to hide; pixelating uses squares
+  big enough that text under them can't be read, and both are flattened into the saved pixels.
+- **Change what's placed:** tap an arrow, box, text or redaction to select it; drag it to move
+  it, drag its handles (a box's corners, an arrow's ends) to resize it. While it's selected, the
+  options under the tools change it (colour, size, solid or pixelated) and Delete removes it.
+  Tapping selected text again edits the words; emptying them removes it. Strokes aren't
+  selectable: the **Eraser** removes each stroke you drag across.
+- Every mark is a step in the same **Undo/Redo** as crop and adjust; **Reset** clears them too.
+- Marks belong to the photo as turned, flipped and straightened, before the crop: cropping after
+  drawing crops the drawing with the photo, and turning or flipping turns the marks with it.
+- **Saving:** the same Save copy and Save over original. A PNG (screenshots) is saved as PNG, so
+  text stays sharp; other photos as JPEG, as before.
+- Marks scale with the photo: a stroke's width and text size are fractions of the photo's shorter
+  side, so the saved full-size photo matches the preview.
+
 ### Other apps
 
 - **View:** `ACTION_VIEW` for `image/*` and `video/*` opens the viewer for that single item.
 - **Pick:** `ACTION_GET_CONTENT` and `ACTION_PICK` for `image/*` and `video/*` let other apps
   pick from the grid, one item or several (`EXTRA_ALLOW_MULTIPLE`).
+- **Edit (1.1):** `ACTION_EDIT` for `image/*` opens the editor on that photo in Markup, without
+  the library (its own activity, so it opens quickly). On most phones this is what a screenshot's
+  **Edit** button sends, so Gallery is offered there. **Not on a Pixel:** its screenshot Edit button
+  names Google Markup outright (SystemUI's `config_screenshotEditor`, checked on a Pixel 8a on
+  2026-12-19), so no other app can answer it, and disabling Markup makes the button crash instead.
+  On a Pixel, use **Share → Mark up**.
+- **Share (1.1):** `ACTION_SEND` for `image/*` appears in the share sheet as **Mark up** and opens
+  the same editor. A photo from another app (not in MediaStore) is saved as a copy in
+  `Pictures/Screenshots` if it's a PNG, otherwise `Pictures`; Save over original is offered only
+  for photos in MediaStore. When Edit was asked for a result, the saved photo's URI is returned.
 
 ## Engine (pure Kotlin, unit tested)
 
@@ -110,6 +148,8 @@ For photos (JPEG, PNG, WebP, HEIC). Videos aren't edited.
 - `TrashInfo`: days remaining from `DATE_EXPIRES`.
 - `Edit`: the editor's state and history, crop frames and ratios, the straighten zoom, the
   colour matrix for the adjustments, and auto enhance from a histogram.
+- `Markup` (1.1): marks (strokes, arrows, boxes, text, redactions, pixelations), stroke smoothing,
+  hit testing for selecting, moving, resizing and erasing, and how marks follow a turn or flip.
 ## Libraries
 
 All open source and F-Droid compatible:
