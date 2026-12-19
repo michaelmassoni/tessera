@@ -1,0 +1,1 @@
+1.1.1: calls from a saved number now always show the contact's name, photo and number label on Home, even when the call log didn't keep the name. Calls from the same number written two ways (0455… and +61 455…) are one row.

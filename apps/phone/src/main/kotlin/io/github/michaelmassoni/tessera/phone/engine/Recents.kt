@@ -43,3 +43,35 @@ object RecentTime {
         }
     }
 }
+
+/**
+ * A key that matches a number however it's written: its last nine digits, so "0455 123 456" and
+ * "+61 455 123 456" are the same number.
+ */
+fun numberKey(number: String) = digits(number).takeLast(9)
+
+/** A saved number's contact name, and its type and custom label (`Phone.TYPE`, `Phone.LABEL`). */
+data class SavedNumber(
+    val name: String,
+    val type: Int,
+    val label: String?,
+)
+
+object CallerNames {
+    /**
+     * Calls the call log kept without a name (saved after the call, or the log never looked it
+     * up) take the contact's from [saved], keyed by [numberKey], so every call from a contact shows
+     * them, as the long-press sheet already did.
+     */
+    fun fill(
+        calls: List<CallEntry>,
+        saved: Map<String, SavedNumber>,
+    ): List<CallEntry> =
+        calls.map { c ->
+            if (c.name != null || c.number.isBlank()) {
+                c
+            } else {
+                saved[numberKey(c.number)]?.let { c.copy(name = it.name, numberType = it.type, numberLabel = it.label) } ?: c
+            }
+        }
+}
