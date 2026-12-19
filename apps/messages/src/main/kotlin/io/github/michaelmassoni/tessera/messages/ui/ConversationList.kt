@@ -57,6 +57,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.michaelmassoni.tessera.core.design.TesseraSearchTopBar
 import io.github.michaelmassoni.tessera.messages.R
 import io.github.michaelmassoni.tessera.messages.engine.Conversation
@@ -420,7 +421,8 @@ private fun ConversationRow(
                 Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         snippet,
-                        style = messageText(),
+                        // A step below the name, as the latest text is secondary to who it is from.
+                        style = MaterialTheme.typography.bodyMedium.copy(letterSpacing = 0.sp),
                         color = quiet,
                         fontWeight = weight,
                         maxLines = 1,

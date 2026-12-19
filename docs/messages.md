@@ -213,6 +213,7 @@ mode as everywhere else):
 - **List:**
   - Rows have 52 dp avatars: the photo, or initials (a person icon for a number with no contact)
     on a colour picked from the theme by the address, so each conversation keeps its colour.
+  - The latest message's preview is a step smaller than the name (14 sp under 16 sp).
   - The time is short: "Now", "36 min", the time today, the day's name in the last week
     ("Fri"), "Nov 19" this year, a numeric date before that (`Stamps`, unit tested). It moves on
     each minute while the list is open.
