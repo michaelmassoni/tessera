@@ -117,13 +117,20 @@ sharing it: what Google's Markup does. Added 2026-12-19.
   options under the tools change it (colour, size, solid or pixelated) and Delete removes it.
   Tapping selected text again edits the words; emptying them removes it. Strokes aren't
   selectable: the **Eraser** removes each stroke you drag across.
+- **Zoom (1.2):** pinch with two fingers to zoom in (up to 8×) and drag with two fingers to move
+  around; one finger always draws. A second finger landing cancels the line the first one started.
+  The ink size is the size **on screen**, as in Google's Markup: zoomed in 4×, a Medium pen draws a
+  line a quarter as thick on the photo, for fine detail; zoomed back out, lines are thick again.
+  Arrows, boxes and text follow the same rule, and so does how near a tap must be to pick a mark.
+  The zoom resets when leaving Markup.
 - Every mark is a step in the same **Undo/Redo** as crop and adjust; **Reset** clears them too.
 - Marks belong to the photo as turned, flipped and straightened, before the crop: cropping after
   drawing crops the drawing with the photo, and turning or flipping turns the marks with it.
 - **Saving:** the same Save copy and Save over original. A PNG (screenshots) is saved as PNG, so
   text stays sharp; other photos as JPEG, as before.
 - Marks scale with the photo: a stroke's width and text size are fractions of the photo's shorter
-  side, so the saved full-size photo matches the preview.
+  side, so the saved full-size photo matches the preview. A mark drawn while zoomed keeps the zoom it was
+  drawn at (its width is divided by it).
 
 ### Other apps
 

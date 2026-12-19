@@ -1,0 +1,1 @@
+Markup: pinch with two fingers to zoom in and move around. Lines, arrows, boxes and text are drawn at the size you see on screen, so zooming in draws finer detail.

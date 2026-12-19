@@ -55,7 +55,7 @@ class MarkPainter(
                 }
 
                 is Mark.Box -> {
-                    canvas.drawRect(rect(mark.rect), outline(mark.ink.argb, mark.size))
+                    canvas.drawRect(rect(mark.rect), outline(mark.ink.argb, mark.size, mark.scale))
                 }
 
                 is Mark.Text -> {
@@ -108,7 +108,7 @@ class MarkPainter(
         canvas: Canvas,
         mark: Mark.Stroke,
     ) {
-        val width = mark.size.width * short * (if (mark.highlighter) InkSize.HIGHLIGHTER_SCALE else 1f)
+        val width = mark.size.width * mark.scale * short * (if (mark.highlighter) InkSize.HIGHLIGHTER_SCALE else 1f)
         val paint =
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 style = Paint.Style.STROKE
@@ -139,11 +139,11 @@ class MarkPainter(
         canvas: Canvas,
         mark: Mark.Arrow,
     ) {
-        val paint = outline(mark.ink.argb, mark.size).apply { strokeCap = Paint.Cap.ROUND }
+        val paint = outline(mark.ink.argb, mark.size, mark.scale).apply { strokeCap = Paint.Cap.ROUND }
         val (x1, y1) = point(mark.from)
         val (x2, y2) = point(mark.to)
         canvas.drawLine(x1, y1, x2, y2, paint)
-        val head = max(paint.strokeWidth * HEAD_WIDTHS, short * HEAD_MIN)
+        val head = max(paint.strokeWidth * HEAD_WIDTHS, short * HEAD_MIN * mark.scale)
         val angle = atan2(y2 - y1, x2 - x1)
         for (side in listOf(-1, 1)) {
             val a = angle + Math.PI.toFloat() + side * HEAD_ANGLE
@@ -158,7 +158,7 @@ class MarkPainter(
         val paint =
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = mark.ink.argb.toInt()
-                textSize = mark.size.width * InkSize.TEXT_SCALE * short
+                textSize = mark.size.width * mark.scale * InkSize.TEXT_SCALE * short
                 typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
             }
         val (x, y) = point(mark.at)
@@ -240,9 +240,10 @@ class MarkPainter(
     private fun outline(
         argb: Long,
         size: InkSize,
+        scale: Float,
     ) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        strokeWidth = size.width * short
+        strokeWidth = size.width * scale * short
         strokeJoin = Paint.Join.ROUND
         color = argb.toInt()
     }

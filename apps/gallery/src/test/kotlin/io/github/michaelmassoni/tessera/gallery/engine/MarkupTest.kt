@@ -165,4 +165,35 @@ class MarkupTest {
         val json = Json.encodeToString(history)
         assertEquals(history, Json.decodeFromString<EditHistory>(json))
     }
+
+    @Test
+    fun aMarkDrawnZoomedInIsThinnerAndSmaller() {
+        // Drawn at 4×: a quarter of the size on the photo.
+        val text = Mark.Text(Pt(0.1f, 0.1f), "Hello", red, m, scale = 0.25f)
+        val full = Markup.textBounds(text.copy(scale = 1f), 1f)
+        val small = Markup.textBounds(text, 1f)
+        assertEquals(full.width / 4, small.width, 1e-5f)
+        assertEquals(full.height / 4, small.height, 1e-5f)
+        // Restyling keeps the zoom it was drawn at.
+        assertEquals(0.25f, (Markup.restyle(text, size = InkSize.Large) as Mark.Text).scale)
+    }
+
+    @Test
+    fun zoomedInTapsMustBeCloser() {
+        val marks = listOf(Mark.Arrow(Pt(0f, 0.5f), Pt(1f, 0.5f), red, m))
+        // 0.03 away: within the usual reach, outside it at 4×.
+        assertEquals(0, Markup.hit(marks, Pt(0.5f, 0.53f), 1f))
+        assertNull(Markup.hit(marks, Pt(0.5f, 0.53f), 1f, Markup.TOUCH / 4))
+        val dot = stroke(0.5f to 0.53f)
+        assertEquals(listOf(dot), Markup.erase(listOf(dot), Pt(0f, 0.5f), Pt(1f, 0.5f), 1f, Markup.TOUCH / 4))
+    }
+
+    @Test
+    fun marksSavedBeforeZoomStillOpen() {
+        // A 1.1 history has no scale: it reads as drawn unzoomed.
+        val box1 = """{"type":"box","rect":{"left":0.1,"top":0.1,"right":0.5,"bottom":0.5},"ink":"Red","size":"Medium"}"""
+        val old = """{"states":[{},{"marks":[$box1]}],"index":1}"""
+        val box = Json.decodeFromString<EditHistory>(old).current.marks[0] as Mark.Box
+        assertEquals(1f, box.scale)
+    }
 }

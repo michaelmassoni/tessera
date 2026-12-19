@@ -48,6 +48,14 @@ enum class InkSize(
 /** One thing drawn on the photo. Later marks are drawn over earlier ones. */
 @Serializable
 sealed interface Mark {
+    /**
+     * A mark drawn in an ink size. [scale] is one over the zoom it was drawn at, so the size is
+     * what it looked like on screen (docs/gallery.md, Markup, Zoom).
+     */
+    sealed interface Inked : Mark {
+        val scale: Float
+    }
+
     /** A freehand line; a highlighter's is wide and see-through. */
     @Serializable
     @SerialName("stroke")
@@ -56,7 +64,8 @@ sealed interface Mark {
         val ink: Ink,
         val size: InkSize,
         val highlighter: Boolean = false,
-    ) : Mark
+        override val scale: Float = 1f,
+    ) : Inked
 
     @Serializable
     @SerialName("arrow")
@@ -65,7 +74,8 @@ sealed interface Mark {
         val to: Pt,
         val ink: Ink,
         val size: InkSize,
-    ) : Mark
+        override val scale: Float = 1f,
+    ) : Inked
 
     /** An outlined rectangle. */
     @Serializable
@@ -74,7 +84,8 @@ sealed interface Mark {
         val rect: NormRect,
         val ink: Ink,
         val size: InkSize,
-    ) : Mark
+        override val scale: Float = 1f,
+    ) : Inked
 
     /** Words, one line each, with [at] their top left. */
     @Serializable
@@ -84,7 +95,8 @@ sealed interface Mark {
         val text: String,
         val ink: Ink,
         val size: InkSize,
-    ) : Mark
+        override val scale: Float = 1f,
+    ) : Inked
 
     /** A solid black box, or with [pixelate] large squares of the photo's own colours. */
     @Serializable
@@ -132,7 +144,8 @@ object Markup {
         marks: List<Mark>,
         p: Pt,
         aspect: Float,
-    ): Int? = marks.indices.reversed().firstOrNull { i -> selectable(marks[i]) && near(marks[i], p, aspect, TOUCH) }
+        tolerance: Float = TOUCH,
+    ): Int? = marks.indices.reversed().firstOrNull { i -> selectable(marks[i]) && near(marks[i], p, aspect, tolerance) }
 
     /** [marks] without the strokes the eraser's path from [from] to [to] touches. */
     fun erase(
@@ -140,12 +153,13 @@ object Markup {
         from: Pt,
         to: Pt,
         aspect: Float,
+        tolerance: Float = TOUCH,
     ): List<Mark> =
         marks.filterNot { m ->
             m is Mark.Stroke &&
                 (
-                    (m.points.size == 1 && segmentDistance(m.points[0], from, to, aspect) <= TOUCH) ||
-                        m.points.zipWithNext().any { (a, b) -> segmentsDistance(a, b, from, to, aspect) <= TOUCH }
+                    (m.points.size == 1 && segmentDistance(m.points[0], from, to, aspect) <= tolerance) ||
+                        m.points.zipWithNext().any { (a, b) -> segmentsDistance(a, b, from, to, aspect) <= tolerance }
                 )
         }
 
@@ -163,7 +177,8 @@ object Markup {
         mark: Mark,
         p: Pt,
         aspect: Float,
-    ): Int? = handles(mark).indices.firstOrNull { distance(handles(mark)[it], p, aspect) <= TOUCH }
+        tolerance: Float = TOUCH,
+    ): Int? = handles(mark).indices.firstOrNull { distance(handles(mark)[it], p, aspect) <= tolerance }
 
     /** [mark] with handle [index] moved to [p] (a box's opposite corner stays put). */
     fun dragHandle(
@@ -233,7 +248,7 @@ object Markup {
         aspect: Float,
     ): NormRect {
         val lines = mark.text.split('\n')
-        val height = mark.size.width * InkSize.TEXT_SCALE
+        val height = mark.size.width * mark.scale * InkSize.TEXT_SCALE
         val (sx, sy) = shorterSide(aspect)
         val w = (lines.maxOf { it.length }.coerceAtLeast(1)) * CHAR_WIDTH * height * sx
         val h = lines.size * height * sy
