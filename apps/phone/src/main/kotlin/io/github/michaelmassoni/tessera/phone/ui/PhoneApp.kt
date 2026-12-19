@@ -121,7 +121,7 @@ import io.github.michaelmassoni.tessera.phone.engine.RecentsFilter
 import io.github.michaelmassoni.tessera.phone.engine.SpamNumbers
 import io.github.michaelmassoni.tessera.phone.engine.T9
 import io.github.michaelmassoni.tessera.phone.engine.callDuration
-import io.github.michaelmassoni.tessera.phone.engine.digits
+import io.github.michaelmassoni.tessera.phone.engine.numberKey
 import kotlinx.coroutines.launch
 import java.time.ZoneId
 import io.github.michaelmassoni.tessera.core.design.R as DesignR
@@ -335,9 +335,6 @@ private fun Message(text: String) {
         modifier = Modifier.padding(24.dp),
     )
 }
-
-/** Contacts by the last nine digits of their numbers, to put photos and labels on recent calls. */
-private fun numberKey(number: String) = digits(number).takeLast(9)
 
 /** Each contact's numbers together, in name order. */
 private fun byContact(numbers: List<ContactNumber>) = numbers.groupBy { it.contactId }.values.toList()

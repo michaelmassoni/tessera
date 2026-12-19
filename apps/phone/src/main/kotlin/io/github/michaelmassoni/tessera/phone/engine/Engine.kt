@@ -87,14 +87,14 @@ data class CallGroup(
 
 object CallLogGrouping {
     /**
-     * Newest first; consecutive calls with the same number and the same missed/not-missed kind
+     * Newest first; consecutive calls with the same number (however it's written) and the same missed/not-missed kind
      * collapse into one group, like the system dialer.
      */
     fun groups(calls: List<CallEntry>): List<CallGroup> {
         val groups = mutableListOf<CallGroup>()
         for (call in calls.sortedByDescending { it.date }) {
             val last = groups.lastOrNull()
-            if (last != null && digits(last.latest.number) == digits(call.number) &&
+            if (last != null && numberKey(last.latest.number) == numberKey(call.number) &&
                 (last.latest.type == CallType.Missed) == (call.type == CallType.Missed)
             ) {
                 groups[groups.lastIndex] = last.copy(count = last.count + 1, ids = last.ids + call.id)

@@ -59,4 +59,21 @@ class RecentsTest {
         // A date ahead of the clock isn't "today" or a weekday.
         assertEquals(RecentTimeStyle.Date, RecentTime.style(at(12, 20), now, zone))
     }
+
+    @Test
+    fun `calls without a name take the contact's, however the number is written`() {
+        val saved = mapOf(numberKey("+61 455 123 456") to SavedNumber("Ada", 2, null))
+        val calls =
+            listOf(
+                call(1, "0455123456", CallType.Incoming, at(12, 19, 9)),
+                call(2, "+61455123456", CallType.Outgoing, at(12, 19, 8)),
+                call(3, "0499000111", CallType.Incoming, at(12, 19, 7)),
+                CallEntry(4, "0455123456", "Ada L", CallType.Incoming, at(12, 19, 6), 0),
+            )
+        val filled = CallerNames.fill(calls, saved)
+        assertEquals(listOf("Ada", "Ada", null, "Ada L"), filled.map { it.name })
+        assertEquals(2, filled[0].numberType)
+        // The same number written two ways is one row.
+        assertEquals(listOf(listOf(1L, 2L), listOf(3L)), CallLogGrouping.groups(filled.take(3)).map { it.ids })
+    }
 }

@@ -32,9 +32,12 @@ import io.github.michaelmassoni.tessera.phone.data.ContactNumber
 import io.github.michaelmassoni.tessera.phone.data.PhoneRepository
 import io.github.michaelmassoni.tessera.phone.data.SpamReports
 import io.github.michaelmassoni.tessera.phone.engine.CallerLocation
+import io.github.michaelmassoni.tessera.phone.engine.CallerNames
 import io.github.michaelmassoni.tessera.phone.engine.RecentSection
 import io.github.michaelmassoni.tessera.phone.engine.RecentSections
+import io.github.michaelmassoni.tessera.phone.engine.SavedNumber
 import io.github.michaelmassoni.tessera.phone.engine.SpamNumbers
+import io.github.michaelmassoni.tessera.phone.engine.numberKey
 import io.github.michaelmassoni.tessera.phone.ui.PhoneActions
 import io.github.michaelmassoni.tessera.phone.ui.PhoneApp
 import io.github.michaelmassoni.tessera.phone.ui.PhoneState
@@ -152,7 +155,21 @@ class MainActivity : ComponentActivity() {
                 isDefault && runCatching { BlockedNumberContract.canCurrentUserBlockNumbers(this@MainActivity) }.getOrDefault(false)
             val blocked =
                 async(Dispatchers.IO) { if (canBlock) runCatching { repo.blockedNumbers() }.getOrDefault(emptyList()) else emptyList() }
-            val log = calls.await()
+            val contactNumbers = numbers.await()
+            // Calls the log kept without a name get their contact's.
+            val log =
+                withContext(Dispatchers.Default) {
+                    val saved =
+                        contactNumbers.associate { n ->
+                            val (type, label) =
+                                n.label.split("|", limit = 2).let {
+                                    (it[0].toIntOrNull() ?: 0) to
+                                        it.getOrNull(1)?.ifBlank { null }
+                                }
+                            numberKey(n.number) to SavedNumber(n.name, type, label)
+                        }
+                    CallerNames.fill(calls.await(), saved)
+                }
             val sections = withContext(Dispatchers.Default) { RecentSections.of(log, seenUpTo) }
             // Where unknown callers are from, worked out on the phone (off the main thread: the data loads lazily).
             val locations =
@@ -168,7 +185,7 @@ class MainActivity : ComponentActivity() {
                 PhoneState(
                     true,
                     sections,
-                    numbers.await(),
+                    contactNumbers,
                     isDefault,
                     hasAll(),
                     log,
