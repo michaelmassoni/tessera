@@ -91,6 +91,110 @@ class ImportsTest {
         assertEquals(Imported.Nothing, Imports.read("""{"something": "else"}"""))
     }
 
+    /** Everything but the id and the time it was added, which every import makes fresh. */
+    private fun Account.fields() = copy(id = "", addedAt = 0)
+
+    /** The seven sample accounts, from the plain list of links every app's sample was made from. */
+    private val canonical by lazy { accounts("plain.txt").accounts.associateBy { it.issuer } }
+
+    /**
+     * Each sample's codes at 2009-02-13 23:31:30 UTC (1234567890 s), worked out with openssl's
+     * HMAC rather than this app's code. HOTP accounts give the code of their stored counter.
+     */
+    private val codes =
+        mapOf(
+            "Deno" to "001580",
+            "SPDX" to "8650438",
+            "Airbnb" to "21994524",
+            "Issuu" to "253717",
+            "Air Canada" to "4444976",
+            "WWE" to "24622277",
+            "Boeing" to "WR5P6",
+        )
+
+    @Test fun `the canonical accounts give the reference codes`() {
+        assertEquals(codes.keys, canonical.keys)
+        for ((issuer, code) in codes) assertEquals(issuer, code, Otp.code(canonical.getValue(issuer), 1_234_567_890_000))
+    }
+
+    @Test fun `every importer reads every field of every account`() {
+        // Which samples hold which accounts (2FAS can't do SHA-256/512 TOTP, FreeOTP+ has no
+        // Steam, Bitwarden and Proton hold only TOTP).
+        val all = codes.keys
+        val totp = setOf("Deno", "SPDX", "Airbnb")
+        val expected =
+            mapOf(
+                "aegis_plain.json" to all,
+                "aegis_encrypted.json" to all,
+                "2fas_authenticator_plain_v4.2fas" to all - setOf("SPDX", "Airbnb"),
+                "2fas_authenticator_encrypted_v4.2fas" to all - setOf("SPDX", "Airbnb"),
+                "andotp_plain.json" to all,
+                "freeotp_plus.json" to all - "Boeing",
+                "ente_auth.txt" to all,
+                "proton_authenticator.json" to totp,
+                "bitwarden.json" to totp,
+                "bitwarden.csv" to totp,
+            )
+        for ((name, issuers) in expected) {
+            val imported = accounts(name, password = "test").accounts.filter { it.issuer in canonical }
+            assertEquals(name, issuers, imported.map { it.issuer }.toSet())
+            for (a in imported) {
+                assertEquals("$name ${a.issuer}", canonical.getValue(a.issuer).fields(), a.fields())
+                assertEquals("$name ${a.issuer}", codes.getValue(a.issuer), Otp.code(a, 1_234_567_890_000))
+            }
+        }
+        // Bitwarden's Steam entry has no issuer of its own: the item's name stands in.
+        for (name in listOf("bitwarden.json", "bitwarden.csv")) {
+            val steam = accounts(name).accounts.single { it.type == OtpType.Steam }
+            assertEquals(name, canonical.getValue("Boeing").secret.toList(), steam.secret.toList())
+            assertEquals(name, "WR5P6", Otp.code(steam, 1_234_567_890_000))
+        }
+    }
+
+    @Test fun `an export reads back as the same accounts`() {
+        // Export accounts writes one otpauth:// link per line; importing that file must give
+        // back every account unchanged, whichever app it first came from.
+        for (name in listOf(
+            "aegis_plain.json",
+            "andotp_plain.json",
+            "freeotp_plus.json",
+            "bitwarden.json",
+            "2fas_authenticator_plain_v4.2fas",
+        )) {
+            val original = accounts(name).accounts
+            val export = original.joinToString("\n") { OtpUri.format(it) }
+            val back = Imports.read(export) as Imported.Accounts
+            assertEquals(name, Source.Links, back.source)
+            assertEquals(name, original.map { it.fields() }, back.accounts.map { it.fields() })
+        }
+    }
+
+    @Test fun `bitwarden steam keys in any case`() {
+        for (prefix in listOf("steam://", "STEAM://", "Steam://")) {
+            val csv = "name,login_username,login_totp\nGame,me,${prefix}JRZCL47CMXVOQMNPZR2F7J4RGI\n"
+            val steam = (Imports.read(csv) as Imported.Accounts).accounts
+            assertEquals(prefix, listOf(OtpType.Steam), steam.map { it.type })
+        }
+    }
+
+    @Test fun `pbkdf2 matches RFC 7914`() {
+        fun hex(b: ByteArray) = b.joinToString("") { "%02x".format(it) }
+        // RFC 7914 section 11, PBKDF2-HMAC-SHA256 (the KDF 2FAS uses, and scrypt's first step).
+        assertEquals(
+            "55ac046e56e3089fec1691c22544b605f94185216dde0465e68b9d57c20dacbc49ca9cccf179b645991664b39d77ef317c71b845b1e30bd509112041d3a19783",
+            hex(Kdf.pbkdf2("passwd".toByteArray(), "salt".toByteArray(), 1, 64)),
+        )
+        assertEquals(
+            "4ddcd8f60b98be21830cee5ef22701f9641a4418d04c0414aeff08876b34ab56a1d425a1225833549adb841b51c9b3176a272bdebba1d078478f62b397f33c8d",
+            hex(Kdf.pbkdf2("Password".toByteArray(), "NaCl".toByteArray(), 80_000, 64)),
+        )
+        // 2FAS's own parameters (10 000 rounds, 32 bytes), checked with openssl kdf.
+        assertEquals(
+            "d1605387b718397374bcfd7d87ef90b12c8ed1dc2ea2180f92bbc7810d5b9f17",
+            hex(Kdf.pbkdf2("test".toByteArray(), "salt".toByteArray(), 10_000, 32)),
+        )
+    }
+
     @Test fun `scrypt matches RFC 7914`() {
         fun hex(b: ByteArray) = b.joinToString("") { "%02x".format(it) }
         assertEquals(

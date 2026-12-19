@@ -19,9 +19,45 @@ class OtpTest {
         assertNull(Base32.decode("A"))
     }
 
+    @Test fun `base32 matches RFC 4648`() {
+        val vectors =
+            listOf(
+                "f" to "MY",
+                "fo" to "MZXQ",
+                "foo" to "MZXW6",
+                "foob" to "MZXW6YQ",
+                "fooba" to "MZXW6YTB",
+                "foobar" to "MZXW6YTBOI",
+            )
+        for ((plain, encoded) in vectors) {
+            assertEquals(encoded, Base32.encode(plain.toByteArray()))
+            assertArrayEquals(plain, plain.toByteArray(), Base32.decode(encoded))
+            // RFC 4648 pads to a multiple of eight; keys turn up both ways.
+            assertArrayEquals(plain, plain.toByteArray(), Base32.decode(encoded.padEnd((encoded.length + 7) / 8 * 8, '=')))
+        }
+        // Lengths no byte count encodes to: 1, 3 and 6 characters (mod 8).
+        assertNull(Base32.decode("MZX"))
+        assertNull(Base32.decode("MZXW6Y"))
+        // Letters outside the alphabet: 0, 1, 8 and 9 aren't Base32.
+        assertNull(Base32.decode("MZXW0YTB"))
+        assertNull(Base32.decode("MZXW8YTB"))
+    }
+
+    @Test fun `base32 keys with stray bits after the last byte`() {
+        // A 26-character key is 130 bits: 16 bytes and 2 spare bits. Sites that pick random
+        // Base32 letters instead of encoding random bytes leave those bits set ("…PEZ"), and
+        // Google Authenticator ignores them, so they mustn't stop the key being added.
+        val clean = Base32.decode("JBSWY3DPEHPK3PXPJBSWY3DPEA")!!
+        assertEquals(16, clean.size)
+        assertArrayEquals(clean, Base32.decode("JBSWY3DPEHPK3PXPJBSWY3DPEB"))
+        assertArrayEquals(clean, Base32.decode("JBSWY3DPEHPK3PXPJBSWY3DPED"))
+    }
+
     @Test fun `hotp matches RFC 4226`() {
         val expected = listOf("755224", "287082", "359152", "969429", "338314", "254676", "287922", "162583", "399871", "520489")
         expected.forEachIndexed { i, code -> assertEquals(code, Otp.hotp(rfcKey, i.toLong())) }
+        // The counter is all 8 bytes: 2^33 + 1 isn't counter 1 (checked against openssl's HMAC).
+        assertEquals("612511", Otp.hotp(rfcKey, (1L shl 33) + 1))
     }
 
     @Test fun `totp matches RFC 6238`() {
@@ -31,7 +67,9 @@ class OtpTest {
             listOf(
                 59L to listOf("94287082", "46119246", "90693936"),
                 1111111109L to listOf("07081804", "68084774", "25091201"),
+                1111111111L to listOf("14050471", "67062674", "99943326"),
                 1234567890L to listOf("89005924", "91819424", "93441116"),
+                2000000000L to listOf("69279037", "90698825", "38618901"),
                 20000000000L to listOf("65353130", "77737706", "47863826"),
             )
         for ((seconds, codes) in cases) {
@@ -51,6 +89,11 @@ class OtpTest {
         val steam = Otp.code(totp.copy(type = OtpType.Steam), 59_000)
         assertEquals(5, steam.length)
         assertTrue(steam.all { it in "23456789BCDFGHJKMNPQRTVWXY" })
+        // Steam Guard against a reference computed outside this code (openssl HMAC-SHA1, the
+        // same truncation, then base 26 least significant first).
+        val boeing = Base32.decode("JRZCL47CMXVOQMNPZR2F7J4RGI")!!
+        assertEquals("C2F47", Otp.steam(boeing, 0))
+        assertEquals("WR5P6", Otp.steam(boeing, 1234567890L / 30))
         assertEquals("123 456", Otp.grouped("123456"))
         assertEquals("1234 5678", Otp.grouped("12345678"))
         assertEquals("1234 567", Otp.grouped("1234567"))

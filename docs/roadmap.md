@@ -37,9 +37,9 @@ receiving. No issues.
 4. **Under consideration (2026-12-16), see below:** Music equalizer and ReplayGain, Phone voicemail
    and call screening, Recorder transcription.
 5. **New apps:** Health's next item is the widget (`docs/health.md`, "Roadmap after 0.1"). Wallet's
-   Google Wallet importer waits on a Takeout sample. Authenticator needs RFC 4226/6238 test vectors
-   and a round-trip test per importer before 1.0 (its tests are among the thinnest, for the most
-   security-critical code).
+   Google Wallet importer waits on a Takeout sample. Authenticator's tests were filled in on 2026-12-19
+   (1.0.1): every RFC 4226/6238/4648/7914 vector, codes checked against openssl, every importer
+   field by field, and export → import round trips; they found and fixed four import bugs.
 
 **Waiting on GitHub Support:** purging the old PR refs #90 to #167 after the history rewrite of
 2026-11-27.
@@ -126,7 +126,7 @@ Current versions on 2026-12-16: every app is 1.0.0.
 | Gallery | Search, drag to select, motion photos, video trimming, Pixel Camera thumbnail (0.10). Checked on the phone 2026-12-16. | |
 | Messages | Search, links, delivery reports (0.11). MMS checked on the phone 2026-12-16. RCS is out of scope (no open API). | |
 | Phone | Recents search, dual SIM, swipe to answer (0.11); call screening and voicemail on long press 1 (1.0) | Call waiting, Bluetooth, proximity on the phone. A real screened call on the phone. |
-| Authenticator | 0.1: codes, imports, app lock, encrypted backup | Test vectors and importer tests; time in daily use |
+| Authenticator | 0.1: codes, imports, app lock, encrypted backup | Time in daily use (tests done 2026-12-19) |
 | Wallet | 0.2: cards, pictures, logos | Google Wallet importer (needs a Takeout sample) |
 | Health | 0.1: dashboard, steps, habits | Widget, then the spec's "Roadmap after 0.1" |
 

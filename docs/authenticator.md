@@ -65,6 +65,7 @@ Settings → Backup & import → **Import accounts** reads a file and works out 
 | Aegis | the JSON export, plain or encrypted (asks for the password; scrypt and AES-GCM) |
 | 2FAS | the `.2fas` backup, plain or encrypted (asks for the password; PBKDF2 and AES-GCM) |
 | andOTP | the plain JSON backup (andOTP's encrypted backups aren't read: export a plain one) |
+| FreeOTP+ | the JSON export |
 | Bitwarden, Bitwarden Authenticator | the JSON or CSV export (unencrypted): each item's TOTP |
 | Proton Authenticator, Ente Auth and others | any text or JSON file holding `otpauth://` links |
 | Google Authenticator | not a file: scan its Transfer accounts QR codes |
@@ -118,7 +119,8 @@ also be shown as a QR code (**Show QR code**) to scan into another phone.
   message, not stored.
 - Labels: `Issuer:account`, `issuer=` overriding a label's issuer, URL-encoded names, an account
   with no issuer (shown by its account name).
-- HOTP counters from imports are kept as given.
+- HOTP counters from imports are kept as given, except FreeOTP+'s: it stores the counter of the
+  code it last showed, so it gets 1 added (as Aegis does) to show the next, unused code.
 - Google Authenticator transfers name accounts `Issuer:account`; the issuer prefix is dropped
   from the account name when it repeats the issuer.
 - An encrypted Aegis vault whose only slot is biometric (no password slot) can't be opened: the

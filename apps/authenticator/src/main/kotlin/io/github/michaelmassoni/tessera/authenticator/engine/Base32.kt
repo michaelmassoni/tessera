@@ -30,8 +30,9 @@ object Base32 {
                 bits -= 8
             }
         }
-        // Leftover bits must be zero padding; a lone trailing character can't make a byte.
-        if (bits >= 5 || (buffer and ((1 shl bits) - 1)) != 0) return null
+        // A lone trailing character can't make a byte. Spare bits after the last byte are ignored,
+        // as Google Authenticator does: sites that pick random Base32 letters leave them set.
+        if (bits >= 5) return null
         return out.toByteArray()
     }
 

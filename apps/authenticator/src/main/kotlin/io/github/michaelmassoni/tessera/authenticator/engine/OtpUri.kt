@@ -67,9 +67,23 @@ object OtpUri {
                     .filter { it.isNotEmpty() }
                     .associate { p -> query(p.substringBefore('=')).lowercase() to query(p.substringAfter('=', "")) }
             val label = decode(path).trim()
-            val labelIssuer = if (':' in label) label.substringBefore(':').trim() else ""
-            val name = if (':' in label) label.substringAfter(':').trim() else label
-            val issuer = params["issuer"]?.trim()?.takeIf { it.isNotEmpty() } ?: labelIssuer
+            val paramIssuer = params["issuer"]?.trim()?.takeIf { it.isNotEmpty() }
+            val (labelIssuer, name) =
+                when {
+                    // An issuer with a colon of its own ("Foo:Bar:me" with issuer=Foo:Bar).
+                    paramIssuer != null && label.startsWith("$paramIssuer:", ignoreCase = true) -> {
+                        paramIssuer to label.substring(paramIssuer.length + 1).trim()
+                    }
+
+                    ':' in label -> {
+                        label.substringBefore(':').trim() to label.substringAfter(':').trim()
+                    }
+
+                    else -> {
+                        "" to label
+                    }
+                }
+            val issuer = paramIssuer ?: labelIssuer
             val steam = typeName == "steam" || params["encoder"].equals("steam", ignoreCase = true)
             val type =
                 when {
@@ -99,8 +113,14 @@ object OtpUri {
 
     /** The account as a link other authenticators read (Steam as Aegis writes it). */
     fun format(account: Account): String {
+        // A name with a colon and no issuer gets an empty issuer (":host:22"), or it would read back
+        // as issuer "host", account "22".
         val label =
-            if (account.issuer.isBlank()) encode(account.name) else "${encode(account.issuer)}:${encode(account.name)}"
+            when {
+                account.issuer.isNotBlank() -> "${encode(account.issuer)}:${encode(account.name)}"
+                ':' in account.name -> ":${encode(account.name)}"
+                else -> encode(account.name)
+            }
         val type =
             when (account.type) {
                 OtpType.Totp -> "totp"
