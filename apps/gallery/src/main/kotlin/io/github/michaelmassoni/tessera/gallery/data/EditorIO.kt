@@ -63,7 +63,14 @@ class EditorIO(
             Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG).apply {
                 if (!state.adjust.isIdentity) colorFilter = ColorMatrixColorFilter(ColorMatrix(EditColor.matrix(state.adjust)))
             }
-        Canvas(out).drawBitmap(source, Matrix().apply { setValues(affine.values()) }, paint)
+        val canvas = Canvas(out)
+        canvas.drawBitmap(source, Matrix().apply { setValues(affine.values()) }, paint)
+        if (state.marks.isNotEmpty()) {
+            val (fw, fh) = EditGeometry.frame(source.width, source.height, state.quarterTurns)
+            canvas.translate(-state.crop.left * fw, -state.crop.top * fh)
+            val toFrame = EditGeometry.toFrame(source.width, source.height, state)
+            MarkPainter(fw.toFloat(), fh.toFloat()).draw(canvas, state.marks, source, toFrame, paint)
+        }
         return out
     }
 
@@ -77,8 +84,8 @@ class EditorIO(
     ): Uri {
         val values =
             ContentValues().apply {
-                put(MediaStore.MediaColumns.DISPLAY_NAME, copyName(item.name))
-                put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg")
+                put(MediaStore.MediaColumns.DISPLAY_NAME, copyName(item.name, isPng(item)))
+                put(MediaStore.MediaColumns.MIME_TYPE, if (isPng(item)) "image/png" else "image/jpeg")
                 put(MediaStore.MediaColumns.RELATIVE_PATH, item.relativePath.ifEmpty { "Pictures/" })
                 put(MediaStore.MediaColumns.DATE_TAKEN, item.date)
                 put(MediaStore.MediaColumns.IS_PENDING, 1)
@@ -87,7 +94,7 @@ class EditorIO(
             resolver.insert(MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), values)
                 ?: throw IOException("MediaStore refused the new photo")
         try {
-            write(item.uri.toUri(), uri, state)
+            write(item.uri.toUri(), uri, state, isPng(item))
             resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
             return uri
         } catch (e: Exception) {
@@ -102,13 +109,14 @@ class EditorIO(
         state: EditState,
     ) {
         val uri = item.uri.toUri()
-        write(uri, uri, state, mode = "rwt")
+        write(uri, uri, state, isPng(item), mode = "rwt")
     }
 
     private fun write(
         source: Uri,
         target: Uri,
         state: EditState,
+        png: Boolean,
         mode: String = "rw",
     ) {
         val exif = readExif(source)
@@ -117,9 +125,11 @@ class EditorIO(
         val edited = render(full, state)
         full.recycle()
         resolver.openFileDescriptor(target, mode)?.use { fd ->
-            java.io.FileOutputStream(fd.fileDescriptor).use { out -> compress(edited, out) }
+            java.io.FileOutputStream(fd.fileDescriptor).use { out -> compress(edited, out, png) }
         } ?: throw IOException("Can't write $target")
         edited.recycle()
+        // Screenshots (PNG) carry no camera details worth copying.
+        if (png) return
         resolver.openFileDescriptor(target, "rw")?.use { fd ->
             val out = ExifInterface(fd.fileDescriptor)
             exif.forEach { (tag, value) -> out.setAttribute(tag, value) }
@@ -131,8 +141,10 @@ class EditorIO(
     private fun compress(
         bitmap: Bitmap,
         out: OutputStream,
+        png: Boolean,
     ) {
-        if (!bitmap.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, out)) throw IOException("Couldn't encode the photo")
+        val format = if (png) Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG
+        if (!bitmap.compress(format, JPEG_QUALITY, out)) throw IOException("Couldn't encode the photo")
     }
 
     /** The details worth keeping on an edited copy: when, with what, and where. */
@@ -188,7 +200,13 @@ class EditorIO(
                 ExifInterface.TAG_GPS_ALTITUDE_REF,
             )
 
-        /** "IMG_1234.heic" → "IMG_1234-edited.jpg". MediaStore adds " (1)" if it's taken. */
-        fun copyName(original: String): String = "${original.substringBeforeLast('.').ifEmpty { "Photo" }}-edited.jpg"
+        /** "IMG_1234.heic" → "IMG_1234-edited.jpg" ("-edited.png" for a PNG). MediaStore adds " (1)" if it's taken. */
+        fun copyName(
+            original: String,
+            png: Boolean = false,
+        ): String = "${original.substringBeforeLast('.').ifEmpty { "Photo" }}-edited.${if (png) "png" else "jpg"}"
+
+        /** Screenshots and other PNGs are saved as PNG, so text stays sharp. */
+        fun isPng(item: MediaItem) = item.mimeType.equals("image/png", ignoreCase = true)
     }
 }

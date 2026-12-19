@@ -1,5 +1,6 @@
 package io.github.michaelmassoni.tessera.gallery.engine
 
+import kotlinx.serialization.Serializable
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.max
@@ -8,6 +9,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /** A rectangle in 0..1 coordinates of the frame being cropped. */
+@Serializable
 data class NormRect(
     val left: Float,
     val top: Float,
@@ -23,6 +25,7 @@ data class NormRect(
 }
 
 /** Crop ratios. Fixed ones follow the photo's orientation: 4:3 on a portrait photo is 3:4. */
+@Serializable
 enum class Ratio(
     private val long: Int,
     private val short: Int,
@@ -45,6 +48,7 @@ enum class Ratio(
 }
 
 /** Light and colour, each from -1 to 1 (the sliders show -100 to 100). Zero is unchanged. */
+@Serializable
 data class Adjustments(
     val brightness: Float = 0f,
     val contrast: Float = 0f,
@@ -57,8 +61,10 @@ data class Adjustments(
 /**
  * Everything an edit does, applied in this order: [quarterTurns] clockwise, [flipped]
  * horizontally, [straighten] degrees (zoomed so no empty corners show), then [crop] (in the
- * frame those steps produce), then the colour [adjust]ments.
+ * frame those steps produce), then the colour [adjust]ments. [marks] are drawn on the frame, before the
+ * crop (docs/gallery.md, Markup).
  */
+@Serializable
 data class EditState(
     val quarterTurns: Int = 0,
     val flipped: Boolean = false,
@@ -66,8 +72,11 @@ data class EditState(
     val crop: NormRect = NormRect.Full,
     val ratio: Ratio = Ratio.Free,
     val adjust: Adjustments = Adjustments(),
+    val marks: List<Mark> = emptyList(),
 ) {
-    val isIdentity get() = quarterTurns % 4 == 0 && !flipped && straighten == 0f && crop == NormRect.Full && adjust.isIdentity
+    val isIdentity get() =
+        quarterTurns % 4 == 0 && !flipped && straighten == 0f && crop == NormRect.Full && adjust.isIdentity &&
+            marks.isEmpty()
 }
 
 /** A 2D affine transform: x' = a·x + b·y + tx, y' = c·x + d·y + ty. */
@@ -446,6 +455,7 @@ object AutoEnhance {
 }
 
 /** Undo and redo over [EditState]s. */
+@Serializable
 data class EditHistory(
     val states: List<EditState> = listOf(EditState()),
     val index: Int = 0,

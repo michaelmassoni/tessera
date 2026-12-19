@@ -129,6 +129,24 @@
         </service>
 
         <!-- Exported for system Settings > Apps > (app) > settings link. -->
+        <!-- Markup for other apps: a screenshot's Edit button (not on a Pixel, which names Google
+             Markup outright) and Share. docs/gallery.md, Other apps. -->
+        <activity
+            android:name=".MarkupActivity"
+            android:exported="true"
+            android:documentLaunchMode="always"
+            android:autoRemoveFromRecents="true">
+            <intent-filter>
+                <action android:name="android.intent.action.EDIT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
+            <intent-filter android:label="@string/markup_share_label">
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
+        </activity>
         <activity
             android:name=".SettingsActivity"
             android:exported="true">

@@ -4,6 +4,23 @@ Newest first. Each entry records the date, the decision, the reason and its stat
 entries wait for the maintainer's sign-off. Agreed changes to the founding decisions are recorded
 here.
 
+## 2026-12-19: Gallery Markup; ink colours are the drawing's own (Accepted)
+
+At the maintainer's request, Gallery's editor gains Markup (docs/gallery.md, Markup): pen,
+highlighter, arrows, boxes, text, redact and pixelate, opened from the viewer, from
+`ACTION_EDIT` and from the share sheet. It stays in Gallery, not a new app, because it reuses the
+editor's crop, undo and saving.
+
+- **Ink colours** (black, white, red, yellow, green, blue) are fixed, like Notes' note colours: they
+  are part of the saved picture, so they can't follow the theme. The tool UI around them uses theme
+  tokens.
+- **Pixel screenshots:** a Pixel's screenshot Edit button is pinned to Google Markup by SystemUI's
+  `config_screenshotEditor` (`com.google.android.markup/.AnnotateActivity` on the maintainer's Pixel
+  8a, 2026-12-19), with no chooser and no fallback: on the emulator, pinning the setting to a disabled
+  editor crashed SystemUI's screenshot process. No redirect is built (an accessibility-service
+  hand-off like the camera one was judged unreliable and janky). On a Pixel, Markup is reached from
+  Share; on other phones the screenshot Edit button offers Gallery.
+
 ## 2026-12-16: Every app ships 1.0.0 together (Accepted)
 
 At the maintainer's request, all 19 apps go to 1.0.0 at once with the final icons, instead of the

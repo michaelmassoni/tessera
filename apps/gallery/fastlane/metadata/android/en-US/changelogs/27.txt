@@ -1,0 +1,1 @@
+Markup: draw on photos and screenshots with a pen, highlighter, arrows, boxes and text, and hide details with a solid or pixelated box. Open it from the editor, from Share → Mark up, or from a screenshot's Edit button (not on Pixel phones, where Edit always opens Google Markup). Screenshots are saved as PNG.

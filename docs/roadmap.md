@@ -123,7 +123,7 @@ Current versions on 2026-12-16: every app is 1.0.0.
 | Feeds | Swipe between articles (0.4), Test connection (0.5) | |
 | Notes | Links, colours, reminders, images (0.7) | |
 | Contacts | Photos, merge, QR (0.7) | |
-| Gallery | Search, drag to select, motion photos, video trimming, Pixel Camera thumbnail (0.10). Checked on the phone 2026-12-16. | |
+| Gallery | Search, drag to select, motion photos, video trimming, Pixel Camera thumbnail (0.10), Markup (1.1: pen, highlighter, arrows, boxes, text, redact; Edit and Share from other apps). Checked on the phone 2026-12-16; Markup on the emulator only. | |
 | Messages | Search, links, delivery reports (0.11). MMS checked on the phone 2026-12-16. RCS is out of scope (no open API). | |
 | Phone | Recents search, dual SIM, swipe to answer (0.11); call screening and voicemail on long press 1 (1.0) | Call waiting, Bluetooth, proximity on the phone. A real screened call on the phone. |
 | Authenticator | 0.1: codes, imports, app lock, encrypted backup | Time in daily use (tests done 2026-12-19) |

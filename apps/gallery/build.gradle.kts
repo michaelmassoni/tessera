@@ -1,5 +1,6 @@
 plugins {
     alias(libs.plugins.tessera.android.application)
+    alias(libs.plugins.kotlin.serialization)
 }
 
 android {
@@ -7,8 +8,8 @@ android {
 
     defaultConfig {
         applicationId = "io.github.michaelmassoni.tessera.gallery"
-        versionCode = 26
-        versionName = "1.0.0"
+        versionCode = 27
+        versionName = "1.1.0"
     }
 }
 
@@ -21,4 +22,5 @@ dependencies {
     implementation(libs.media3.ui.compose)
     implementation(libs.media3.transformer)
     implementation(libs.androidx.exifinterface)
+    implementation(libs.kotlinx.serialization.json)
 }
