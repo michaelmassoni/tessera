@@ -7,11 +7,12 @@ android {
 
     defaultConfig {
         applicationId = "io.github.michaelmassoni.tessera.messages"
-        versionCode = 25
-        versionName = "1.1.0"
+        versionCode = 26
+        versionName = "1.2.0"
     }
 }
 
 dependencies {
     implementation(libs.coil.compose)
+    implementation(libs.coil.video)
 }

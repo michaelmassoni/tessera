@@ -222,6 +222,7 @@ mode as everywhere else):
   - Both bubble colours carry the same plain `onSurface` text: yours on `primaryContainer`, theirs
     on `surfaceContainerHigh`.
   - A run's bubbles sit 2 dp apart, with tight 6 dp corners where they meet, on their own side.
+  - Pressing a message ripples within its bubble, in its shape (the whole row still takes the touch).
   - Headers ("Today • 13:07", "Monday • 12:11", "Nov 19 • 11:50") go above a day's first message
     and after an hour's quiet (`Grouping.HEADER_GAP_MILLIS`). A time no longer shows under every
     run: tap a message to show its time. Sending, Not sent and the newest sent message's
@@ -233,10 +234,15 @@ mode as everywhere else):
   - For a person: **Call** and **Contact info**, or **Add contact** for a number that isn't a
     contact. Contact info opens the contact found by `PhoneLookup`; Add contact sends
     `INSERT_OR_EDIT` with the number. For a group: everyone in it, each opening their contact.
-  - **Images:** the pictures in the conversation, newest first, each opening as in the
-    conversation.
-  - **Notifications** opens Android's settings for this conversation (its shortcut id), or the
-    messages channel when Android hasn't made it a conversation yet.
+  - The large avatar uses the contact's full-size photo (`PHOTO_URI`); the list keeps thumbnails.
+  - **Images and videos:** the newest twelve in a strip (a video shows its first frame, through
+    coil-video, with a play mark). The header opens a page with all of them in a grid
+    (`conversationMedia`, unit tested). Each opens as in the conversation. Back goes from the grid
+    to the details to the conversation.
+  - **Notifications** gives the conversation its own channel, a conversation channel under the
+    messages channel (made on first use, with the conversation shortcut published), and opens its
+    settings: Priority, Default or Silent, its own sound and the rest. Android routes that
+    conversation's notifications to it from then on.
   - Then Pin and Archive, and Block and Delete conversation. Block and Delete need the default
     SMS app, as in the list.
   - Left out: video calling (SMS has none), searching within a conversation, and the chat theme.

@@ -13,6 +13,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -59,6 +61,7 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -224,7 +227,7 @@ internal fun ConversationScreen(
                                 one?.let { names[it] },
                                 key = one ?: "group:${thread.threadId}",
                                 group = group,
-                                photo = one?.let { state.photos[it] },
+                                photo = one?.let { state.largePhotos[it] ?: state.photos[it] },
                             )
                             Text(
                                 title,
@@ -445,6 +448,9 @@ private fun Bubble(
 ) {
     val m = row.message
     var showTime by remember { mutableStateOf(false) }
+    // The whole row takes the touch, but the press ripple is drawn on the bubble, in its shape.
+    val interaction = remember { MutableInteractionSource() }
+    val shape = bubbleShape(m.outgoing, first = row.firstInGroup, last = row.lastInGroup)
     val context = LocalContext.current
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
@@ -476,6 +482,8 @@ private fun Bubble(
             .pointerInput(Unit) {
                 awaitEachGesture { pressAt = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial).position }
             }.combinedClickable(
+                interactionSource = interaction,
+                indication = null,
                 // The bubble handles its links: a tap opens one, a long-press offers to copy it.
                 onClick = {
                     val link = if (selecting) null else linkPressed()
@@ -527,8 +535,8 @@ private fun Bubble(
                     else -> scheme.surfaceContainerHigh
                 },
             contentColor = if (selected) scheme.onTertiaryContainer else scheme.onSurface,
-            shape = bubbleShape(m.outgoing, first = row.firstInGroup, last = row.lastInGroup),
-            modifier = Modifier.widthIn(max = 320.dp),
+            shape = shape,
+            modifier = Modifier.widthIn(max = 320.dp).clip(shape).indication(interaction, ripple()),
         ) {
             Column {
                 m.attachments.forEach { a -> AttachmentView(a, actions, enabled = !selected) }

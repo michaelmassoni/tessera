@@ -78,21 +78,7 @@ class Notifier(
                 openIntent(thread),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
-        val _ =
-            runCatching {
-                ShortcutManagerCompat.pushDynamicShortcut(
-                    context,
-                    ShortcutInfoCompat
-                        .Builder(context, shortcutId)
-                        .setShortLabel(title)
-                        .setLongLived(true)
-                        .setLocusId(LocusIdCompat(shortcutId))
-                        .setIcon(IconCompat.createWithResource(context, R.mipmap.ic_launcher))
-                        .setIntent(openIntent(thread).setAction(Intent.ACTION_VIEW))
-                        .setPersons(addresses.map(::person).toTypedArray())
-                        .build(),
-                )
-            }
+        pushShortcut(thread, title, addresses.map(::person))
 
         val notification =
             NotificationCompat
@@ -161,7 +147,65 @@ class Notifier(
             .setAllowGeneratedReplies(true)
             .build()
 
-    /** Makes the channel if it isn't there yet (also before showing its settings). */
+    /** Publishes [thread] as a long-lived conversation shortcut: Android's Conversations section and per-conversation settings. */
+    private fun pushShortcut(
+        thread: Long,
+        title: String,
+        persons: List<Person>,
+    ) {
+        val id = shortcutId(thread)
+        val _ =
+            runCatching {
+                ShortcutManagerCompat.pushDynamicShortcut(
+                    context,
+                    ShortcutInfoCompat
+                        .Builder(context, id)
+                        .setShortLabel(title)
+                        .setLongLived(true)
+                        .setLocusId(LocusIdCompat(id))
+                        .setIcon(IconCompat.createWithResource(context, R.mipmap.ic_launcher))
+                        .setIntent(openIntent(thread).setAction(Intent.ACTION_VIEW))
+                        .setPersons(persons.toTypedArray())
+                        .build(),
+                )
+            }
+    }
+
+    /**
+     * Gives [thread] its own notification channel, a conversation channel under the messages channel,
+     * so its sound, priority and the rest can differ from other conversations. Android sends its
+     * notifications there from then on. Reads the database: call it off the main thread.
+     */
+    fun conversationChannel(thread: Long) {
+        createChannel()
+        val repository = MessagesRepository(context)
+        val addresses = repository.addresses(thread)
+        val title = addresses.joinToString { repository.name(it) ?: it }.ifEmpty { context.getString(R.string.unknown) }
+        pushShortcut(
+            thread,
+            title,
+            addresses.map {
+                Person
+                    .Builder()
+                    .setName(repository.name(it) ?: it)
+                    .setKey(it)
+                    .build()
+            },
+        )
+        val notifications = context.getSystemService(NotificationManager::class.java)
+        val id = shortcutId(thread)
+        // Without a conversation channel this returns the parent channel, so check it is the conversation's own.
+        if (notifications.getNotificationChannel(CHANNEL, id)?.conversationId != id) {
+            val channel =
+                NotificationChannel("$CHANNEL:$id", title, NotificationManager.IMPORTANCE_HIGH).apply {
+                    enableVibration(true)
+                    setConversationId(CHANNEL, id)
+                }
+            notifications.createNotificationChannel(channel)
+        }
+    }
+
+    /** Makes the channel if it isn't there yet. */
     fun createChannel() {
         val notifications = context.getSystemService(NotificationManager::class.java)
         notifications.deleteNotificationChannel(OLD_CHANNEL)

@@ -277,22 +277,25 @@ class MainActivity : ComponentActivity() {
             observingContacts = true
         }
         lifecycleScope.launch {
-            val (conversations, names, photos) =
+            val (conversations, contacts) =
                 withContext(Dispatchers.IO) {
                     val list = runCatching { repository.conversations() }.getOrDefault(emptyList())
                     val addresses = list.flatMap { it.addresses }.distinct()
                     if (granted(Manifest.permission.READ_CONTACTS)) {
-                        Triple(list, repository.names(addresses), repository.photos(addresses))
+                        list to
+                            Triple(repository.names(addresses), repository.photos(addresses), repository.photos(addresses, large = true))
                     } else {
-                        Triple(list, emptyMap(), emptyMap())
+                        list to Triple(emptyMap(), emptyMap(), emptyMap())
                     }
                 }
+            val (names, photos, largePhotos) = contacts
             state =
                 state.copy(
                     loaded = true,
                     conversations = conversations,
                     names = names,
                     photos = photos,
+                    largePhotos = largePhotos,
                     hasPermissions = hasAll(),
                     isDefault = isDefaultSmsApp(),
                     pinned = local.pinned,
@@ -567,17 +570,22 @@ class MainActivity : ComponentActivity() {
         }
 
         override fun notificationSettings(threadId: Long) {
-            Notifier(this@MainActivity).createChannel()
-            // This conversation's own settings when Android has made it a conversation, else the channel's.
-            val intent =
-                Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
-                    .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
-                    .putExtra(Settings.EXTRA_CHANNEL_ID, Notifier.CHANNEL)
-                    .putExtra(Settings.EXTRA_CONVERSATION_ID, Notifier.shortcutId(threadId))
-            try {
-                startActivity(intent)
-            } catch (_: ActivityNotFoundException) {
-                toast(R.string.cant_open)
+            lifecycleScope.launch {
+                // The conversation's own channel, made on first use, so its settings are its own.
+                withContext(Dispatchers.IO) {
+                    runCatching { Notifier(this@MainActivity).conversationChannel(threadId) }
+                        .onFailure { Log.w("Messages", "No conversation channel for $threadId", it) }
+                }
+                val intent =
+                    Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                        .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                        .putExtra(Settings.EXTRA_CHANNEL_ID, Notifier.CHANNEL)
+                        .putExtra(Settings.EXTRA_CONVERSATION_ID, Notifier.shortcutId(threadId))
+                try {
+                    startActivity(intent)
+                } catch (_: ActivityNotFoundException) {
+                    toast(R.string.cant_open)
+                }
             }
         }
     }

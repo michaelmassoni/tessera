@@ -1,0 +1,1 @@
+Pressing a message now ripples in the bubble's shape. Conversation details show the contact's full-size photo, open a page of every picture and video in the conversation, and give each conversation its own notification settings.

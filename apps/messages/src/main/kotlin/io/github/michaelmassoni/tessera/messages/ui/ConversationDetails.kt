@@ -2,7 +2,6 @@ package io.github.michaelmassoni.tessera.messages.ui
 
 import android.content.Context
 import android.content.Intent
-import android.text.format.DateUtils
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -41,7 +40,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -50,9 +48,8 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
-import coil3.compose.AsyncImage
 import io.github.michaelmassoni.tessera.messages.R
-import io.github.michaelmassoni.tessera.messages.engine.Attachment
+import io.github.michaelmassoni.tessera.messages.engine.conversationMedia
 import io.github.michaelmassoni.tessera.core.design.R as DesignR
 
 /**
@@ -66,6 +63,7 @@ internal fun ConversationDetails(
     state: MessagesState,
     actions: MessagesActions,
     onBack: () -> Unit,
+    onMedia: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val names = state.names
@@ -107,7 +105,7 @@ internal fun ConversationDetails(
                     one?.let { names[it] },
                     key = one ?: "group:$id",
                     group = group,
-                    photo = one?.let { state.photos[it] },
+                    photo = one?.let { state.largePhotos[it] ?: state.photos[it] },
                     size = 112.dp,
                 )
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -124,7 +122,7 @@ internal fun ConversationDetails(
                 }
                 if (one != null && dialable(one)) QuickActions(one, known = names[one] != null, actions)
                 if (group) People(thread.addresses, state, actions)
-                Pictures(thread, actions)
+                Pictures(thread, actions, onMedia)
                 if (id != null) {
                     val pinned = id in state.pinned
                     val archived = id in state.archived
@@ -262,52 +260,51 @@ private fun People(
     }
 }
 
-/** The pictures sent and received in the conversation, newest first; tap one to open it. */
+/** The pictures and videos sent and received in the conversation, newest first; the header opens them all. */
 @Composable
 private fun Pictures(
     thread: OpenThread,
     actions: MessagesActions,
+    onMedia: () -> Unit,
 ) {
-    val context = LocalContext.current
-    val pictures =
-        remember(thread.messages) {
-            thread.messages
-                .sortedByDescending { it.date }
-                .flatMap { m -> m.attachments.filter(Attachment::isImage).map { m.date to it } }
-        }
-    if (pictures.isEmpty()) return
+    val media = remember(thread.messages) { conversationMedia(thread.messages) }
+    if (media.isEmpty()) return
     Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) {
         Column {
-            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clickable(onClickLabel = stringResource(R.string.show_all_media), onClick = onMedia)
+                    .padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Icon(painterResource(DesignR.drawable.ic_image), contentDescription = null)
                 Text(
-                    stringResource(R.string.images),
+                    stringResource(R.string.images_and_videos),
                     style = MaterialTheme.typography.bodyLarge,
                     modifier = Modifier.weight(1f).padding(start = 16.dp),
                 )
-                Text(pictures.size.toString(), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary)
+                Text(media.size.toString(), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary)
+                Icon(
+                    painterResource(DesignR.drawable.ic_chevron_right),
+                    contentDescription = null,
+                    modifier = Modifier.padding(start = 8.dp),
+                )
             }
             LazyRow(
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                items(pictures, key = { it.second.uri }) { (date, picture) ->
-                    val at = DateUtils.formatDateTime(context, date, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME)
-                    AsyncImage(
-                        model = picture.uri,
-                        contentDescription = stringResource(R.string.picture_from, at),
-                        contentScale = ContentScale.Crop,
-                        modifier =
-                            Modifier
-                                .size(width = 160.dp, height = 120.dp)
-                                .clip(RoundedCornerShape(20.dp))
-                                .clickable { actions.openAttachment(picture) },
-                    )
+                items(media.take(STRIP_ITEMS), key = { it.attachment.uri }) { item ->
+                    MediaTile(item, actions, Modifier.size(width = 160.dp, height = 120.dp).clip(RoundedCornerShape(20.dp)))
                 }
             }
         }
     }
 }
+
+/** The strip shows the newest few; the rest are a tap away on the full page. */
+private const val STRIP_ITEMS = 12
 
 private class DetailRow(
     val icon: Int,
