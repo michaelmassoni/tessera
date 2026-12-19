@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -40,6 +41,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -48,6 +50,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.michaelmassoni.tessera.core.design.TesseraPreviews
 import io.github.michaelmassoni.tessera.core.design.TesseraTextField
@@ -464,11 +467,27 @@ fun KeypadGrid(
     modifier: Modifier = Modifier,
     /** When set, a long press on 1 calls voicemail (the dialler's keypad, while it's empty). */
     onVoicemail: (() -> Unit)? = null,
+    keyHeight: Dp = 64.dp,
+    /** The dialler's keys share the width (wide pills); the in-call keys are a fixed size. */
+    wide: Boolean = false,
+    keyColor: Color = MaterialTheme.colorScheme.surfaceContainerHighest,
 ) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Dialpad.keys.chunked(3).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                row.forEach { key -> DialKey(key, onKey, onLongKey, onVoicemail.takeIf { key == Dialpad.VOICEMAIL_KEY }) }
+            Row(
+                if (wide) Modifier.fillMaxWidth() else Modifier,
+                horizontalArrangement = Arrangement.spacedBy(if (wide) 12.dp else 16.dp),
+            ) {
+                row.forEach { key ->
+                    DialKey(
+                        key,
+                        onKey,
+                        onLongKey,
+                        onVoicemail.takeIf { key == Dialpad.VOICEMAIL_KEY },
+                        if (wide) Modifier.weight(1f).height(keyHeight) else Modifier.size(width = 88.dp, height = keyHeight),
+                        keyColor,
+                    )
+                }
             }
         }
     }
@@ -481,13 +500,14 @@ private fun DialKey(
     onKey: (String) -> Unit,
     onLongKey: (String) -> Unit,
     onVoicemail: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+    color: Color = MaterialTheme.colorScheme.surfaceContainerHighest,
 ) {
     androidx.compose.material3.Surface(
         shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+        color = color,
         modifier =
-            Modifier
-                .size(width = 88.dp, height = 64.dp)
+            modifier
                 .combinedClickable(
                     onClick = { onKey(key) },
                     onLongClickLabel = if (onVoicemail != null) stringResource(R.string.call_voicemail) else null,

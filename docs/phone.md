@@ -36,41 +36,67 @@ covers the incoming-call screen.
 
 ## Tabs
 
-- **Favourites:** starred contacts in a grid of avatars. Tap to call the primary number.
-- **Recents:**
-  - The call log, newest first, grouped by day.
-  - Each row has an icon for incoming, outgoing, missed or rejected, the name (or number), and
-    the time.
-  - Answered calls show how long they lasted after the time ("6:15 PM · 3 min, 20 sec", from
-    `CallLog.Calls.DURATION`, formatted with `MeasureFormat` in the phone's language).
-  - The call log and contact numbers are read in parallel on every resume.
-  - Tap to call back. Long-press for a sheet of options: View contact (a saved number) or Create
-    new contact and Add to a contact (an unsaved one, through the contacts app's insert and
-    insert-or-edit intents), Send message (`smsto:`), Copy number, and Edit number before call
-    (opens the keypad with it), Call history, Block number (or Unblock), and Delete from call
-    history.
+Three tabs, laid out like Google's Phone app (asked for by the maintainer on 2026-12-19): **Home**,
+**Contacts** and **Keypad**. Phone opens on Home, or on Keypad for a dial request. Home and
+Contacts sit on the surface-container background, with their rows as Expressive segmented list
+items (rounded groups with small gaps).
+
+- **Home:**
+  - A "Search contacts" bar with settings inside it. Typing shows matching contacts, then
+    matching recent calls (a name ignoring case and accents, a number by its digits), in place of
+    the rest of Home.
+  - Filter chips, one at a time: **All**, **Missed** (missed and declined), **Contacts** (saved
+    numbers), **Non-spam** and **Spam** (numbers reported as spam). `RecentsFilter` (unit tested).
+  - **Favourites:** a header that folds the section away, then the starred contacts in a row of
+    avatars with names and a small call badge: tap calls the primary number, long-press opens the
+    contact. **Add** at the end picks a contact and opens it in the contacts app to star there
+    (Phone doesn't ask for permission to write contacts).
+  - **Recent calls in two parts:** **New** (missed calls you haven't seen yet) above **Older**
+    (everything else), newest first. Consecutive calls with the same number and kind collapse into
+    one row with a count ("(6)"). `RecentSections` (unit tested).
+    - A missed call is new while the call log has it unread (`NEW` and `IS_READ`) and it came
+      after Home was last seen. Leaving Home (another tab, or leaving the app; not a rotation)
+      marks them seen: Phone remembers the time and, with `WRITE_CALL_LOG` (the default phone app
+      has it), marks them read in the call log as other diallers do. As the default phone app it
+      also clears the system's missed-call notification. A new call's name is bold.
+    - Each row: the avatar (the contact's photo when the number is saved), the name or number
+      and the count, then the kind of call as an icon and "Mobile • Thu 16:47": the number's label
+      for a contact, where an unknown number is from ("Melbourne"), or "Suspected spam". A missed
+      call's line is red. The time is the time alone today, the weekday and time this past week,
+      then the date and time ("10 Dec, 21:24", with the year if it isn't this one). `RecentTime`
+      (unit tested). How long a call lasted is in its call history.
+    - Tap, or the call button, calls back. Long-press for a sheet of options: View contact (a
+      saved number) or Create new contact and Add to a contact (an unsaved one, through the
+      contacts app's insert and insert-or-edit intents), Send message (`smsto:`), Copy number,
+      Edit number before call (opens the keypad with it), Call history, Block number (or
+      Unblock), Report as spam (or Not spam) and Delete from call history.
   - **Call history:** every call with that number (matched with `areSamePhoneNumber`), newest
-    first, with type, date and time, and duration, under a header with the contact's avatar,
-    name and number and Call, Message and Contact (or Add contact) buttons. Back returns to
-    Recents.
+    first, with type, date and time, and duration (`MeasureFormat`, in the phone's language),
+    under a header with the contact's avatar, name and number and Call, Message and Contact (or
+    Add contact) buttons. Back returns to Home.
   - **Block:** only offered as the default phone app (`BlockedNumberContract`
     `canCurrentUserBlockNumbers`). A dialog confirms it; blocking also stops texts, since the
     list is the system's. The sheet offers Unblock for a blocked number.
   - **Delete:** removes every call in the row's group. Needs `WRITE_CALL_LOG`, which the
     default phone app holds; otherwise it's asked for on first use.
-- **Contacts:** laid out like the Contacts app. A search bar (settings button, or clear while
-  typing) and every contact with a phone number under sticky letter headers, with their photo
-  or coloured initials (the shared `Avatar` in `core:design`). Search matches the start of any
-  word of the name, or digits in a number. Tap to call, or choose a number if there are
-  several; long-press opens the contact. A Create contact button opens the contacts app's
-  editor.
-- **Keypad:**
-  - The number field formats as you type (`PhoneNumberUtils`) and backspace works.
+  - The call log and contact numbers are read in parallel on every resume.
+- **Contacts:** the same search bar (one search, shared with Home), a full-width **Create new
+  contact** button (the contacts app's editor), then every contact with a phone number under
+  sticky letter headers, each letter a group of rows with their photo or coloured initials (the
+  shared `Avatar` in `core:design`) and name. Search matches the start of any word of the name,
+  or digits in a number. Tap to call, or choose a number if there are several; long-press opens
+  the contact.
+- **Keypad:** no top bar.
+  - Above the keypad, **Suggested**: the contacts you called or who called you most recently (up
+    to four), each with the number's label and number and a call button. Once you type, the
+    contacts whose number contains the digits typed or whose name matches them on the letters
+    (T9: 2-6-6 finds "Ann", at the start of any word, accents folded).
+  - The keypad sits on a raised panel: the number (formatted as you type with
+    `PhoneNumberUtils`) with backspace beside it, wide rounded keys with their letters (the
+    voicemail icon under 1, + under 0), and a **Call** button with its label.
   - Long-press 0 for +.
-  - The call button is filled.
-  - Up to 3 contacts are suggested above the keypad: their number contains the digits typed, or
-    their name matches them on the letters (T9: 2-6-6 finds "Ann", at the start of any word,
-    accents folded).
+  - In landscape the suggestions and the keypad sit side by side and the keys shrink to fit,
+    never under 48 dp.
 
 ## In-call screen (default phone app only)
 
@@ -137,7 +163,8 @@ covers the incoming-call screen.
 
 - **Recents search:** a search field and a "Missed" chip at the top of Recents. A name matches
   ignoring case and accents, a number by its digits (two or more); Missed keeps missed and
-  declined calls. Days left empty disappear. `RecentsFilter` (unit tested).
+  declined calls. `RecentsFilter` (unit tested). Since 1.1 the search is the "Search contacts" bar
+  on Home and Missed is one of its filter chips (Tabs, above).
 - **Reply with message:** under Answer and Decline on an incoming call (not a waiting second
   call, nor a hidden number). Four ready replies or "Write your own…"; the call is declined and
   Telecom has the default SMS app send the text (`Call.reject(true, text)`).
@@ -149,8 +176,9 @@ covers the incoming-call screen.
 ## Engine (pure Kotlin, unit tested)
 
 - `Dialpad`: key-to-letter map and appending or deleting digits; the long-press 0 gives +.
-- `CallLogGrouping`: day sections, and collapses consecutive calls from the same number into one
-  row with a count ("(3)").
+- `CallLogGrouping`: collapses consecutive calls from the same number into one row with a count
+  ("(3)"). `RecentSections` splits them into New and Older, `RecentTime` picks how a row shows its
+  time.
 - `NumberMatch`: matches typed digits against contact numbers by digits only.
 - `AudioInfo` and `Proximity`: when the audio button is a toggle or a list, the toggle's target,
   and when the screen should turn off near the ear.
