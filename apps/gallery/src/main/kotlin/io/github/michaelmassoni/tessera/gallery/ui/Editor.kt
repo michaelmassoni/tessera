@@ -9,6 +9,9 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateCentroid
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
@@ -47,6 +50,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -56,6 +60,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -210,6 +215,9 @@ fun Editor(
     // Text being placed at a point, or edited (by index).
     var textAt by remember { mutableStateOf<Pt?>(null) }
     var textEditing by remember { mutableStateOf<Int?>(null) }
+    // Markup's pinch zoom (1 = the whole photo) and pan, in view pixels.
+    var zoom by remember { mutableFloatStateOf(1f) }
+    var pan by remember { mutableStateOf(Offset.Zero) }
     var slide by rememberSaveable { mutableStateOf(Slide.Brightness) }
     var comparing by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
@@ -249,22 +257,22 @@ fun Editor(
         to: Pt,
     ): Mark =
         when (tool) {
-            MarkupTool.Arrow -> Mark.Arrow(from, to, ink, inkSize)
+            MarkupTool.Arrow -> Mark.Arrow(from, to, ink, inkSize, 1f / zoom)
             MarkupTool.Redact -> Mark.Redact(Markup.rect(from, to), pixelate = pixelate)
-            else -> Mark.Box(Markup.rect(from, to), ink, inkSize)
+            else -> Mark.Box(Markup.rect(from, to), ink, inkSize, 1f / zoom)
         }
 
-    fun stroke(points: List<Pt>) = Mark.Stroke(points, ink, inkSize, highlighter = tool == MarkupTool.Highlighter)
+    fun stroke(points: List<Pt>) = Mark.Stroke(points, ink, inkSize, highlighter = tool == MarkupTool.Highlighter, scale = 1f / zoom)
     val markup =
         object : MarkupInput {
             override fun down(p: Pt) {
                 val marks = current.marks
                 val sel = selected?.let { marks.getOrNull(it) }
-                val handle = sel?.let { Markup.handleAt(it, p, aspect) }
+                val handle = sel?.let { Markup.handleAt(it, p, aspect, Markup.TOUCH / zoom) }
                 drag =
                     when {
                         sel != null && handle != null -> MarkDrag.Handle(selected!!, handle)
-                        sel != null && Markup.hit(marks, p, aspect) == selected -> MarkDrag.Move(selected!!, p, sel)
+                        sel != null && Markup.hit(marks, p, aspect, Markup.TOUCH / zoom) == selected -> MarkDrag.Move(selected!!, p, sel)
                         tool == MarkupTool.Pen || tool == MarkupTool.Highlighter -> MarkDrag.Draw(listOf(p))
                         tool == MarkupTool.Eraser -> MarkDrag.Erase(p)
                         tool == MarkupTool.Text -> MarkDrag.Tap
@@ -298,7 +306,7 @@ fun Editor(
                             selected = null
                             drag = MarkDrag.Erase(p)
                             val base = live ?: current
-                            base.copy(marks = Markup.erase(base.marks, d.last, p, aspect))
+                            base.copy(marks = Markup.erase(base.marks, d.last, p, aspect, Markup.TOUCH / zoom))
                         }
 
                         MarkDrag.Tap, null -> {
@@ -332,7 +340,7 @@ fun Editor(
                     return
                 }
                 live = null
-                val hit = Markup.hit(current.marks, p, aspect)
+                val hit = Markup.hit(current.marks, p, aspect, Markup.TOUCH / zoom)
                 when {
                     hit != null && hit == selected -> {
                         if (current.marks[hit] is Mark.Text) textEditing = hit
@@ -355,7 +363,7 @@ fun Editor(
                     }
 
                     tool == MarkupTool.Eraser -> {
-                        push(current.copy(marks = Markup.erase(current.marks, p, p, aspect)))
+                        push(current.copy(marks = Markup.erase(current.marks, p, p, aspect, Markup.TOUCH / zoom)))
                     }
                 }
             }
@@ -459,6 +467,12 @@ fun Editor(
                             },
                         cropping = mode == Mode.Crop,
                         markup = if (mode == Mode.Markup && !saving) markup else null,
+                        zoom = if (mode == Mode.Markup) zoom else 1f,
+                        pan = if (mode == Mode.Markup) pan else Offset.Zero,
+                        onZoom = { z, o ->
+                            zoom = z
+                            pan = o
+                        },
                         selected = selected?.let { shown.marks.getOrNull(it) }.takeIf { mode == Mode.Markup },
                         onCrop = { crop, done -> if (done) push(shown.copy(crop = crop)) else live = shown.copy(crop = crop) },
                         onCompare = { comparing = it },
@@ -614,6 +628,8 @@ fun Editor(
                             selected = mode == m,
                             onClick = {
                                 mode = m
+                                zoom = 1f
+                                pan = Offset.Zero
                                 selected = null
                             },
                             shape = SegmentedButtonDefaults.itemShape(i, modes.size),
@@ -658,7 +674,7 @@ fun Editor(
                     }
 
                     at != null && words.isNotBlank() -> {
-                        push(current.copy(marks = current.marks + Mark.Text(at, words, ink, inkSize)))
+                        push(current.copy(marks = current.marks + Mark.Text(at, words, ink, inkSize, 1f / zoom)))
                     }
                 }
                 if (words.isBlank()) selected = null
@@ -711,6 +727,9 @@ private fun EditPreview(
     onCompare: (Boolean) -> Unit,
     markup: MarkupInput? = null,
     selected: Mark? = null,
+    zoom: Float = 1f,
+    pan: Offset = Offset.Zero,
+    onZoom: (Float, Offset) -> Unit = { _, _ -> },
 ) {
     val touch = with(LocalDensity.current) { 28.dp.toPx() }
     val scheme = MaterialTheme.colorScheme
@@ -731,7 +750,9 @@ private fun EditPreview(
         val scale = min(viewW / contentW, viewH / contentH)
         val left = (viewW - contentW * scale) / 2
         val top = (viewH - contentH * scale) / 2
-        val toView = base.then(Affine.scale(scale)).then(Affine.translate(left, top))
+        // Markup's pinch zoom, on top of fitting the photo to the view.
+        val zoomed = Affine.scale(zoom).then(Affine.translate(pan.x, pan.y))
+        val toView = base.then(Affine.scale(scale)).then(Affine.translate(left, top)).then(zoomed)
         val paint =
             remember(state.adjust) {
                 Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG).apply {
@@ -743,7 +764,9 @@ private fun EditPreview(
             (if (cropping) Affine() else Affine.translate(-state.crop.left * frameW, -state.crop.top * frameH))
                 .then(Affine.scale(scale))
                 .then(Affine.translate(left, top))
-        val toPt by rememberUpdatedState { o: Offset ->
+                .then(zoomed)
+        val toPt by rememberUpdatedState { touch: Offset ->
+            val o = (touch - pan) / zoom
             val fx = (o.x - left) / scale + (if (cropping) 0f else state.crop.left * frameW)
             val fy = (o.y - top) / scale + (if (cropping) 0f else state.crop.top * frameH)
             Pt(fx / frameW, fy / frameH)
@@ -751,6 +774,38 @@ private fun EditPreview(
         val painter = remember(frameW, frameH) { MarkPainter(frameW, frameH) }
         // The gesture outlives recompositions; it reaches the current handler through here.
         val input by rememberUpdatedState(markup)
+
+        /**
+         * [from] zoomed by [factor] around [centroid] and moved by [moved], keeping the photo in view.
+         * The gesture keeps its own running zoom, so events between frames aren't lost.
+         */
+        fun transform(
+            from: Pair<Float, Offset>,
+            centroid: Offset,
+            moved: Offset,
+            factor: Float,
+        ): Pair<Float, Offset> {
+            val (oldZoom, oldPan) = from
+            val z = (oldZoom * factor).coerceIn(1f, MAX_ZOOM)
+            // The point under the fingers stays under them.
+            var o = centroid - (centroid - oldPan) * (z / oldZoom) + moved
+
+            fun clamp(
+                at: Float,
+                start: Float,
+                length: Float,
+                view: Float,
+            ): Float {
+                val shown = length * z
+                // Smaller than the view: centred. Larger: no gap at either edge.
+                return if (shown <= view) (view - shown) / 2 - start * z else at.coerceIn(view - (start + length) * z, -start * z)
+            }
+            o = Offset(clamp(o.x, left, contentW * scale, viewW), clamp(o.y, top, contentH * scale, viewH))
+            onZoom(z, o)
+            return z to o
+        }
+        val transformer by rememberUpdatedState(::transform)
+        val view by rememberUpdatedState(zoom to pan)
         val density = LocalDensity.current.density
         // The crop frame in view pixels.
         val c = state.crop
@@ -773,8 +828,26 @@ private fun EditPreview(
                         markup.down(toPt(down.position))
                         var moved = false
                         var done = false
+                        // A second finger turns the gesture into zooming until every finger lifts.
+                        var zooming = false
+                        var running = view
                         while (!done) {
-                            val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id }
+                            val event = awaitPointerEvent()
+                            val pressed = event.changes.count { it.pressed }
+                            if (!zooming && pressed >= 2) {
+                                zooming = true
+                                markup.cancel()
+                                running = view
+                            }
+                            if (zooming) {
+                                if (pressed >= 2) {
+                                    running = transformer(running, event.calculateCentroid(), event.calculatePan(), event.calculateZoom())
+                                }
+                                event.changes.forEach { it.consume() }
+                                done = pressed == 0
+                                continue
+                            }
+                            val change = event.changes.firstOrNull { it.id == down.id }
                             when {
                                 change == null -> {
                                     markup.cancel()
@@ -837,18 +910,23 @@ private fun EditPreview(
                     })
                 }
             }
-        Canvas(Modifier.fillMaxSize().then(gestures)) {
+        Canvas(Modifier.fillMaxSize().clipToBounds().then(gestures)) {
             drawIntoCanvas { canvas ->
                 val n = canvas.nativeCanvas
                 n.withSave {
                     // Straightening turns the photo past the frame's edges; only the frame shows.
-                    clipRect(left, top, left + contentW * scale, top + contentH * scale)
+                    clipRect(
+                        left * zoom + pan.x,
+                        top * zoom + pan.y,
+                        (left + contentW * scale) * zoom + pan.x,
+                        (top + contentH * scale) * zoom + pan.y,
+                    )
                     drawBitmap(image, Matrix().apply { setValues(toView.values()) }, paint)
                     if (state.marks.isNotEmpty() || selected != null) {
                         concat(Matrix().apply { setValues(frameToView.values()) })
                         val toFrame = EditGeometry.toFrame(image.width, image.height, state)
                         painter.draw(this, state.marks, image, toFrame, paint)
-                        selected?.let { painter.selection(this, it, frameW / frameH, scheme.primary.toArgb(), density / scale) }
+                        selected?.let { painter.selection(this, it, frameW / frameH, scheme.primary.toArgb(), density / (scale * zoom)) }
                     }
                 }
             }
@@ -921,6 +999,9 @@ private val HistorySaver =
     )
 
 private const val MAX_SAVED = 200_000
+
+/** How far Markup zooms in. */
+private const val MAX_ZOOM = 8f
 
 /** Touches on the photo in Markup, as points on the frame. */
 interface MarkupInput {
