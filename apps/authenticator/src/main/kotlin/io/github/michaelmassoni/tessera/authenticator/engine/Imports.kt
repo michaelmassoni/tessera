@@ -235,16 +235,19 @@ object Imports {
         val accounts =
             root["tokens"].arr.orEmpty().mapNotNull { it.obj }.mapNotNull { t ->
                 val bytes = t["secret"].arr?.mapNotNull { it.int?.toByte() }?.toByteArray() ?: return@mapNotNull null
+                val type = otpType(t["type"].str)
                 account(
                     ctx,
                     issuer = t["issuerExt"].str.ifBlank { t["issuerInt"].str },
                     name = t["label"].str,
                     secret = Base32.encode(bytes),
-                    type = otpType(t["type"].str),
+                    type = type,
                     algorithm = t["algo"].str,
                     digits = t["digits"].int,
                     period = t["period"].int,
-                    counter = t["counter"].long,
+                    // FreeOTP stores the counter of the code it last showed; here it's the next one's
+                    // (as Aegis reads FreeOTP's backups), or the first code would be a used one.
+                    counter = t["counter"].long?.let { if (type == OtpType.Hotp) it + 1 else it },
                 )
             }
         return Imported.Accounts(Source.FreeOtp, accounts)
@@ -300,7 +303,7 @@ object Imports {
             ctx,
             issuer = name,
             name = username,
-            secret = value.removePrefix("steam://").removePrefix("STEAM://"),
+            secret = if (steam) value.drop("steam://".length) else value,
             type = if (steam) OtpType.Steam else OtpType.Totp,
         )
     }

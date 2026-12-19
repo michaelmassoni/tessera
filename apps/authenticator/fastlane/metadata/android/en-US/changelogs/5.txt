@@ -1,0 +1,1 @@
+Keys with spare bits at the end (from sites that pick random letters) are accepted. An issuer with a colon in it survives export. FreeOTP+ imports show the next HOTP code, not the last one used. Bitwarden Steam keys are read whatever the case of steam://.

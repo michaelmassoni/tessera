@@ -65,6 +65,25 @@ class OtpUriTest {
         }
     }
 
+    @Test fun `formatting round trips names with colons, plus signs and accents`() {
+        val key = Base32.decode("JBSWY3DPEHPK3PXP")!!
+        val accounts =
+            listOf(
+                Account("x", "Foo:Bar", "me", key),
+                Account("x", "Acme", "team:ops", key),
+                Account("x", "", "host:22", key),
+                Account("x", "Bank & Co", "me+2fa@example.com", key),
+                Account("x", "Société Générale", "Zoë 李", key, type = OtpType.Hotp, counter = 9),
+                Account("x", " ", "only a name", key),
+            )
+        for (a in accounts) {
+            val link = OtpUri.format(a)
+            val back = one(link)
+            assertEquals(link, a.issuer.trim(), back.issuer)
+            assertEquals(link, a.name, back.name)
+        }
+    }
+
     @Test fun `google authenticator transfers, single and in parts`() {
         val a = one("otpauth://totp/GitHub:me?secret=JBSWY3DPEHPK3PXP&issuer=GitHub")
         val b = one("otpauth://hotp/me@x?secret=GEZDGNBVGY3TQOJQ&counter=4&digits=8&algorithm=SHA256")
