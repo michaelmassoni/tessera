@@ -177,3 +177,17 @@ object Grouping {
         return rows
     }
 }
+
+/** A picture or video in a conversation, with when its message was sent or received. */
+data class MediaItem(
+    val date: Long,
+    val attachment: Attachment,
+) {
+    val isVideo get() = attachment.mime.startsWith("video/")
+}
+
+/** The pictures and videos in [messages] (not audio), newest first: the details page and its full page. */
+fun conversationMedia(messages: List<Message>): List<MediaItem> =
+    messages
+        .sortedByDescending { it.date }
+        .flatMap { m -> m.attachments.filter { it.isImage || it.mime.startsWith("video/") }.map { MediaItem(m.date, it) } }

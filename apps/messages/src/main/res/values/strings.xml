@@ -137,9 +137,12 @@
     <string name="contact_info">Contact info</string>
     <string name="add_contact">Add contact</string>
     <string name="people">People</string>
-    <string name="images">Images</string>
     <string name="picture_from">Picture, %1$s</string>
     <string name="notifications">Notifications</string>
     <string name="delete_conversation">Delete conversation</string>
     <string name="call_short">Call</string>
+    <string name="images_and_videos">Images and videos</string>
+    <string name="show_all_media">Show all images and videos</string>
+    <string name="video_from">Video, %1$s</string>
+    <string name="no_media">No pictures or videos in this conversation yet.</string>
 </resources>

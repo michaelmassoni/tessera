@@ -278,15 +278,30 @@ class MessagesRepository(
         return Addresses.names(addresses, numbers)
     }
 
-    /** Contact photos (thumbnail URIs) for [addresses], matched the same way as names. */
+    /**
+     * Contact photos for [addresses], matched the same way as names: thumbnails for the list, or the
+     * full-size photo when [large] (the details page and its 112 dp picture).
+     */
     @Synchronized
-    fun photos(addresses: Collection<String>): Map<String, String> =
-        Addresses.names(addresses, contactRows().mapNotNull { r -> r.photo?.let { r.number to it } })
+    fun photos(
+        addresses: Collection<String>,
+        large: Boolean = false,
+    ): Map<String, String> =
+        Addresses.names(
+            addresses,
+            contactRows().mapNotNull { r ->
+                (if (large) r.largePhoto else r.photo)?.let {
+                    r.number to
+                        it
+                }
+            },
+        )
 
     private data class ContactRow(
         val number: String,
         val name: String,
         val photo: String?,
+        val largePhoto: String?,
     )
 
     /** Every contact number, with its name and photo: read once, until [forgetContacts]. */
@@ -300,12 +315,16 @@ class MessagesRepository(
                         ContactsContract.CommonDataKinds.Phone.NUMBER,
                         ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME_PRIMARY,
                         ContactsContract.CommonDataKinds.Phone.PHOTO_THUMBNAIL_URI,
+                        ContactsContract.CommonDataKinds.Phone.PHOTO_URI,
                     ),
                     null,
                     null,
                     null,
                 )?.use { c ->
-                    while (c.moveToNext()) list += ContactRow(c.getString(0).orEmpty(), c.getString(1).orEmpty(), c.getString(2))
+                    while (c.moveToNext()) {
+                        list +=
+                            ContactRow(c.getString(0).orEmpty(), c.getString(1).orEmpty(), c.getString(2), c.getString(3))
+                    }
                 }
             list.toList()
         }.getOrNull()?.also { contactNumbers = it } ?: emptyList()

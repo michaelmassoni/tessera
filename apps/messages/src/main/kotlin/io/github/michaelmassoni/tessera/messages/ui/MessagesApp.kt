@@ -30,6 +30,8 @@ data class MessagesState(
     val names: Map<String, String> = emptyMap(),
     /** Contact photos (thumbnail URIs) by address. */
     val photos: Map<String, String> = emptyMap(),
+    /** Full-size contact photos by address, for the larger pictures (details, the conversation's top bar). */
+    val largePhotos: Map<String, String> = emptyMap(),
     val hasPermissions: Boolean = true,
     /** Tessera Messages is the default SMS app: it receives, and may delete and mark read. */
     val isDefault: Boolean = false,
@@ -147,18 +149,19 @@ fun MessagesApp(
     modifier: Modifier = Modifier,
 ) {
     val composing = state.composing
-    // The open conversation's details page (from its name in the top bar); another conversation starts without it.
-    var details by rememberSaveable(open?.addresses) { mutableStateOf(false) }
-    val showDetails = details && open != null
+    // What of the open conversation is showing: itself, its details (from its name in the top bar)
+    // or its pictures (from the details). Another conversation starts on itself.
+    var threadPage by rememberSaveable(open?.addresses) { mutableStateOf(ThreadPage.Conversation) }
+    val page = if (open != null) threadPage else ThreadPage.Conversation
     BackHandler(open != null) { actions.close() }
     BackHandler(open == null && composing) { actions.cancelCompose() }
-    // Registered last, so back leaves the details before the conversation.
-    BackHandler(showDetails) { details = false }
+    // Registered last, so back leaves the pictures, then the details, before the conversation.
+    BackHandler(page != ThreadPage.Conversation) { threadPage = ThreadPage.entries[page.ordinal - 1] }
     // The list keeps its scroll position, search and Archived view while a conversation is open over
     // it; a closed conversation's state is dropped.
     val saveable = rememberSaveableStateHolder()
     val pages = remember(saveable) { PageStack(saveable::removeState) }
-    val stack = messagePages(open?.addresses, composing, showDetails)
+    val stack = messagePages(open?.addresses, composing, page)
     SideEffect { pages.show(stack) }
     BoxWithConstraints(modifier.fillMaxSize()) {
         val wide = maxWidth >= Wide
@@ -167,8 +170,19 @@ fun MessagesApp(
         ) -> Unit = { m -> ConversationList(state, open?.threadId, actions, onNew = { actions.compose() }, modifier = m) }
         val detail: @Composable (Modifier) -> Unit = { m ->
             when {
-                open != null && showDetails -> {
-                    ConversationDetails(open, state, actions, onBack = { details = false }, modifier = m)
+                open != null && page == ThreadPage.Media -> {
+                    ConversationMedia(open, actions, onBack = { threadPage = ThreadPage.Details }, modifier = m)
+                }
+
+                open != null && page == ThreadPage.Details -> {
+                    ConversationDetails(
+                        open,
+                        state,
+                        actions,
+                        onBack = { threadPage = ThreadPage.Conversation },
+                        onMedia = { threadPage = ThreadPage.Media },
+                        modifier = m,
+                    )
                 }
 
                 open != null -> {
@@ -178,7 +192,7 @@ fun MessagesApp(
                         actions,
                         showBack = !wide,
                         onForward = { actions.compose(it) },
-                        onDetails = { details = true },
+                        onDetails = { threadPage = ThreadPage.Details },
                         modifier = m,
                     )
                 }

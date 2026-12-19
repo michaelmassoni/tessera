@@ -162,7 +162,7 @@ private fun GroupPreview() {
 @Composable
 private fun DetailsPreview() {
     PreviewTheme {
-        ConversationDetails(OpenThread(1, listOf("+61 412 345 678"), loaded = true), state, NoActions, onBack = {})
+        ConversationDetails(OpenThread(1, listOf("+61 412 345 678"), loaded = true), state, NoActions, onBack = {}, onMedia = {})
     }
 }
 
@@ -170,6 +170,19 @@ private fun DetailsPreview() {
 @Composable
 private fun GroupDetailsPreview() {
     PreviewTheme(darkTheme = true) {
-        ConversationDetails(OpenThread(3, conversations[2].addresses, loaded = true), state, NoActions, onBack = {})
+        ConversationDetails(OpenThread(3, conversations[2].addresses, loaded = true), state, NoActions, onBack = {}, onMedia = {})
+    }
+}
+
+@Preview(widthDp = 411, heightDp = 891)
+@Composable
+private fun MediaPreview() {
+    val messages =
+        (1..7).map { i ->
+            val mime = if (i % 3 == 0) "video/mp4" else "image/jpeg"
+            Message("$i", "", T - i * 3_600_000L, outgoing = i % 2 == 0, attachments = listOf(Attachment("content://mms/part/$i", mime)))
+        }
+    PreviewTheme {
+        ConversationMedia(OpenThread(1, listOf("+61 412 345 678"), messages, loaded = true), NoActions, onBack = {})
     }
 }
