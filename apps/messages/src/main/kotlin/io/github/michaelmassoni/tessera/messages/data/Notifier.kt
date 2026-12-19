@@ -70,7 +70,7 @@ class Notifier(
             style.addMessage(text, m.date, if (m.outgoing) null else person(m.sender ?: addresses.firstOrNull().orEmpty()))
         }
 
-        val shortcutId = "thread_$thread"
+        val shortcutId = shortcutId(thread)
         val open =
             PendingIntent.getActivity(
                 context,
@@ -161,7 +161,8 @@ class Notifier(
             .setAllowGeneratedReplies(true)
             .build()
 
-    private fun createChannel() {
+    /** Makes the channel if it isn't there yet (also before showing its settings). */
+    fun createChannel() {
         val notifications = context.getSystemService(NotificationManager::class.java)
         notifications.deleteNotificationChannel(OLD_CHANNEL)
         // The default sound, and vibration (a channel doesn't vibrate unless asked to). The phone's
@@ -173,11 +174,14 @@ class Notifier(
         notifications.createNotificationChannel(channel)
     }
 
-    private companion object {
+    companion object {
         const val CHANNEL = "incoming_messages"
 
         /** Before 0.3.3: it didn't vibrate, and a channel's vibration can't be changed once made. */
-        const val OLD_CHANNEL = "messages"
-        const val MAX_LINES = 8
+        private const val OLD_CHANNEL = "messages"
+        private const val MAX_LINES = 8
+
+        /** The conversation shortcut (and Android conversation) of a thread. */
+        fun shortcutId(thread: Long) = "thread_$thread"
     }
 }

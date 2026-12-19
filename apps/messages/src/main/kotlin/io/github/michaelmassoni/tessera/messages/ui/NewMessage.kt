@@ -183,7 +183,7 @@ internal fun NewMessage(
                             .padding(horizontal = 16.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Avatar(name)
+                        Avatar(name, key = number)
                         Column(Modifier.padding(start = 16.dp)) {
                             Text(name, style = MaterialTheme.typography.bodyLarge)
                             Text(number, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

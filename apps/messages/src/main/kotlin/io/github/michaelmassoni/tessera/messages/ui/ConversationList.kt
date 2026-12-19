@@ -1,21 +1,23 @@
 package io.github.michaelmassoni.tessera.messages.ui
 
-import android.text.format.DateUtils
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
@@ -42,7 +44,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -114,8 +118,21 @@ internal fun ConversationList(
     /** Runs [action] if Android allows it, or explains that it needs the default SMS app. */
     fun needsDefault(action: () -> Unit) = if (state.isDefault) action() else dialog = ListDialog.NeedsDefault
 
+    val chrome = MaterialTheme.colorScheme.surfaceContainer
+    val barColors = TopAppBarDefaults.topAppBarColors(containerColor = chrome, scrolledContainerColor = chrome)
+    var menu by remember { mutableStateOf(false) }
+    // "36 min" moves on while the list is open.
+    val clock = LocalNow.current
+    val now by produceState(clock()) {
+        while (true) {
+            delay(MINUTE_MS)
+            value = clock()
+        }
+    }
+    val locale = LocalConfiguration.current.locales[0]
     Scaffold(
         modifier = modifier,
+        containerColor = chrome,
         topBar = {
             if (selected.isNotEmpty()) {
                 val chosen = shown.filter { it.threadId in selected }
@@ -178,6 +195,7 @@ internal fun ConversationList(
             } else {
                 TopAppBar(
                     title = { Text(stringResource(if (showArchived) R.string.archived else R.string.app_name)) },
+                    colors = barColors,
                     navigationIcon = {
                         if (showArchived) {
                             IconButton(onClick = {
@@ -189,18 +207,33 @@ internal fun ConversationList(
                         IconButton(onClick = { searching = true }) {
                             Icon(painterResource(DesignR.drawable.ic_search), contentDescription = stringResource(R.string.search))
                         }
-                        if (!showArchived) {
-                            IconButton(onClick = {
-                                showArchived = true
-                            }) {
+                        Box {
+                            IconButton(onClick = { menu = true }) {
                                 Icon(
-                                    painterResource(DesignR.drawable.ic_archive),
-                                    contentDescription = stringResource(R.string.archived),
+                                    painterResource(DesignR.drawable.ic_more_vert),
+                                    contentDescription = stringResource(R.string.more_options),
                                 )
                             }
-                        }
-                        IconButton(onClick = actions::openSettings) {
-                            Icon(painterResource(DesignR.drawable.ic_settings), contentDescription = stringResource(R.string.settings))
+                            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                                if (!showArchived) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.archived)) },
+                                        leadingIcon = { Icon(painterResource(DesignR.drawable.ic_archive), contentDescription = null) },
+                                        onClick = {
+                                            menu = false
+                                            showArchived = true
+                                        },
+                                    )
+                                }
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.settings)) },
+                                    leadingIcon = { Icon(painterResource(DesignR.drawable.ic_settings), contentDescription = null) },
+                                    onClick = {
+                                        menu = false
+                                        actions.openSettings()
+                                    },
+                                )
+                            }
                         }
                     },
                 )
@@ -214,7 +247,13 @@ internal fun ConversationList(
             }
         },
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
+        val direction = LocalLayoutDirection.current
+        Sheet(
+            Modifier
+                .fillMaxSize()
+                .padding(top = padding.calculateTopPadding())
+                .padding(start = padding.calculateStartPadding(direction), end = padding.calculateEndPadding(direction)),
+        ) {
             when {
                 !state.hasPermissions -> {
                     Notice(stringResource(R.string.permissions_needed), stringResource(R.string.grant), actions::grant)
@@ -236,7 +275,9 @@ internal fun ConversationList(
                     modifier = Modifier.fillMaxWidth().padding(32.dp),
                 )
             }
-            LazyColumn(contentPadding = PaddingValues(start = 8.dp, end = 8.dp, bottom = 96.dp)) {
+            LazyColumn(
+                contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 8.dp, bottom = padding.calculateBottomPadding() + 96.dp),
+            ) {
                 items(shown, key = { it.threadId }) { c ->
                     val isSelected = c.threadId in selected
                     ConversationRow(
@@ -244,7 +285,8 @@ internal fun ConversationList(
                         title = c.title(state.names, unknown),
                         photo = c.addresses.singleOrNull()?.let { state.photos[it] },
                         snippet = if (query.isNotBlank()) hits[c.threadId] ?: c.snippet else c.snippet,
-                        time = DateUtils.getRelativeTimeSpanString(context, c.date, false).toString(),
+                        name = c.addresses.singleOrNull()?.let { state.names[it] },
+                        time = listTime(context, c.date, now, locale),
                         pinned = c.threadId in state.pinned,
                         highlighted = isSelected || (selected.isEmpty() && c.threadId == open),
                         selected = isSelected,
@@ -315,6 +357,8 @@ internal sealed interface ListDialog : java.io.Serializable {
 private fun ConversationRow(
     c: Conversation,
     title: String,
+    // The contact's name, or null for a number that isn't a contact (it gets a person icon).
+    name: String?,
     photo: String?,
     snippet: String,
     time: String,
@@ -325,8 +369,11 @@ private fun ConversationRow(
     onLongClick: () -> Unit,
 ) {
     val weight = if (c.unread) FontWeight.Bold else null
+    val scheme = MaterialTheme.colorScheme
+    // Unread: name, text and time in full colour and bold; read: the text and time recede.
+    val quiet = if (c.unread) scheme.onSurface else scheme.onSurfaceVariant
     Surface(
-        color = if (highlighted) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surface,
+        color = if (highlighted) scheme.secondaryContainer else scheme.surface,
         shape = MaterialTheme.shapes.large,
         modifier =
             Modifier
@@ -334,44 +381,62 @@ private fun ConversationRow(
                 .combinedClickable(onClick = onClick, onLongClick = onLongClick, onLongClickLabel = stringResource(R.string.select))
                 .semantics { this.selected = selected },
     ) {
-        Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(horizontal = 12.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Box {
-                Avatar(title, group = c.addresses.size > 1, photo = photo)
+                Avatar(
+                    name,
+                    key = c.addresses.singleOrNull() ?: "group:${c.threadId}",
+                    group = c.addresses.size > 1,
+                    photo = photo,
+                    size = 52.dp,
+                )
                 if (selected) {
                     Icon(
                         painterResource(DesignR.drawable.ic_check_circle),
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.align(Alignment.BottomEnd).size(18.dp),
+                        tint = scheme.primary,
+                        modifier = Modifier.align(Alignment.BottomEnd).size(20.dp),
                     )
                 }
             }
             Column(Modifier.weight(1f).padding(start = 16.dp)) {
-                Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = weight, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(
-                    snippet,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontWeight = weight,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(start = 8.dp)) {
-                Text(time, style = MaterialTheme.typography.labelSmall, fontWeight = weight)
-                if (pinned) {
-                    Icon(
-                        painterResource(DesignR.drawable.ic_push_pin_filled),
-                        contentDescription = stringResource(R.string.pinned),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 4.dp).size(16.dp),
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        title,
+                        style = messageText(),
+                        fontWeight = weight,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
                     )
-                } else if (c.unread) {
-                    Surface(
-                        color = MaterialTheme.colorScheme.primary,
-                        shape = CircleShape,
-                        modifier = Modifier.padding(top = 8.dp).size(8.dp),
-                    ) {}
+                    Text(
+                        time,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = quiet,
+                        fontWeight = weight,
+                        modifier = Modifier.padding(start = 8.dp),
+                    )
+                }
+                Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        snippet,
+                        style = messageText(),
+                        color = quiet,
+                        fontWeight = weight,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (pinned) {
+                        Icon(
+                            painterResource(DesignR.drawable.ic_push_pin_filled),
+                            contentDescription = stringResource(R.string.pinned),
+                            tint = scheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 8.dp).size(16.dp),
+                        )
+                    } else if (c.unread) {
+                        Surface(color = scheme.primary, shape = CircleShape, modifier = Modifier.padding(start = 8.dp).size(10.dp)) {}
+                    }
                 }
             }
         }
@@ -397,3 +462,4 @@ private fun SearchBar(
 }
 
 private const val SEARCH_DELAY_MS = 250L
+private const val MINUTE_MS = 60_000L

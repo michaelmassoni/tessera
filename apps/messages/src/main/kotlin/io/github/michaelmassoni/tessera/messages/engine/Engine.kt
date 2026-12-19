@@ -125,10 +125,11 @@ object Addresses {
     }
 }
 
-/** A row in the conversation: a day separator or a message (with whether it ends a group). */
+/** A row in the conversation: a time header or a message (with whether it ends a group). */
 sealed interface Row {
-    data class Day(
-        val day: LocalDate,
+    /** "Monday • 12:11" above a day's first message, or after an hour's quiet. [at] is that message's time. */
+    data class Header(
+        val at: Long,
     ) : Row
 
     data class Bubble(
@@ -143,6 +144,9 @@ sealed interface Row {
 object Grouping {
     const val GAP_MILLIS = 3 * 60_000L
 
+    /** A quiet spell this long starts a new time header. */
+    const val HEADER_GAP_MILLIS = 60 * 60_000L
+
     /** Two consecutive messages share a run: same side, same sender, same day, close in time. */
     private fun sameRun(
         a: Message,
@@ -152,7 +156,7 @@ object Grouping {
         a.outgoing == b.outgoing && a.sender == b.sender && b.date - a.date <= GAP_MILLIS &&
             Instant.ofEpochMilli(a.date).atZone(zone).toLocalDate() == Instant.ofEpochMilli(b.date).atZone(zone).toLocalDate()
 
-    /** Rows oldest first, with day separators. */
+    /** Rows oldest first, with time headers. */
     fun rows(
         messages: List<Message>,
         zone: ZoneId,
@@ -162,12 +166,10 @@ object Grouping {
         var lastDay: LocalDate? = null
         sorted.forEachIndexed { i, m ->
             val day = Instant.ofEpochMilli(m.date).atZone(zone).toLocalDate()
-            if (day != lastDay) {
-                rows += Row.Day(day)
-                lastDay = day
-            }
-            val next = sorted.getOrNull(i + 1)
             val previous = sorted.getOrNull(i - 1)
+            if (previous == null || day != lastDay || m.date - previous.date >= HEADER_GAP_MILLIS) rows += Row.Header(m.date)
+            lastDay = day
+            val next = sorted.getOrNull(i + 1)
             val last = next == null || !sameRun(m, next, zone)
             val first = previous == null || !sameRun(previous, m, zone)
             rows += Row.Bubble(m, last, first)

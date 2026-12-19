@@ -31,7 +31,7 @@ class EngineTest {
         m: Int,
     ) = LocalDateTime.of(2026, 11, d, h, m).toInstant(ZoneOffset.UTC).toEpochMilli()
 
-    @Test fun `rows have day separators and group bubbles`() {
+    @Test fun `rows have time headers and group bubbles`() {
         val msgs =
             listOf(
                 Message("1", "hi", at(18, 9, 0), outgoing = false),
@@ -41,10 +41,22 @@ class EngineTest {
             )
         val rows = Grouping.rows(msgs, ZoneOffset.UTC)
         assertEquals(6, rows.size)
-        assertTrue(rows[0] is Row.Day)
+        assertTrue(rows[0] is Row.Header)
         assertEquals(listOf(false, true, true), rows.subList(1, 4).map { (it as Row.Bubble).lastInGroup })
         assertEquals(listOf(true, false, true), rows.subList(1, 4).map { (it as Row.Bubble).firstInGroup })
-        assertTrue(rows[4] is Row.Day)
+        assertTrue(rows[4] is Row.Header)
+    }
+
+    @Test fun `an hour's quiet starts a new header on the same day`() {
+        val msgs =
+            listOf(
+                Message("1", "hi", at(18, 9, 0), outgoing = false),
+                Message("2", "still there?", at(18, 9, 59), outgoing = false),
+                Message("3", "yes", at(18, 11, 0), outgoing = true),
+            )
+        val rows = Grouping.rows(msgs, ZoneOffset.UTC)
+        assertEquals(listOf(at(18, 9, 0), at(18, 11, 0)), rows.filterIsInstance<Row.Header>().map { it.at })
+        assertTrue(rows[3] is Row.Header)
     }
 
     @Test fun `a different sender in a group starts a new run`() {

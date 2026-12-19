@@ -77,7 +77,7 @@ internal fun SendButton(
         contentColor = if (enabled) colors.onPrimary else colors.onSurface.copy(alpha = 0.38f),
         modifier =
             modifier
-                .size(48.dp)
+                .size(56.dp)
                 .clip(CircleShape)
                 .semantics { contentDescription = send }
                 .combinedClickable(

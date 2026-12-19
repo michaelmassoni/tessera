@@ -9,11 +9,14 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import io.github.michaelmassoni.tessera.messages.engine.Attachment
@@ -126,6 +129,12 @@ interface MessagesActions {
 
     /** Opens the setting that lets scheduled messages go out on time. */
     fun allowExactSchedule()
+
+    /** Shows the contact with [address] in the contacts app, or offers to add it as one. */
+    fun openContact(address: String) {}
+
+    /** Opens Android's notification settings for this conversation. */
+    fun notificationSettings(threadId: Long) {}
 }
 
 private val Wide = 840.dp
@@ -138,13 +147,18 @@ fun MessagesApp(
     modifier: Modifier = Modifier,
 ) {
     val composing = state.composing
+    // The open conversation's details page (from its name in the top bar); another conversation starts without it.
+    var details by rememberSaveable(open?.addresses) { mutableStateOf(false) }
+    val showDetails = details && open != null
     BackHandler(open != null) { actions.close() }
     BackHandler(open == null && composing) { actions.cancelCompose() }
+    // Registered last, so back leaves the details before the conversation.
+    BackHandler(showDetails) { details = false }
     // The list keeps its scroll position, search and Archived view while a conversation is open over
     // it; a closed conversation's state is dropped.
     val saveable = rememberSaveableStateHolder()
     val pages = remember(saveable) { PageStack(saveable::removeState) }
-    val stack = messagePages(open?.addresses, composing)
+    val stack = messagePages(open?.addresses, composing, showDetails)
     SideEffect { pages.show(stack) }
     BoxWithConstraints(modifier.fillMaxSize()) {
         val wide = maxWidth >= Wide
@@ -153,8 +167,20 @@ fun MessagesApp(
         ) -> Unit = { m -> ConversationList(state, open?.threadId, actions, onNew = { actions.compose() }, modifier = m) }
         val detail: @Composable (Modifier) -> Unit = { m ->
             when {
+                open != null && showDetails -> {
+                    ConversationDetails(open, state, actions, onBack = { details = false }, modifier = m)
+                }
+
                 open != null -> {
-                    ConversationScreen(open, state, actions, showBack = !wide, onForward = { actions.compose(it) }, modifier = m)
+                    ConversationScreen(
+                        open,
+                        state,
+                        actions,
+                        showBack = !wide,
+                        onForward = { actions.compose(it) },
+                        onDetails = { details = true },
+                        modifier = m,
+                    )
                 }
 
                 composing -> {
@@ -172,9 +198,9 @@ fun MessagesApp(
             }
         }
         if (wide) {
-            Row(Modifier.fillMaxSize()) {
+            // Both panes sit on the same tinted background, each with its own rounded sheet.
+            Row(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainer)) {
                 list(Modifier.width(400.dp).fillMaxHeight())
-                VerticalDivider()
                 detail(Modifier.weight(1f).fillMaxHeight())
             }
         } else if (open != null || composing) {
