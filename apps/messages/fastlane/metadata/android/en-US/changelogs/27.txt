@@ -1,0 +1,1 @@
+The latest-message preview in the conversation list is a little smaller than the name above it.
