@@ -117,6 +117,30 @@ in 0.1: Weather's charts (temperature curves, rain bars by hour) share no code w
 - Habits that a Health Connect record can complete ("Walk 10,000 steps", "Sleep 7 h") count as done
   on any day the record meets the goal; steps and sleep only.
 
+## Widget
+
+A home screen widget (Glance, 3 × 3 by default, resizable) for the day at a glance. Added
+2026-12-19 (Roadmap after 0.1).
+
+- **Steps** against the goal at the top: "6,240 / 8,000" and a bar. Tapping it opens Today.
+- **Today's habits** below, one row each, in the order Today shows them: the habit's name, a
+  checkbox, and "1/3" for a habit with a target above 1. Ticking does what Today's chip does: it adds
+  a check-in, or takes back a once-a-day habit that's done. The same habits as Today: scheduled today
+  or done today (weekly habits every day), not archived.
+  Habits with an automatic goal (steps, sleep) aren't listed: they tick themselves.
+- No habits today: "Nothing due today" (as on Today), and tapping it opens the app.
+- Anywhere else opens the app. The widget redraws when habits change (in the app, from a reminder's
+  Done or from the widget), after each step count, and every 30 minutes so a new day starts clean.
+- **Where steps come from.** Health Connect only lets an app read while it's in the background with
+  `READ_HEALTH_DATA_IN_BACKGROUND`. With it, the widget reads today's total itself. Without it, the
+  widget shows the total Health last read in the foreground, if that was today, and says "Open
+  Health to update" when it wasn't. Tapping steps then asks for the permission (Health Connect's
+  own screen, which lists only what's missing). Without step access at all, the steps row is left out.
+- Colours from the wallpaper (Glance's dynamic theme), dark with the system.
+- Accessibility: each checkbox is named "<habit>, Done today" or "<habit>, Not done today" (Today's
+  chip words); the steps row reads
+  "6,240 of 8,000 steps".
+
 ## Imports and exports
 
 Settings > Backup & import > **Export habits and measurements**: a zip of `habits.csv`,
@@ -130,6 +154,9 @@ them itself (Settings > Data sources > Health Connect).
   before access was granted). Asked from Today's Connect card, in Health Connect's own screen.
   Health Connect requires a privacy screen from every app that asks: `PrivacyActivity`, which says
   what this spec's Goals say.
+- `READ_HEALTH_DATA_IN_BACKGROUND` (Health Connect, where it offers it), so the widget can show
+  today's steps without the app open. Asked with the others, and from the widget's steps row when
+  missing. Without it the widget shows the last total the app read.
 - `ACTIVITY_RECOGNITION`, for the phone's step counter, asked when **Count steps on this phone** is
   turned on.
 - `POST_NOTIFICATIONS`, for habit reminders, asked when the first reminder is set.
@@ -182,8 +209,7 @@ Decided with the maintainer on 2026-12-01: their data is the phone's steps and r
 hand (no watch or scale), they track nothing else in Google's app today, and there's no Takeout
 export to test an import with. So 0.1 leaves out what only a watch would fill, and the rest waits:
 
-- A **widget** (Glance): today's habits to tick off, and steps against the goal (needs
-  `READ_HEALTH_DATA_IN_BACKGROUND`).
+- ~~A **widget**~~ Built 2026-12-19, see Widget above.
 - Earlier days on Today; a Day span on Metric; touching a chart to read a value.
 - Heart rate through the day, sleep stages, respiratory rate, exercise sessions: worth showing once a
   watch writes them.

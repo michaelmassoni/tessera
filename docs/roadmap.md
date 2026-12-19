@@ -36,7 +36,7 @@ receiving. No issues.
 3. **Hand accessibility pass:** TalkBack order and 200% font, on every app.
 4. **Under consideration (2026-12-16), see below:** Music equalizer and ReplayGain, Phone voicemail
    and call screening, Recorder transcription.
-5. **New apps:** Health's next item is the widget (`docs/health.md`, "Roadmap after 0.1"). Wallet's
+5. **New apps:** Health's widget shipped in 1.1.0 (2026-12-19; `docs/health.md`, Widget). Wallet's
    Google Wallet importer waits on a Takeout sample. Authenticator's tests were filled in on 2026-12-19
    (1.0.1): every RFC 4226/6238/4648/7914 vector, codes checked against openssl, every importer
    field by field, and export → import round trips; they found and fixed four import bugs.
@@ -134,6 +134,6 @@ Current versions on 2026-12-16: every app is 1.0.0.
 
 1. Remaining phone checks; hand accessibility pass.
 2. Decide the items under consideration, and spec the agreed ones in each app's doc.
-3. Authenticator tests, Health widget.
+3. ~~Authenticator tests, Health widget~~ (both 2026-12-19).
 4. ~~**1.0**~~ All 19 apps shipped 1.0.0 together on 2026-12-16, not in waves. F-Droid submission
    (about 2027-02-19) follows on its own schedule.

@@ -15,6 +15,8 @@ import io.github.michaelmassoni.tessera.health.data.PhoneSteps
 import io.github.michaelmassoni.tessera.health.engine.Habit
 import io.github.michaelmassoni.tessera.health.engine.HabitProgress
 import io.github.michaelmassoni.tessera.health.healthStore
+import io.github.michaelmassoni.tessera.health.widget.HealthWidget
+import kotlinx.coroutines.runBlocking
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -195,6 +197,8 @@ class RestartReceiver : BroadcastReceiver() {
             try {
                 HabitReminders.scheduleAll(context)
                 PhoneSteps.sync(context)
+                // After an update the widget shows its loading layout until redrawn; a clock or zone change moves "today".
+                runBlocking { HealthWidget.refresh(context) }
             } finally {
                 pending.finish()
             }

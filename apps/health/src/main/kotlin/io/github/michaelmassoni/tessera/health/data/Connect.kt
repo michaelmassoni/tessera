@@ -20,6 +20,7 @@ import androidx.health.connect.client.records.WeightRecord
 import androidx.health.connect.client.records.metadata.Device
 import androidx.health.connect.client.records.metadata.Metadata
 import androidx.health.connect.client.request.AggregateGroupByPeriodRequest
+import androidx.health.connect.client.request.AggregateRequest
 import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.time.TimeRangeFilter
 import androidx.health.connect.client.units.BloodGlucose
@@ -83,15 +84,33 @@ class Connect(
                     if (m.writable) HealthPermission.getWritePermission(type(m)) else null,
                 )
             }
-        val history =
-            runCatching {
-                client?.features?.getFeatureStatus(HealthConnectFeatures.FEATURE_READ_HEALTH_DATA_HISTORY) ==
-                    HealthConnectFeatures.FEATURE_STATUS_AVAILABLE
-            }.getOrDefault(false)
-        return (base + listOfNotNull(if (history) READ_HISTORY else null)).toSet()
+        val history = offers(HealthConnectFeatures.FEATURE_READ_HEALTH_DATA_HISTORY)
+        // For the widget, which reads today's steps while the app isn't open.
+        val background = offers(HealthConnectFeatures.FEATURE_READ_HEALTH_DATA_IN_BACKGROUND)
+        return (base + listOfNotNull(if (history) READ_HISTORY else null, if (background) READ_IN_BACKGROUND else null)).toSet()
     }
 
+    private fun offers(feature: Int): Boolean =
+        runCatching { client?.features?.getFeatureStatus(feature) == HealthConnectFeatures.FEATURE_STATUS_AVAILABLE }.getOrDefault(false)
+
     suspend fun granted(): Set<String> = runCatching { client?.permissionController?.getGrantedPermissions() }.getOrNull().orEmpty()
+
+    /** Whether Health may read while it isn't in the foreground (the widget). */
+    suspend fun readsInBackground(): Boolean = READ_IN_BACKGROUND in granted()
+
+    /** Today's step total (Health Connect's aggregate, so two apps' steps aren't counted twice); null if it can't be read. */
+    suspend fun stepsToday(): Long? =
+        runCatching {
+            val c = client ?: return null
+            val today = LocalDate.now()
+            c
+                .aggregate(
+                    AggregateRequest(
+                        metrics = setOf(StepsRecord.COUNT_TOTAL),
+                        timeRangeFilter = TimeRangeFilter.between(today.atStartOfDay(), today.plusDays(1).atStartOfDay()),
+                    ),
+                ).get(StepsRecord.COUNT_TOTAL) ?: 0L
+        }.getOrNull()
 
     /** The metrics Health may read. */
     suspend fun readable(): Set<Metric> {
@@ -369,6 +388,7 @@ class Connect(
 
     companion object {
         const val READ_HISTORY = "android.permission.health.READ_HEALTH_DATA_HISTORY"
+        const val READ_IN_BACKGROUND = "android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND"
 
         /** A year of readings is far below this; it stops a runaway source filling memory. */
         private const val MAX_RECORDS = 20_000
