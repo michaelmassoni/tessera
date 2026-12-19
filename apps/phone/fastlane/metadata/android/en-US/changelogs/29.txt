@@ -1,0 +1,1 @@
+1.1: a new layout like Google's Phone app, with three tabs. Home has a contact search, filter chips (All, Missed, Contacts, Non-spam, Spam), your favourites and recent calls, with missed calls you haven't seen under New. Contacts has a Create new contact button and contacts grouped by letter. Keypad suggests the people you last called, and has wide keys and a Call button.

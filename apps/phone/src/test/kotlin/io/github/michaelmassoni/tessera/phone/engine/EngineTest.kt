@@ -28,7 +28,7 @@ class EngineTest {
         h: Int,
     ) = LocalDateTime.of(2026, 11, d, h, 0).toInstant(ZoneOffset.UTC).toEpochMilli()
 
-    @Test fun `recents group by day and collapse repeats`() {
+    @Test fun `recents collapse repeats`() {
         val calls =
             listOf(
                 CallEntry(1, "0412 345 678", "Ada", CallType.Missed, at(19, 10), 0),
@@ -36,10 +36,10 @@ class EngineTest {
                 CallEntry(3, "0412345678", "Ada", CallType.Incoming, at(19, 8), 60),
                 CallEntry(4, "555", null, CallType.Outgoing, at(18, 12), 30),
             )
-        val sections = CallLogGrouping.sections(calls, ZoneOffset.UTC)
-        assertEquals(2, sections.size)
-        assertEquals(listOf(2, 1), sections[0].second.map { it.count })
-        assertEquals(1L, sections[0].second[0].latest.id)
+        val groups = CallLogGrouping.groups(calls.reversed())
+        assertEquals(listOf(2, 1, 1), groups.map { it.count })
+        assertEquals(listOf(1L, 2L), groups[0].ids)
+        assertEquals(4L, groups[2].latest.id)
         assertEquals("0:42", formatTimer(42))
         assertEquals("1:02:03", formatTimer(3723))
     }

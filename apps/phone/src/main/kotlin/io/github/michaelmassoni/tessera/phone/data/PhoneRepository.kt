@@ -41,6 +41,10 @@ class PhoneRepository(
                     CallLog.Calls.TYPE,
                     CallLog.Calls.DATE,
                     CallLog.Calls.DURATION,
+                    CallLog.Calls.NEW,
+                    CallLog.Calls.IS_READ,
+                    CallLog.Calls.CACHED_NUMBER_TYPE,
+                    CallLog.Calls.CACHED_NUMBER_LABEL,
                 ),
                 null,
                 null,
@@ -64,6 +68,10 @@ class PhoneRepository(
                                 },
                             date = c.getLong(4),
                             durationSeconds = c.getLong(5),
+                            // Telecom logs a missed call as new and unread; a dialler marks it read once it has been seen.
+                            unread = c.getInt(6) == 1 && (c.isNull(7) || c.getInt(7) == 0),
+                            numberType = c.getInt(8),
+                            numberLabel = c.getString(9)?.takeIf { it.isNotBlank() },
                         )
                 }
             }
@@ -137,6 +145,19 @@ class PhoneRepository(
                 .map {
                     it.toString()
                 }.toTypedArray(),
+        )
+    }
+
+    /** Marks every unread missed call read, as diallers do once Recents has been seen. Needs WRITE_CALL_LOG. */
+    fun markMissedRead() {
+        resolver.update(
+            CallLog.Calls.CONTENT_URI,
+            ContentValues().apply {
+                put(CallLog.Calls.NEW, 0)
+                put(CallLog.Calls.IS_READ, 1)
+            },
+            "${CallLog.Calls.TYPE} = ? AND (${CallLog.Calls.NEW} = 1 OR ${CallLog.Calls.IS_READ} = 0)",
+            arrayOf(CallLog.Calls.MISSED_TYPE.toString()),
         )
     }
 

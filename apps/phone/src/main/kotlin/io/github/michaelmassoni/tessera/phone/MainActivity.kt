@@ -1,6 +1,7 @@
 package io.github.michaelmassoni.tessera.phone
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.role.RoleManager
 import android.content.ActivityNotFoundException
 import android.content.ClipData
@@ -22,6 +23,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import androidx.core.content.ContextCompat
+import androidx.core.content.edit
 import androidx.lifecycle.lifecycleScope
 import io.github.michaelmassoni.tessera.core.settings.NeedsAccessScreen
 import io.github.michaelmassoni.tessera.core.settings.SetupGate
@@ -29,8 +31,9 @@ import io.github.michaelmassoni.tessera.core.settings.setTesseraContent
 import io.github.michaelmassoni.tessera.phone.data.ContactNumber
 import io.github.michaelmassoni.tessera.phone.data.PhoneRepository
 import io.github.michaelmassoni.tessera.phone.data.SpamReports
-import io.github.michaelmassoni.tessera.phone.engine.CallLogGrouping
 import io.github.michaelmassoni.tessera.phone.engine.CallerLocation
+import io.github.michaelmassoni.tessera.phone.engine.RecentSection
+import io.github.michaelmassoni.tessera.phone.engine.RecentSections
 import io.github.michaelmassoni.tessera.phone.engine.SpamNumbers
 import io.github.michaelmassoni.tessera.phone.ui.PhoneActions
 import io.github.michaelmassoni.tessera.phone.ui.PhoneApp
@@ -39,7 +42,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.time.ZoneId
 import io.github.michaelmassoni.tessera.core.design.R as DesignR
 
 class MainActivity : ComponentActivity() {
@@ -66,6 +68,16 @@ class MainActivity : ComponentActivity() {
 
     private val requestRole = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { load() }
 
+    // Favourites: Add picks a contact and opens it in the contacts app, where it can be starred.
+    private val pickFavourite =
+        registerForActivityResult(ActivityResultContracts.PickContact()) { uri ->
+            if (uri != null) Actions().open(Intent(Intent.ACTION_VIEW, uri))
+        }
+
+    // When Home was last seen: missed calls before it are no longer New.
+    private val recentsPrefs by lazy { getSharedPreferences("recents", MODE_PRIVATE) }
+    private val seenUpTo get() = recentsPrefs.getLong(SEEN_UP_TO, 0)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         dialNumber = numberFrom(intent)
@@ -83,7 +95,7 @@ class MainActivity : ComponentActivity() {
                     )
                 } else {
                     // A dial request opens the keypad with the number filled in.
-                    PhoneApp(state, actions, initialTab = if (number != null) 3 else 1, initialNumber = number.orEmpty())
+                    PhoneApp(state, actions, initialTab = if (number != null) 2 else 0, initialNumber = number.orEmpty())
                 }
             }
         }
@@ -141,7 +153,7 @@ class MainActivity : ComponentActivity() {
             val blocked =
                 async(Dispatchers.IO) { if (canBlock) runCatching { repo.blockedNumbers() }.getOrDefault(emptyList()) else emptyList() }
             val log = calls.await()
-            val sections = withContext(Dispatchers.Default) { CallLogGrouping.sections(log, ZoneId.systemDefault()) }
+            val sections = withContext(Dispatchers.Default) { RecentSections.of(log, seenUpTo) }
             // Where unknown callers are from, worked out on the phone (off the main thread: the data loads lazily).
             val locations =
                 withContext(Dispatchers.Default) {
@@ -184,6 +196,35 @@ class MainActivity : ComponentActivity() {
     private val spamReports by lazy { SpamReports(this) }
 
     private inner class Actions : PhoneActions {
+        override fun markRecentsSeen() {
+            // A rotation stops the activity too, but nothing has been left.
+            if (isChangingConfigurations || state.recents.none { it.first == RecentSection.New }) return
+            val latest = state.calls.maxOf { it.date }
+            recentsPrefs.edit { putLong(SEEN_UP_TO, latest) }
+            state = state.copy(recents = RecentSections.of(state.calls, latest))
+            val isDefault = state.isDefault
+            lifecycleScope.launch(Dispatchers.IO) {
+                try {
+                    if (granted(Manifest.permission.WRITE_CALL_LOG)) PhoneRepository(contentResolver).markMissedRead()
+                    if (isDefault) clearMissedCallNotification()
+                } catch (_: SecurityException) {
+                    // The role or the permission went away since the last load.
+                }
+            }
+        }
+
+        // The default phone app may clear the system's missed-call notification without MODIFY_PHONE_STATE.
+        @SuppressLint("MissingPermission")
+        private fun clearMissedCallNotification() = getSystemService(TelecomManager::class.java).cancelMissedCallsNotification()
+
+        override fun addFavourite() {
+            try {
+                pickFavourite.launch(null)
+            } catch (_: ActivityNotFoundException) {
+                Toast.makeText(this@MainActivity, R.string.no_app, Toast.LENGTH_SHORT).show()
+            }
+        }
+
         override fun reportSpam(
             number: String,
             spam: Boolean,
@@ -264,7 +305,7 @@ class MainActivity : ComponentActivity() {
         override fun viewContact(contact: ContactNumber) =
             open(Intent(Intent.ACTION_VIEW, ContactsContract.Contacts.getLookupUri(contact.contactId, contact.lookupKey)))
 
-        private fun open(intent: Intent) {
+        fun open(intent: Intent) {
             try {
                 startActivity(intent)
             } catch (_: ActivityNotFoundException) {
@@ -281,3 +322,5 @@ class MainActivity : ComponentActivity() {
         override fun openSettings() = startActivity(Intent(this@MainActivity, SettingsActivity::class.java))
     }
 }
+
+private const val SEEN_UP_TO = "seen_up_to"

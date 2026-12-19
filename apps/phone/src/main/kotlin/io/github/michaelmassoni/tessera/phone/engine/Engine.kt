@@ -1,9 +1,5 @@
 package io.github.michaelmassoni.tessera.phone.engine
 
-import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneId
-
 object Dialpad {
     val keys = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "*", "0", "#")
 
@@ -74,6 +70,11 @@ data class CallEntry(
     val type: CallType,
     val date: Long,
     val durationSeconds: Long,
+    /** The call log hasn't marked it read (`NEW` and `IS_READ`): a missed call nobody has seen. */
+    val unread: Boolean = false,
+    /** The number's type and custom label as the call log cached them from the contact (`Phone.TYPE`). */
+    val numberType: Int = 0,
+    val numberLabel: String? = null,
 )
 
 /** Consecutive calls from the same number and of the same kind, shown as one row. */
@@ -86,30 +87,23 @@ data class CallGroup(
 
 object CallLogGrouping {
     /**
-     * Day sections (newest first). Within a day, consecutive calls with the same number and the
-     * same missed/not-missed kind collapse into one group, like the system dialer.
+     * Newest first; consecutive calls with the same number and the same missed/not-missed kind
+     * collapse into one group, like the system dialer.
      */
-    fun sections(
-        calls: List<CallEntry>,
-        zone: ZoneId,
-    ): List<Pair<LocalDate, List<CallGroup>>> =
-        calls
-            .sortedByDescending { it.date }
-            .groupBy { Instant.ofEpochMilli(it.date).atZone(zone).toLocalDate() }
-            .map { (day, list) ->
-                val groups = mutableListOf<CallGroup>()
-                for (call in list) {
-                    val last = groups.lastOrNull()
-                    if (last != null && digits(last.latest.number) == digits(call.number) &&
-                        (last.latest.type == CallType.Missed) == (call.type == CallType.Missed)
-                    ) {
-                        groups[groups.lastIndex] = last.copy(count = last.count + 1, ids = last.ids + call.id)
-                    } else {
-                        groups += CallGroup(call, 1)
-                    }
-                }
-                day to groups
+    fun groups(calls: List<CallEntry>): List<CallGroup> {
+        val groups = mutableListOf<CallGroup>()
+        for (call in calls.sortedByDescending { it.date }) {
+            val last = groups.lastOrNull()
+            if (last != null && digits(last.latest.number) == digits(call.number) &&
+                (last.latest.type == CallType.Missed) == (call.type == CallType.Missed)
+            ) {
+                groups[groups.lastIndex] = last.copy(count = last.count + 1, ids = last.ids + call.id)
+            } else {
+                groups += CallGroup(call, 1)
             }
+        }
+        return groups
+    }
 }
 
 /** "0:42", "1:02:03" for call timers. */
