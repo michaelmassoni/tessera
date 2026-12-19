@@ -17,6 +17,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import io.github.michaelmassoni.tessera.health.engine.StepCounter
 import io.github.michaelmassoni.tessera.health.healthStore
+import io.github.michaelmassoni.tessera.health.widget.HealthWidget
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.TimeUnit
@@ -99,6 +100,8 @@ class StepWorker(
 ) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         PhoneSteps.record(applicationContext)
+        // The widget reads the new total (when Health may read in the background).
+        HealthWidget.refresh(applicationContext)
         return Result.success()
     }
 }

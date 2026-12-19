@@ -3,6 +3,7 @@ package io.github.michaelmassoni.tessera.health.data
 import android.content.Context
 import io.github.michaelmassoni.tessera.health.engine.HealthData
 import io.github.michaelmassoni.tessera.health.engine.StepState
+import io.github.michaelmassoni.tessera.health.engine.StepsSeen
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -23,8 +24,13 @@ class HealthStore(
     /** The step counter's last reading belongs to this phone, so it's kept out of backups. */
     private val stepFile = File(context.noBackupFilesDir, STEP_FILE)
 
+    /** The widget's copy of today's steps: a cache, so it's kept out of backups too. */
+    private val seenFile = File(context.noBackupFilesDir, SEEN_FILE)
+
     private val _data = MutableStateFlow<HealthData?>(null)
     val data: StateFlow<HealthData?> = _data.asStateFlow()
+
+    private val _seen = MutableStateFlow<StepsSeen?>(null)
 
     @Synchronized
     fun load() {
@@ -63,6 +69,19 @@ class HealthStore(
         val _ = runCatching { write(stepFile, json.encodeToString(state)) }
     }
 
+    /** Today's step total as last read, for the widget (docs/health.md, Widget). */
+    @Synchronized
+    fun stepsSeen(): StepsSeen? =
+        runCatching { json.decodeFromString<StepsSeen>(seenFile.readText()) }.getOrNull().also { _seen.value = it }
+
+    /** The same, as it changes: the widget redraws from it. Null until [stepsSeen] or [saveStepsSeen]. */
+    val seen: StateFlow<StepsSeen?> get() = _seen.asStateFlow()
+
+    @Synchronized
+    fun saveStepsSeen(seen: StepsSeen) {
+        if (runCatching { write(seenFile, json.encodeToString(seen)) }.isSuccess) _seen.value = seen
+    }
+
     private fun write(
         target: File,
         text: String,
@@ -82,6 +101,7 @@ class HealthStore(
     private companion object {
         const val FILE = "health.json"
         const val STEP_FILE = "step-counter.json"
+        const val SEEN_FILE = "steps-seen.json"
         const val VERSION = 1
         val json =
             Json {

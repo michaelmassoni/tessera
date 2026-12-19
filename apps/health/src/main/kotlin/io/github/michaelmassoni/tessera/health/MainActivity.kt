@@ -29,12 +29,14 @@ import io.github.michaelmassoni.tessera.health.engine.Habit
 import io.github.michaelmassoni.tessera.health.engine.HealthData
 import io.github.michaelmassoni.tessera.health.engine.Metric
 import io.github.michaelmassoni.tessera.health.engine.Series
+import io.github.michaelmassoni.tessera.health.engine.StepsSeen
 import io.github.michaelmassoni.tessera.health.engine.Units
 import io.github.michaelmassoni.tessera.health.reminders.HabitReminders
 import io.github.michaelmassoni.tessera.health.ui.ConnectState
 import io.github.michaelmassoni.tessera.health.ui.HealthActions
 import io.github.michaelmassoni.tessera.health.ui.HealthApp
 import io.github.michaelmassoni.tessera.health.ui.HealthState
+import io.github.michaelmassoni.tessera.health.widget.HealthWidget
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -108,6 +110,16 @@ class MainActivity : ComponentActivity() {
 
     private fun handle(intent: Intent?) {
         intent?.getStringExtra(EXTRA_HABIT)?.let { openHabit = it }
+        if (intent?.getBooleanExtra(EXTRA_ASK_BACKGROUND, false) == true) {
+            intent.removeExtra(EXTRA_ASK_BACKGROUND)
+            // Health Connect's screen lists only what's missing; nothing shows if all is granted.
+            if (connect.availability() == Availability.Available) {
+                lifecycleScope.launch {
+                    val perms = withContext(Dispatchers.IO) { connect.permissions() }
+                    askHealthConnect.launch(perms)
+                }
+            }
+        }
     }
 
     /** Reads what Health may read, and every series, again. */
@@ -141,6 +153,20 @@ class MainActivity : ComponentActivity() {
             readable = metrics
             series = loaded
             othersWriteSteps = others
+            // The widget shows this total until it can read one itself (docs/health.md, Widget).
+            if (Metric.Steps in metrics) {
+                val day = LocalDate.now()
+                val steps =
+                    loaded[Metric.Steps]
+                        ?.days
+                        ?.get(day)
+                        ?.value
+                        ?.toLong() ?: 0L
+                withContext(Dispatchers.IO) {
+                    healthStore.saveStepsSeen(StepsSeen(day.toEpochDay(), steps))
+                    HealthWidget.refresh(this@MainActivity)
+                }
+            }
         }
     }
 
@@ -268,6 +294,9 @@ class MainActivity : ComponentActivity() {
     companion object {
         /** From a habit reminder: the habit to open. */
         const val EXTRA_HABIT = "io.github.michaelmassoni.tessera.health.HABIT"
+
+        /** From the widget's steps row: ask for the permission to read steps in the background. */
+        const val EXTRA_ASK_BACKGROUND = "io.github.michaelmassoni.tessera.health.ASK_BACKGROUND"
         const val HEALTH_CONNECT_PACKAGE = "com.google.android.apps.healthdata"
     }
 }

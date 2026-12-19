@@ -8,8 +8,8 @@ android {
 
     defaultConfig {
         applicationId = "io.github.michaelmassoni.tessera.health"
-        versionCode = 4
-        versionName = "1.0.0"
+        versionCode = 5
+        versionName = "1.1.0"
     }
 }
 
@@ -19,4 +19,7 @@ dependencies {
     implementation(libs.health.connect.client)
     // The phone's step counter is read every 15 minutes.
     implementation(libs.work.runtime)
+    // The home screen widget (docs/health.md, Widget).
+    implementation(libs.glance.appwidget)
+    implementation(libs.glance.material3)
 }
