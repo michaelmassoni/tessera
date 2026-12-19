@@ -201,3 +201,42 @@ actions for each link.
   too much by carrier.
 - **Select text:** with one message selected, Select text shows its text to pick out any part and
   copy it.
+
+## Look and conversation details (1.1)
+
+The look of current Android's own messaging app, in Material 3 tokens (dynamic colour and dark
+mode as everywhere else):
+
+- **Chrome and sheets:** the top bar sits on `surfaceContainer`; the list and the conversation are
+  on a `surface` sheet with 28 dp rounded top corners. On wide screens both panes share the tinted
+  background (no divider).
+- **List:**
+  - Rows have 52 dp avatars: the photo, or initials (a person icon for a number with no contact)
+    on a colour picked from the theme by the address, so each conversation keeps its colour.
+  - The time is short: "Now", "36 min", the time today, the day's name in the last week
+    ("Fri"), "Nov 19" this year, a numeric date before that (`Stamps`, unit tested). It moves on
+    each minute while the list is open.
+  - Archived and Settings are in the ⋮ menu beside search.
+- **Conversation:**
+  - The top bar shows the avatar and name. Tapping them opens the details.
+  - Both bubble colours carry the same plain `onSurface` text: yours on `primaryContainer`, theirs
+    on `surfaceContainerHigh`.
+  - A run's bubbles sit 2 dp apart, with tight 6 dp corners where they meet, on their own side.
+  - Headers ("Today • 13:07", "Monday • 12:11", "Nov 19 • 11:50") go above a day's first message
+    and after an hour's quiet (`Grouping.HEADER_GAP_MILLIS`). A time no longer shows under every
+    run: tap a message to show its time. Sending, Not sent and the newest sent message's
+    Delivered always show.
+  - The composer is one pill holding the field and the picture button, beside a 56 dp send button.
+    A button to jump back to the latest message appears after scrolling back.
+- **Details** (from the name in the top bar; back returns to the conversation, which keeps its place):
+  - The large avatar, the name and the number.
+  - For a person: **Call** and **Contact info**, or **Add contact** for a number that isn't a
+    contact. Contact info opens the contact found by `PhoneLookup`; Add contact sends
+    `INSERT_OR_EDIT` with the number. For a group: everyone in it, each opening their contact.
+  - **Images:** the pictures in the conversation, newest first, each opening as in the
+    conversation.
+  - **Notifications** opens Android's settings for this conversation (its shortcut id), or the
+    messages channel when Android hasn't made it a conversation yet.
+  - Then Pin and Archive, and Block and Delete conversation. Block and Delete need the default
+    SMS app, as in the list.
+  - Left out: video calling (SMS has none), searching within a conversation, and the chat theme.

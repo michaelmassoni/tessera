@@ -1,0 +1,1 @@
+A new look: coloured avatars, short times, grouped bubbles with plain text, and a details page for each conversation (call, contact, pictures, notifications, pin, archive, block, delete).

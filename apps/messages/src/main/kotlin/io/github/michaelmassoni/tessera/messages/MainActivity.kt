@@ -539,6 +539,47 @@ class MainActivity : ComponentActivity() {
         override fun allowExactSchedule() {
             startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.fromParts("package", packageName, null)))
         }
+
+        override fun openContact(address: String) {
+            lifecycleScope.launch {
+                // The contact with this number, if there is one; otherwise offer to add the number.
+                val contact =
+                    withContext(Dispatchers.IO) {
+                        runCatching {
+                            val lookup = Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI, Uri.encode(address))
+                            val columns = arrayOf(ContactsContract.PhoneLookup._ID, ContactsContract.PhoneLookup.LOOKUP_KEY)
+                            contentResolver.query(lookup, columns, null, null, null)?.use { c ->
+                                if (c.moveToFirst()) ContactsContract.Contacts.getLookupUri(c.getLong(0), c.getString(1)) else null
+                            }
+                        }.getOrNull()
+                    }
+                val intent =
+                    contact?.let { Intent(Intent.ACTION_VIEW, it) }
+                        ?: Intent(Intent.ACTION_INSERT_OR_EDIT)
+                            .setType(ContactsContract.Contacts.CONTENT_ITEM_TYPE)
+                            .putExtra(ContactsContract.Intents.Insert.PHONE, address)
+                try {
+                    startActivity(intent)
+                } catch (_: ActivityNotFoundException) {
+                    toast(R.string.cant_open)
+                }
+            }
+        }
+
+        override fun notificationSettings(threadId: Long) {
+            Notifier(this@MainActivity).createChannel()
+            // This conversation's own settings when Android has made it a conversation, else the channel's.
+            val intent =
+                Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                    .putExtra(Settings.EXTRA_CHANNEL_ID, Notifier.CHANNEL)
+                    .putExtra(Settings.EXTRA_CONVERSATION_ID, Notifier.shortcutId(threadId))
+            try {
+                startActivity(intent)
+            } catch (_: ActivityNotFoundException) {
+                toast(R.string.cant_open)
+            }
+        }
     }
 
     companion object {

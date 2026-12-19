@@ -29,13 +29,18 @@ internal const val COMPOSE_PAGE = "compose"
  */
 internal fun threadPageKey(addresses: List<String>) = "thread:" + addresses.joinToString(",")
 
-/** The pages open over the list: the conversation with [addresses], or else the new-message page. */
+/** The pages open over the list: the conversation with [addresses] (and its [details] over it), or else the new-message page. */
 internal fun messagePages(
     addresses: List<String>?,
     composing: Boolean,
+    details: Boolean = false,
 ): List<String> =
     when {
+        addresses != null && details -> listOf(LIST_PAGE, threadPageKey(addresses), detailsPageKey(addresses))
         addresses != null -> listOf(LIST_PAGE, threadPageKey(addresses))
         composing -> listOf(LIST_PAGE, COMPOSE_PAGE)
         else -> listOf(LIST_PAGE)
     }
+
+/** The key of the details page of the conversation with [addresses]. */
+internal fun detailsPageKey(addresses: List<String>) = "details:" + addresses.joinToString(",")

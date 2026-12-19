@@ -20,6 +20,14 @@ class PageStackTest {
         assertEquals(listOf("thread:+611"), forgotten)
     }
 
+    @Test fun `back from details keeps the conversation under it`() {
+        pages.show(messagePages(listOf("+611"), composing = false))
+        pages.show(messagePages(listOf("+611"), composing = false, details = true))
+        assertEquals(listOf(LIST_PAGE, "thread:+611", "details:+611"), messagePages(listOf("+611"), composing = false, details = true))
+        pages.show(messagePages(listOf("+611"), composing = false))
+        assertEquals(listOf("details:+611"), forgotten)
+    }
+
     @Test fun `picking someone on the new-message page forgets that page`() {
         pages.show(messagePages(null, composing = true))
         pages.show(messagePages(listOf("+611"), composing = false))

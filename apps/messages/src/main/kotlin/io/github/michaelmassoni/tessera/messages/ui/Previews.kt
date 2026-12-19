@@ -1,6 +1,7 @@
 package io.github.michaelmassoni.tessera.messages.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.tooling.preview.Preview
 import io.github.michaelmassoni.tessera.core.design.TesseraPreviews
 import io.github.michaelmassoni.tessera.core.design.TesseraTheme
@@ -96,16 +97,30 @@ private object NoActions : MessagesActions {
 
 private val state = MessagesState(true, conversations, names, isDefault = true, pinned = setOf(2L))
 
+/** Previews and their screenshots see the same "now": a little after the newest message. */
+@Composable
+private fun PreviewTheme(
+    darkTheme: Boolean = false,
+    content: @Composable () -> Unit,
+) {
+    CompositionLocalProvider(LocalNow provides { T + 1_800_000 }) {
+        TesseraTheme(dynamicColor = false, darkTheme = darkTheme, content = content)
+    }
+}
+
 @TesseraPreviews
 @Composable
 private fun ThreadPreview() {
     val messages =
         listOf(
-            Message("1", "Are we still on for dinner?", T - 600_000, outgoing = false),
-            Message("2", "Yes! Booked for seven.", T - 540_000, outgoing = true),
-            Message("3", "See you at seven!", T - 500_000, outgoing = false),
+            Message("1", "Are we still on for dinner?", T - 7_400_000, outgoing = false),
+            Message("2", "Yes! Booked for seven.", T - 600_000, outgoing = true),
+            Message("3", "The place on Smith Street", T - 590_000, outgoing = true),
+            Message("4", "Perfect", T - 520_000, outgoing = false),
+            Message("5", "I'll be a few minutes late, the tram's slow", T - 510_000, outgoing = false),
+            Message("6", "See you at seven!", T - 500_000, outgoing = false),
         )
-    TesseraTheme(dynamicColor = false) {
+    PreviewTheme {
         MessagesApp(
             state,
             OpenThread(
@@ -124,7 +139,7 @@ private fun ThreadPreview() {
 @Preview(widthDp = 411, heightDp = 891)
 @Composable
 private fun ListPreview() {
-    TesseraTheme(dynamicColor = false) { MessagesApp(state.copy(isDefault = false), null, NoActions) }
+    PreviewTheme { MessagesApp(state.copy(isDefault = false), null, NoActions) }
 }
 
 @Preview(widthDp = 411, heightDp = 891)
@@ -138,7 +153,23 @@ private fun GroupPreview() {
             Message("4", "", T - 600_000, outgoing = false, sender = "0400111222", downloadable = true),
             Message("5", "Perfect, see you all there", T - 500_000, outgoing = true),
         )
-    TesseraTheme(dynamicColor = false, darkTheme = true) {
+    PreviewTheme(darkTheme = true) {
         MessagesApp(state, OpenThread(3, conversations[2].addresses, messages, loaded = true), NoActions)
+    }
+}
+
+@TesseraPreviews
+@Composable
+private fun DetailsPreview() {
+    PreviewTheme {
+        ConversationDetails(OpenThread(1, listOf("+61 412 345 678"), loaded = true), state, NoActions, onBack = {})
+    }
+}
+
+@Preview(widthDp = 411, heightDp = 891)
+@Composable
+private fun GroupDetailsPreview() {
+    PreviewTheme(darkTheme = true) {
+        ConversationDetails(OpenThread(3, conversations[2].addresses, loaded = true), state, NoActions, onBack = {})
     }
 }

@@ -5,6 +5,11 @@ import android.content.Context
 import android.content.Intent
 import android.text.format.DateUtils
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -13,8 +18,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -25,6 +34,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
@@ -41,6 +51,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -50,6 +61,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -70,10 +82,11 @@ import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -99,8 +112,6 @@ import io.github.michaelmassoni.tessera.messages.engine.Row
 import io.github.michaelmassoni.tessera.messages.engine.SmsLength
 import kotlinx.coroutines.launch
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 import io.github.michaelmassoni.tessera.core.design.R as DesignR
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -111,6 +122,7 @@ internal fun ConversationScreen(
     actions: MessagesActions,
     showBack: Boolean,
     onForward: (String) -> Unit,
+    onDetails: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val names = state.names
@@ -126,9 +138,20 @@ internal fun ConversationScreen(
     BackHandler(selected.isNotEmpty()) { selected = emptySet() }
     val chosen = thread.messages.filter { it.id in selected }
     val chosenText = chosen.joinToString("\n") { it.body }
+    val chrome = MaterialTheme.colorScheme.surfaceContainer
+    val now = LocalNow.current()
+    // The newest message you sent: it alone says whether it was delivered.
+    val newestOut =
+        remember(thread.messages) {
+            thread.messages
+                .filter { it.outgoing }
+                .maxByOrNull { it.date }
+                ?.id
+        }
 
     Scaffold(
         modifier = modifier,
+        containerColor = chrome,
         topBar = {
             if (selected.isNotEmpty()) {
                 TopAppBar(
@@ -185,27 +208,31 @@ internal fun ConversationScreen(
                 )
             } else {
                 TopAppBar(
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = chrome, scrolledContainerColor = chrome),
                     title = {
-                        Column {
-                            Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            val subtitle =
-                                if (group) {
-                                    pluralStringResource(R.plurals.group_count, thread.addresses.size, thread.addresses.size)
-                                } else {
-                                    thread.addresses.singleOrNull()?.takeIf {
-                                        names[it] !=
-                                            null
-                                    }
-                                }
-                            if (subtitle !=
-                                null
-                            ) {
-                                Text(
-                                    subtitle,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
+                        // Their picture and name: tap for the conversation's details.
+                        val one = thread.addresses.singleOrNull()
+                        Row(
+                            Modifier
+                                .clip(MaterialTheme.shapes.large)
+                                .clickable(onClickLabel = stringResource(R.string.open_details), role = Role.Button, onClick = onDetails)
+                                .padding(end = 8.dp)
+                                .heightIn(min = 48.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Avatar(
+                                one?.let { names[it] },
+                                key = one ?: "group:${thread.threadId}",
+                                group = group,
+                                photo = one?.let { state.photos[it] },
+                            )
+                            Text(
+                                title,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                style = MaterialTheme.typography.titleLarge,
+                                modifier = Modifier.padding(start = 16.dp),
+                            )
                         }
                     },
                     navigationIcon = {
@@ -229,67 +256,105 @@ internal fun ConversationScreen(
             }
         },
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).imePadding()) {
-            if (!thread.loaded && thread.threadId != null) {
-                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { LoadingIndicator() }
-            } else {
-                val listState = rememberLazyListState()
-                // The newest message is item 0 (the list is reversed). When one arrives, a reversed list
-                // stays on what was showing, leaving it just out of sight: follow it if you sent it, or
-                // if you were already at the bottom.
-                val newest = thread.messages.maxByOrNull { it.date }
-                LaunchedEffect(newest?.key) {
-                    if (newest != null && (newest.outgoing || listState.firstVisibleItemIndex <= 1)) listState.animateScrollToItem(0)
-                }
-                LazyColumn(
-                    Modifier.weight(1f).fillMaxWidth(),
-                    state = listState,
-                    reverseLayout = true,
-                    contentPadding = PaddingValues(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    items(rows, key = { r -> if (r is Row.Bubble) r.message.key else "d" + (r as Row.Day).day }) { row ->
-                        // New bubbles fade in and the rest slide up to make room.
-                        Box(Modifier.animateItem()) {
-                            when (row) {
-                                is Row.Day -> {
-                                    Text(
-                                        row.day.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale)),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        textAlign = TextAlign.Center,
-                                        modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
-                                    )
-                                }
+        val direction = LocalLayoutDirection.current
+        Sheet(
+            Modifier
+                .fillMaxSize()
+                .padding(top = padding.calculateTopPadding())
+                .padding(start = padding.calculateStartPadding(direction), end = padding.calculateEndPadding(direction)),
+        ) {
+            Column(Modifier.fillMaxSize().padding(bottom = padding.calculateBottomPadding()).imePadding()) {
+                if (!thread.loaded && thread.threadId != null) {
+                    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { LoadingIndicator() }
+                } else {
+                    val listState = rememberLazyListState()
+                    // The newest message is item 0 (the list is reversed). When one arrives, a reversed list
+                    // stays on what was showing, leaving it just out of sight: follow it if you sent it, or
+                    // if you were already at the bottom.
+                    val newest = thread.messages.maxByOrNull { it.date }
+                    LaunchedEffect(newest?.key) {
+                        if (newest != null && (newest.outgoing || listState.firstVisibleItemIndex <= 1)) listState.animateScrollToItem(0)
+                    }
+                    val scrolledBack by remember { derivedStateOf { listState.firstVisibleItemIndex > JUMP_AFTER_ROWS } }
+                    Box(Modifier.weight(1f).fillMaxWidth()) {
+                        LazyColumn(
+                            Modifier.fillMaxSize(),
+                            state = listState,
+                            reverseLayout = true,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            items(rows, key = { r -> if (r is Row.Bubble) r.message.key else "h" + (r as Row.Header).at }) { row ->
+                                // New bubbles fade in and the rest slide up to make room.
+                                Box(Modifier.animateItem()) {
+                                    when (row) {
+                                        is Row.Header -> {
+                                            Text(
+                                                headerTime(context, row.at, now, locale),
+                                                style = MaterialTheme.typography.labelLarge,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                textAlign = TextAlign.Center,
+                                                modifier = Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 12.dp),
+                                            )
+                                        }
 
-                                is Row.Bubble -> {
-                                    val id = row.message.id
-                                    val isSelected = id in selected
-                                    val toggle = { selected = if (isSelected) selected - id else selected + id }
-                                    Bubble(
-                                        row,
-                                        time = DateUtils.formatDateTime(context, row.message.date, DateUtils.FORMAT_SHOW_TIME),
-                                        sender = if (group && !row.message.outgoing) row.message.sender?.let { names[it] ?: it } else null,
-                                        selected = isSelected,
-                                        onClick = {
-                                            when {
-                                                selected.isNotEmpty() -> toggle()
-
-                                                // A failed text: tapping it sends it again.
-                                                row.message.failed && row.message.id.startsWith("s") -> actions.retry(row.message.id)
-                                            }
-                                        },
-                                        selecting = selected.isNotEmpty(),
-                                        onLongClick = toggle,
-                                        actions = actions,
-                                    )
+                                        is Row.Bubble -> {
+                                            val id = row.message.id
+                                            val isSelected = id in selected
+                                            val toggle = { selected = if (isSelected) selected - id else selected + id }
+                                            // A failed text: tapping it sends it again.
+                                            val retry = row.message.failed && id.startsWith("s")
+                                            Bubble(
+                                                row,
+                                                time = DateUtils.formatDateTime(context, row.message.date, DateUtils.FORMAT_SHOW_TIME),
+                                                sender =
+                                                    if (group &&
+                                                        !row.message.outgoing
+                                                    ) {
+                                                        row.message.sender?.let { names[it] ?: it }
+                                                    } else {
+                                                        null
+                                                    },
+                                                selected = isSelected,
+                                                newestOut = id == newestOut,
+                                                tapShowsTime = selected.isEmpty() && !retry,
+                                                onClick = {
+                                                    when {
+                                                        selected.isNotEmpty() -> toggle()
+                                                        retry -> actions.retry(id)
+                                                    }
+                                                },
+                                                selecting = selected.isNotEmpty(),
+                                                onLongClick = toggle,
+                                                actions = actions,
+                                            )
+                                        }
+                                    }
                                 }
+                            }
+                        }
+                        androidx.compose.animation.AnimatedVisibility(
+                            scrolledBack,
+                            enter = fadeIn() + scaleIn(),
+                            exit = fadeOut() + scaleOut(),
+                            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp),
+                        ) {
+                            SmallFloatingActionButton(
+                                onClick = { scope.launch { listState.animateScrollToItem(0) } },
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                                contentColor = MaterialTheme.colorScheme.onSurface,
+                                shape = CircleShape,
+                            ) {
+                                Icon(
+                                    painterResource(DesignR.drawable.ic_arrow_downward),
+                                    contentDescription = stringResource(R.string.jump_to_latest),
+                                )
                             }
                         }
                     }
                 }
+                Composer(thread, actions)
             }
-            Composer(thread, actions)
         }
     }
 
@@ -321,6 +386,9 @@ internal fun ConversationScreen(
 }
 
 private const val DIALOG_NEEDS_DEFAULT = "needs_default"
+
+/** Scrolled back this many rows from the newest: offer a way back down. */
+private const val JUMP_AFTER_ROWS = 6
 private const val DIALOG_DELETE = "delete"
 private const val DIALOG_DETAILS = "details"
 private const val DIALOG_SELECT_TEXT = "select_text"
@@ -370,8 +438,13 @@ private fun Bubble(
     actions: MessagesActions,
     // Messages are being selected: a tap or long-press selects, even on a link.
     selecting: Boolean = false,
+    // The newest message you sent: shows whether it was delivered.
+    newestOut: Boolean = false,
+    // A tap shows the message's time (or hides it again) instead of calling onClick.
+    tapShowsTime: Boolean = false,
 ) {
     val m = row.message
+    var showTime by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
@@ -404,7 +477,15 @@ private fun Bubble(
                 awaitEachGesture { pressAt = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial).position }
             }.combinedClickable(
                 // The bubble handles its links: a tap opens one, a long-press offers to copy it.
-                onClick = { (if (selecting) null else linkPressed())?.let { openLink(context, it) } ?: onClick() },
+                onClick = {
+                    val link = if (selecting) null else linkPressed()
+                    when {
+                        link != null -> openLink(context, link)
+                        tapShowsTime -> showTime = !showTime
+                        else -> onClick()
+                    }
+                },
+                onClickLabel = if (tapShowsTime) stringResource(R.string.show_time) else null,
                 onLongClick = { (if (selecting) null else linkPressed())?.let { linkMenu = it } ?: onLongClick() },
                 onLongClickLabel = stringResource(R.string.select),
             ).semantics {
@@ -427,6 +508,8 @@ private fun Bubble(
             },
         horizontalAlignment = if (m.outgoing) Alignment.End else Alignment.Start,
     ) {
+        // A run of messages from one side sits close together, a gap before the next run.
+        if (row.firstInGroup) Spacer(Modifier.height(6.dp))
         if (sender != null && row.firstInGroup) {
             Text(
                 sender,
@@ -435,6 +518,7 @@ private fun Bubble(
                 modifier = Modifier.padding(start = 12.dp, bottom = 2.dp),
             )
         }
+        // Yours and theirs differ by colour; the text is the same plain colour on both.
         Surface(
             color =
                 when {
@@ -442,15 +526,8 @@ private fun Bubble(
                     m.outgoing -> scheme.primaryContainer
                     else -> scheme.surfaceContainerHigh
                 },
-            contentColor =
-                if (selected) {
-                    scheme.onTertiaryContainer
-                } else if (m.outgoing) {
-                    scheme.onPrimaryContainer
-                } else {
-                    scheme.onSurface
-                },
-            shape = RoundedCornerShape(20.dp),
+            contentColor = if (selected) scheme.onTertiaryContainer else scheme.onSurface,
+            shape = bubbleShape(m.outgoing, first = row.firstInGroup, last = row.lastInGroup),
             modifier = Modifier.widthIn(max = 320.dp),
         ) {
             Column {
@@ -458,7 +535,7 @@ private fun Bubble(
                 // A picture with no text has no text area (it left an empty band under the picture).
                 val label = m.hasMedia && m.attachments.isEmpty()
                 if (m.downloadable || label || m.body.isNotEmpty()) {
-                    Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                    Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                         if (m.downloadable) {
                             Text(stringResource(R.string.picture_not_downloaded), style = MaterialTheme.typography.bodyMedium)
                             FilledTonalButton(onClick = { actions.download(m.id) }, modifier = Modifier.padding(top = 6.dp)) {
@@ -481,7 +558,7 @@ private fun Bubble(
                             Box {
                                 Text(
                                     linked(m.body),
-                                    style = MaterialTheme.typography.bodyLarge,
+                                    style = messageText(),
                                     onTextLayout = { textLayout = it },
                                     modifier = Modifier.onGloballyPositioned { textCoords = it },
                                 )
@@ -492,7 +569,9 @@ private fun Bubble(
                 }
             }
         }
-        if (row.lastInGroup || m.failed || m.pending) {
+        // Times are in the headers; a message's own shows when tapped. Trouble and delivery always show.
+        val delivered = m.delivered && newestOut
+        if (showTime || m.failed || m.pending || delivered) {
             Text(
                 when {
                     m.failed && m.id.startsWith("s") -> stringResource(R.string.not_sent_retry)
@@ -573,25 +652,45 @@ private fun Composer(
             }
         }
         Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = actions::attach) {
-                Icon(painterResource(DesignR.drawable.ic_add_photo_alternate), contentDescription = stringResource(R.string.attach_picture))
-            }
-            TextField(
-                value = draft,
-                onValueChange = actions::setDraft,
-                placeholder = { Text(stringResource(if (mms) R.string.mms_message else R.string.text_message)) },
-                shape = RoundedCornerShape(24.dp),
-                colors = TextFieldDefaults.colors(focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent),
-                supportingText =
-                    if (!mms && draft.isNotEmpty() &&
-                        (info.segments > 1 || info.remaining < 20)
-                    ) {
-                        ({ Text("${info.remaining} / ${info.segments}") })
-                    } else {
-                        null
-                    },
+            // The field and its picture button share one rounded pill, the send button beside it.
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                shape = RoundedCornerShape(28.dp),
                 modifier = Modifier.weight(1f),
-            )
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextField(
+                        value = draft,
+                        onValueChange = actions::setDraft,
+                        placeholder = {
+                            Text(
+                                stringResource(if (mms) R.string.mms_message else R.string.text_message),
+                                style = messageText(),
+                            )
+                        },
+                        textStyle = messageText(),
+                        colors =
+                            TextFieldDefaults.colors(
+                                focusedContainerColor = Color.Transparent,
+                                unfocusedContainerColor = Color.Transparent,
+                                focusedIndicatorColor = Color.Transparent,
+                                unfocusedIndicatorColor = Color.Transparent,
+                            ),
+                        supportingText =
+                            if (!mms && draft.isNotEmpty() &&
+                                (info.segments > 1 || info.remaining < 20)
+                            ) {
+                                ({ Text("${info.remaining} / ${info.segments}") })
+                            } else {
+                                null
+                            },
+                        modifier = Modifier.weight(1f).padding(start = 4.dp),
+                    )
+                    IconButton(onClick = actions::attach, modifier = Modifier.padding(end = 4.dp)) {
+                        Icon(painterResource(DesignR.drawable.ic_image), contentDescription = stringResource(R.string.attach_picture))
+                    }
+                }
+            }
             SendButton(
                 enabled = draft.isNotBlank() || thread.attachments.isNotEmpty(),
                 onSend = actions::send,
@@ -739,3 +838,24 @@ private fun SelectTextDialog(
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.done)) } },
     )
 }
+
+/**
+ * A bubble's corners: round, except where it meets the next or previous message of the same run,
+ * on the side it sits (the left for theirs, the right for yours).
+ */
+private fun bubbleShape(
+    outgoing: Boolean,
+    first: Boolean,
+    last: Boolean,
+): RoundedCornerShape {
+    val top = if (first) BubbleRound else BubbleJoin
+    val bottom = if (last) BubbleRound else BubbleJoin
+    return if (outgoing) {
+        RoundedCornerShape(topStart = BubbleRound, topEnd = top, bottomEnd = bottom, bottomStart = BubbleRound)
+    } else {
+        RoundedCornerShape(topStart = top, topEnd = BubbleRound, bottomEnd = BubbleRound, bottomStart = bottom)
+    }
+}
+
+private val BubbleRound = 24.dp
+private val BubbleJoin = 6.dp
