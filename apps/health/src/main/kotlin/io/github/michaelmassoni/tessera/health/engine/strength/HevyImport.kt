@@ -117,6 +117,7 @@ object HevyImport {
         val km = col("distance_km")
         val miles = col("distance_miles")
         val duration = col("duration_seconds")
+        val superset = col("superset_id")
 
         fun List<String>.at(i: Int): String = if (i >= 0) getOrNull(i)?.trim().orEmpty() else ""
 
@@ -192,29 +193,38 @@ object HevyImport {
                     end = time(first.at(end))?.coerceAtLeast(begin) ?: begin,
                     note = first.at(description),
                     exercises =
-                        exercises.map { (name, sets) ->
-                            ExerciseEntry(
-                                exerciseId = exerciseFor(name),
-                                workoutNote = sets.first().at(notes),
-                                sets =
-                                    sets.map { row ->
-                                        WorkSet(
-                                            type =
-                                                when (row.at(setType).lowercase()) {
-                                                    "warmup" -> SetType.Warmup
-                                                    "dropset" -> SetType.Drop
-                                                    "failure" -> SetType.Failure
-                                                    else -> SetType.Normal
-                                                },
-                                            kg = row.number(kg) ?: row.number(lbs)?.let { it * Units.KG_PER_LB },
-                                            reps = row.number(reps)?.toInt(),
-                                            seconds = row.number(duration)?.toInt(),
-                                            km = row.number(km) ?: row.number(miles)?.let { it * KM_PER_MILE },
-                                            done = true,
-                                        )
-                                    },
-                            )
-                        },
+                        Supersets.tidy(
+                            exercises.map { (name, sets) ->
+                                ExerciseEntry(
+                                    exerciseId = exerciseFor(name),
+                                    workoutNote = sets.first().at(notes),
+                                    // Hevy numbers a workout's supersets from 0.
+                                    superset =
+                                        sets
+                                            .first()
+                                            .at(superset)
+                                            .toIntOrNull()
+                                            ?.plus(1),
+                                    sets =
+                                        sets.map { row ->
+                                            WorkSet(
+                                                type =
+                                                    when (row.at(setType).lowercase()) {
+                                                        "warmup" -> SetType.Warmup
+                                                        "dropset" -> SetType.Drop
+                                                        "failure" -> SetType.Failure
+                                                        else -> SetType.Normal
+                                                    },
+                                                kg = row.number(kg) ?: row.number(lbs)?.let { it * Units.KG_PER_LB },
+                                                reps = row.number(reps)?.toInt(),
+                                                seconds = row.number(duration)?.toInt(),
+                                                km = row.number(km) ?: row.number(miles)?.let { it * KM_PER_MILE },
+                                                done = true,
+                                            )
+                                        },
+                                )
+                            },
+                        ),
                 )
             }
         return HevyResult(sessions.sortedByDescending { it.start }, made.values.toList(), names, skipped)

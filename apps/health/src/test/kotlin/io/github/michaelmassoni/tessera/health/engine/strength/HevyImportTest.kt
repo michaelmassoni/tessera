@@ -110,5 +110,15 @@ class HevyImportTest {
         val previous = Previous.sets(result.sessions, "Band_Assisted_Pull-Up")
         assertEquals(30.0, previous[0].kg!!, 0.0)
         assertEquals(10, previous[0].reps)
+        // Supersets come through, as pairs (Hevy numbers them per workout).
+        val grouped =
+            result.sessions.flatMap { s ->
+                s.exercises
+                    .mapNotNull { it.superset }
+                    .groupingBy { it }
+                    .eachCount()
+                    .values
+            }
+        assertTrue(grouped.isNotEmpty() && grouped.all { it >= 2 })
     }
 }

@@ -1,5 +1,6 @@
 package io.github.michaelmassoni.tessera.health.ui.strength
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -39,6 +40,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -50,9 +52,11 @@ import io.github.michaelmassoni.tessera.health.R
 import io.github.michaelmassoni.tessera.health.engine.WeightUnit
 import io.github.michaelmassoni.tessera.health.engine.strength.Exercise
 import io.github.michaelmassoni.tessera.health.engine.strength.ExerciseEntry
+import io.github.michaelmassoni.tessera.health.engine.strength.Previous
 import io.github.michaelmassoni.tessera.health.engine.strength.Routine
 import io.github.michaelmassoni.tessera.health.engine.strength.Routines.update
 import io.github.michaelmassoni.tessera.health.engine.strength.SetType
+import io.github.michaelmassoni.tessera.health.engine.strength.Supersets
 import io.github.michaelmassoni.tessera.health.engine.strength.WorkSet
 import io.github.michaelmassoni.tessera.health.engine.strength.moveBy
 import kotlinx.serialization.json.Json
@@ -80,6 +84,7 @@ internal fun RoutineEditor(
     var picking by rememberSaveable { mutableStateOf(false) }
     var replacing by rememberSaveable { mutableStateOf<Int?>(null) }
     var restFor by rememberSaveable { mutableStateOf<Int?>(null) }
+    var supersetting by rememberSaveable { mutableStateOf<Int?>(null) }
     val unit = state.unit
 
     Scaffold(
@@ -115,17 +120,36 @@ internal fun RoutineEditor(
                     )
                     HorizontalDivider()
                 }
+                val numbers = Supersets.numbers(routine.exercises)
                 itemsIndexed(routine.exercises, key = { i, e -> "$i:${e.exerciseId}" }) { i, entry ->
                     PlanBlock(
                         entry = entry,
                         exercise = state.library.of(entry.exerciseId),
+                        previous = Previous.sets(state.data.sessions, entry.exerciseId),
+                        superset = entry.superset?.let { numbers[it] },
+                        canSuperset = routine.exercises.size > 1,
+                        onSuperset = { supersetting = i },
+                        onLeaveSuperset = { routine = routine.copy(exercises = Supersets.leave(routine.exercises, i)) },
                         unit = unit,
                         first = i == 0,
                         last = i == routine.exercises.lastIndex,
                         onChange = { change -> routine = routine.update(i, change) },
                         onMove = { by -> routine = routine.copy(exercises = routine.exercises.moveBy(i, by)) },
                         onReplace = { replacing = i },
-                        onRemove = { routine = routine.copy(exercises = routine.exercises.filterIndexed { j, _ -> j != i }) },
+                        onRemove = {
+                            routine =
+                                routine.copy(
+                                    exercises =
+                                        Supersets.tidy(
+                                            routine.exercises.filterIndexed {
+                                                j,
+                                                _,
+                                                ->
+                                                j != i
+                                            },
+                                        ),
+                                )
+                        },
                         onRest = { restFor = i },
                     )
                 }
@@ -175,6 +199,18 @@ internal fun RoutineEditor(
             },
         )
     }
+    supersetting?.takeIf { it in routine.exercises.indices }?.let { i ->
+        SupersetSheet(
+            exercises = routine.exercises,
+            index = i,
+            library = state.library,
+            onPick = { other ->
+                supersetting = null
+                routine = routine.copy(exercises = Supersets.join(routine.exercises, i, other))
+            },
+            onDismiss = { supersetting = null },
+        )
+    }
     restFor?.let { i ->
         RestDialog(
             current = routine.exercises.getOrNull(i)?.restSeconds ?: 0,
@@ -193,6 +229,11 @@ private const val DEFAULT_SETS = 3
 private fun PlanBlock(
     entry: ExerciseEntry,
     exercise: Exercise,
+    previous: List<WorkSet>,
+    superset: Int?,
+    canSuperset: Boolean,
+    onSuperset: () -> Unit,
+    onLeaveSuperset: () -> Unit,
     unit: WeightUnit,
     first: Boolean,
     last: Boolean,
@@ -203,12 +244,12 @@ private fun PlanBlock(
     onRest: () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
-    Column(Modifier.padding(top = 16.dp)) {
+    Column(Modifier.padding(top = 12.dp)) {
         Row(Modifier.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            ExercisePhoto(exercise, size = 44.dp)
+            ExercisePhoto(exercise, size = 40.dp)
             Text(
                 exercise.name,
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.weight(1f).padding(start = 12.dp),
             )
@@ -233,6 +274,17 @@ private fun PlanBlock(
                         menu = false
                         onReplace()
                     })
+                    if (superset != null) {
+                        DropdownMenuItem(text = { Text(stringResource(R.string.remove_from_superset)) }, onClick = {
+                            menu = false
+                            onLeaveSuperset()
+                        })
+                    } else if (canSuperset) {
+                        DropdownMenuItem(text = { Text(stringResource(R.string.add_to_superset)) }, onClick = {
+                            menu = false
+                            onSuperset()
+                        })
+                    }
                     DropdownMenuItem(text = { Text(stringResource(R.string.remove_exercise)) }, onClick = {
                         menu = false
                         onRemove()
@@ -240,16 +292,25 @@ private fun PlanBlock(
                 }
             }
         }
-        AssistChip(
-            onClick = onRest,
-            label = { Text(stringResource(R.string.rest_chip, restText(entry.restSeconds))) },
-            leadingIcon = { Icon(painterResource(DesignR.drawable.ic_timer), contentDescription = null, modifier = Modifier.size(18.dp)) },
-            modifier =
-                Modifier
-                    .padding(
-                        horizontal = 16.dp,
-                    ).semanticsLabel(stringResource(R.string.rest_for, exercise.name, restText(entry.restSeconds))),
-        )
+        Row(
+            Modifier.padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (superset != null) SupersetLabel(superset)
+            AssistChip(
+                onClick = onRest,
+                label = { Text(stringResource(R.string.rest_chip, restText(entry.restSeconds))) },
+                leadingIcon = {
+                    Icon(
+                        painterResource(DesignR.drawable.ic_timer),
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                },
+                modifier = Modifier.semanticsLabel(stringResource(R.string.rest_for, exercise.name, restText(entry.restSeconds))),
+            )
+        }
         TesseraTextField(
             value = entry.note,
             onValueChange = { text -> onChange { it.copy(note = text) } },
@@ -265,8 +326,8 @@ private fun PlanBlock(
         val style = MaterialTheme.typography.labelMedium
         val color = MaterialTheme.colorScheme.onSurfaceVariant
         Row(
-            Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 2.dp),
+            horizontalArrangement = Arrangement.spacedBy(COLUMN_GAP),
         ) {
             Text(
                 stringResource(R.string.col_set),
@@ -288,6 +349,7 @@ private fun PlanBlock(
                 number = number,
                 position = j + 1,
                 set = set,
+                hint = previous.getOrNull(j),
                 unit = unit,
                 onChange = { next -> onChange { e -> e.copy(sets = e.sets.mapIndexed { k, s -> if (k == j) next else s }) } },
                 onRemove = { onChange { e -> e.copy(sets = e.sets.filterIndexed { k, _ -> k != j }) } },
@@ -305,9 +367,8 @@ private fun PlanBlock(
                     .fillMaxWidth()
                     .padding(
                         horizontal = 16.dp,
-                        vertical = 8.dp,
-                    ).height(48.dp)
-                    .semanticsLabel(stringResource(R.string.add_set_to, exercise.name)),
+                        vertical = 4.dp,
+                    ).semanticsLabel(stringResource(R.string.add_set_to, exercise.name)),
         ) {
             Icon(painterResource(DesignR.drawable.ic_add), contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
@@ -322,24 +383,28 @@ private fun PlanSetRow(
     number: Int,
     position: Int,
     set: WorkSet,
+    hint: WorkSet?,
     unit: WeightUnit,
     onChange: (WorkSet) -> Unit,
     onRemove: () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(COLUMN_GAP),
     ) {
         Box {
             Surface(
                 onClick = { menu = true },
                 shape = MaterialTheme.shapes.medium,
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                color = Color.Transparent,
                 modifier = Modifier.size(SET_WIDTH).semanticsLabel(stringResource(R.string.set_options, exercise.name, position)),
             ) {
-                Box(contentAlignment = Alignment.Center) {
+                Box(
+                    Modifier.padding(4.dp).background(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.shapes.medium),
+                    contentAlignment = Alignment.Center,
+                ) {
                     Text(
                         setTypeLetter(set.type) ?: number.toString(),
                         style = MaterialTheme.typography.titleMedium,
@@ -366,7 +431,7 @@ private fun PlanSetRow(
         fields(exercise.kind).forEach { field ->
             SetField(
                 value = field.text(set, unit),
-                hint = "",
+                hint = field.text(hint, unit),
                 label = fieldLabel(field, exercise.name, position),
                 keyboard =
                     if (field ==

@@ -91,8 +91,8 @@ private val routines =
             "Push day",
             listOf(
                 ExerciseEntry(BENCH, listOf(WorkSet(type = SetType.Warmup)) + List(3) { WorkSet(kg = 50.0, reps = 12) }, restSeconds = 120),
-                ExerciseEntry(PRESS, List(3) { WorkSet() }, restSeconds = 90),
-                ExerciseEntry(RAISE, List(2) { WorkSet() }, restSeconds = 60),
+                ExerciseEntry(PRESS, List(3) { WorkSet() }, restSeconds = 90, superset = 1),
+                ExerciseEntry(RAISE, List(2) { WorkSet() }, restSeconds = 60, superset = 1),
             ),
         ),
     )
@@ -113,7 +113,8 @@ private val active =
                     restSeconds = 120,
                     note = "Pause at the bottom",
                 ),
-                ExerciseEntry(PRESS, List(3) { WorkSet() }, restSeconds = 90),
+                ExerciseEntry(PRESS, List(3) { WorkSet() }, restSeconds = 90, superset = 1),
+                ExerciseEntry(RAISE, List(3) { WorkSet() }, restSeconds = 60, superset = 1),
             ),
         restUntil = PREVIEW_NOW + 75_000,
         restTotal = 120,

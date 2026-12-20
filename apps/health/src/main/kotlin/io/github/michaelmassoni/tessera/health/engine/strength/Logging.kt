@@ -113,7 +113,16 @@ object Logging {
             )
         }
 
-    fun ActiveSession.removeExercise(exercise: Int): ActiveSession = copy(exercises = exercises.filterIndexed { i, _ -> i != exercise })
+    fun ActiveSession.removeExercise(exercise: Int): ActiveSession =
+        copy(
+            exercises =
+                Supersets.tidy(
+                    exercises.filterIndexed { i, _ ->
+                        i !=
+                            exercise
+                    },
+                ),
+        )
 
     fun ActiveSession.moveExercise(
         exercise: Int,
@@ -143,7 +152,9 @@ object Logging {
         if (!filled.filled(kind)) return null
         val next = setSet(exercise, set, filled)
         val nextIsDrop = entry.sets.getOrNull(set + 1)?.type == SetType.Drop
-        return if (entry.restSeconds > 0 && !nextIsDrop) next.rest(entry.restSeconds, now) else next
+        // In a superset the rest comes after the round, not between its exercises.
+        val rests = entry.restSeconds > 0 && !nextIsDrop && Supersets.endsRound(exercises, exercise, set)
+        return if (rests) next.rest(entry.restSeconds, now) else next
     }
 
     fun ActiveSession.rest(
@@ -166,14 +177,8 @@ object Logging {
     fun ActiveSession.untickedWithValues(): Int =
         exercises.sumOf { e -> e.sets.count { !it.done && (it.kg != null || it.reps != null || it.seconds != null || it.km != null) } }
 
-    /** The set to do next: the first unticked one, in exercise order, as (exercise, set); null when all are ticked. */
-    fun ActiveSession.current(): Pair<Int, Int>? =
-        exercises.withIndex().firstNotNullOfOrNull { (i, e) ->
-            e.sets
-                .indexOfFirst { !it.done }
-                .takeIf { it >= 0 }
-                ?.let { i to it }
-        }
+    /** The set to do next: the first unticked one in the order they're done (supersets in rounds), as (exercise, set); null when all are ticked. */
+    fun ActiveSession.current(): Pair<Int, Int>? = Supersets.order(exercises).firstOrNull { (i, j) -> !exercises[i].sets[j].done }
 
     fun ActiveSession.doneSets(): Int = exercises.sumOf { e -> e.sets.count { it.done } }
 
@@ -192,19 +197,22 @@ object Logging {
             note = note,
             routineId = routineId,
             exercises =
-                exercises.mapNotNull { e ->
-                    val done = e.sets.filter { it.done }
-                    if (done.isEmpty()) {
-                        null
-                    } else {
-                        ExerciseEntry(
-                            exerciseId = e.exerciseId,
-                            sets = done,
-                            restSeconds = e.restSeconds,
-                            workoutNote = e.workoutNote,
-                        )
-                    }
-                },
+                Supersets.tidy(
+                    exercises.mapNotNull { e ->
+                        val done = e.sets.filter { it.done }
+                        if (done.isEmpty()) {
+                            null
+                        } else {
+                            ExerciseEntry(
+                                exerciseId = e.exerciseId,
+                                sets = done,
+                                restSeconds = e.restSeconds,
+                                workoutNote = e.workoutNote,
+                                superset = e.superset,
+                            )
+                        }
+                    },
+                ),
         )
 
     /** A finished workout opened for editing: no timer, and every set stays ticked. */
@@ -220,8 +228,8 @@ object Routines {
         routine: Routine,
         active: ActiveSession,
     ): Boolean =
-        routine.exercises.map { Triple(it.exerciseId, it.sets.size, it.restSeconds) } !=
-            active.exercises.map { Triple(it.exerciseId, it.sets.size, it.restSeconds) }
+        routine.exercises.map { listOf(it.exerciseId, it.sets.size, it.restSeconds, it.superset) } !=
+            active.exercises.map { listOf(it.exerciseId, it.sets.size, it.restSeconds, it.superset) }
 
     /**
      * [routine] made from the workout [active]: its exercises (one skipped stays; one removed goes), sets and
@@ -245,6 +253,7 @@ object Routines {
                             },
                         restSeconds = e.restSeconds,
                         note = old[e.exerciseId]?.note ?: e.note,
+                        superset = e.superset,
                     )
                 },
         )

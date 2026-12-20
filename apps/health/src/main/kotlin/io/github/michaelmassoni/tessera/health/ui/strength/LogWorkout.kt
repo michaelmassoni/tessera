@@ -5,7 +5,10 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,9 +26,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
@@ -52,10 +60,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -95,12 +107,14 @@ import io.github.michaelmassoni.tessera.health.engine.strength.Previous
 import io.github.michaelmassoni.tessera.health.engine.strength.Record
 import io.github.michaelmassoni.tessera.health.engine.strength.Records
 import io.github.michaelmassoni.tessera.health.engine.strength.SetType
+import io.github.michaelmassoni.tessera.health.engine.strength.Supersets
 import io.github.michaelmassoni.tessera.health.engine.strength.Weights
 import io.github.michaelmassoni.tessera.health.engine.strength.WorkSet
 import io.github.michaelmassoni.tessera.health.ui.Tone
 import io.github.michaelmassoni.tessera.health.ui.clock
 import io.github.michaelmassoni.tessera.health.ui.colors
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.drop
 import io.github.michaelmassoni.tessera.core.design.R as DesignR
 
 /** A record banner: the exercise and what it broke. */
@@ -138,6 +152,7 @@ internal fun LogWorkout(
     }
     var picking by rememberSaveable { mutableStateOf(false) }
     var replacing by rememberSaveable { mutableStateOf<Int?>(null) }
+    var supersetting by rememberSaveable { mutableStateOf<Int?>(null) }
     var restFor by rememberSaveable { mutableStateOf<Int?>(null) }
     var manualRest by rememberSaveable { mutableStateOf(false) }
     var discarding by rememberSaveable { mutableStateOf(false) }
@@ -262,6 +277,7 @@ internal fun LogWorkout(
                             }
                         }
                     }
+                    val numbers = Supersets.numbers(session.exercises)
                     itemsIndexed(session.exercises, key = { i, e -> "$i:${e.exerciseId}" }) { i, entry ->
                         val exercise = library.of(entry.exerciseId)
                         ExerciseBlock(
@@ -273,6 +289,10 @@ internal fun LogWorkout(
                             editing = editing,
                             first = i == 0,
                             last = i == session.exercises.lastIndex,
+                            superset = entry.superset?.let { numbers[it] },
+                            canSuperset = session.exercises.size > 1,
+                            onSuperset = { supersetting = i },
+                            onLeaveSuperset = { onChange(session.copy(exercises = Supersets.leave(session.exercises, i))) },
                             onChange = { change -> onChange(session.update(i, change)) },
                             onSet = { j, set -> onChange(session.setSet(i, j, set)) },
                             onTick = { j, hint ->
@@ -319,6 +339,18 @@ internal fun LogWorkout(
         }
     }
 
+    supersetting?.takeIf { it in session.exercises.indices }?.let { i ->
+        SupersetSheet(
+            exercises = session.exercises,
+            index = i,
+            library = library,
+            onPick = { other ->
+                supersetting = null
+                onChange(session.copy(exercises = Supersets.join(session.exercises, i, other)))
+            },
+            onDismiss = { supersetting = null },
+        )
+    }
     if (picking || replacing != null) {
         ExercisePickerDialog(
             state = state,
@@ -390,7 +422,7 @@ private fun Stats(
     sets: Int,
     unit: WeightUnit,
 ) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
         if (duration != null) {
             Stat(stringResource(R.string.duration), durationText(duration), Modifier.weight(1f), highlight = true)
         }
@@ -410,7 +442,7 @@ internal fun Stat(
         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(
             value,
-            style = MaterialTheme.typography.titleLarge,
+            style = MaterialTheme.typography.titleMedium,
             color = if (highlight) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
         )
     }
@@ -427,6 +459,10 @@ private fun ExerciseBlock(
     editing: Boolean,
     first: Boolean,
     last: Boolean,
+    superset: Int?,
+    canSuperset: Boolean,
+    onSuperset: () -> Unit,
+    onLeaveSuperset: () -> Unit,
     onChange: ((ExerciseEntry) -> ExerciseEntry) -> Unit,
     onSet: (Int, WorkSet) -> Unit,
     onTick: (Int, WorkSet?) -> Unit,
@@ -442,16 +478,16 @@ private fun ExerciseBlock(
     var noting by rememberSaveable { mutableStateOf(entry.workoutNote.isNotEmpty()) }
     val matched = Previous.match(previous, entry.sets)
     val hints = Previous.hints(previous, entry)
-    Column(Modifier.padding(top = 16.dp)) {
+    Column(Modifier.padding(top = 12.dp)) {
         Row(Modifier.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Row(
                 Modifier.weight(1f).heightIn(min = 48.dp).clickable(onClick = onOpen),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                ExercisePhoto(exercise, size = 44.dp)
+                ExercisePhoto(exercise, size = 40.dp)
                 Text(
                     exercise.name,
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.padding(start = 12.dp),
                 )
@@ -477,6 +513,17 @@ private fun ExerciseBlock(
                         menu = false
                         onReplace()
                     })
+                    if (superset != null) {
+                        DropdownMenuItem(text = { Text(stringResource(R.string.remove_from_superset)) }, onClick = {
+                            menu = false
+                            onLeaveSuperset()
+                        })
+                    } else if (canSuperset) {
+                        DropdownMenuItem(text = { Text(stringResource(R.string.add_to_superset)) }, onClick = {
+                            menu = false
+                            onSuperset()
+                        })
+                    }
                     DropdownMenuItem(text = { Text(stringResource(R.string.remove_exercise)) }, onClick = {
                         menu = false
                         onRemove()
@@ -484,7 +531,12 @@ private fun ExerciseBlock(
                 }
             }
         }
-        Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            Modifier.padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (superset != null) SupersetLabel(superset)
             if (!editing) {
                 AssistChip(
                     onClick = onRest,
@@ -521,7 +573,7 @@ private fun ExerciseBlock(
                     contentDescription = stringResource(R.string.routine_note),
                     modifier = Modifier.size(20.dp),
                 )
-                Text(entry.note, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 12.dp))
+                Text(entry.note, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 12.dp))
             }
         }
         if (noting) {
@@ -563,9 +615,8 @@ private fun ExerciseBlock(
                     .fillMaxWidth()
                     .padding(
                         horizontal = 16.dp,
-                        vertical = 8.dp,
-                    ).height(48.dp)
-                    .semanticsLabel(stringResource(R.string.add_set_to, exercise.name)),
+                        vertical = 4.dp,
+                    ).semanticsLabel(stringResource(R.string.add_set_to, exercise.name)),
         ) {
             Icon(painterResource(DesignR.drawable.ic_add), contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
@@ -578,7 +629,10 @@ private fun ExerciseBlock(
 internal fun Modifier.semanticsLabel(label: String): Modifier = semantics { contentDescription = label }
 
 internal val SET_WIDTH = 48.dp
-internal val FIELD_WIDTH = 76.dp
+internal val FIELD_WIDTH = 72.dp
+
+// Between a set row's columns: tight, as in Hevy, so more sets fit on screen.
+internal val COLUMN_GAP = 6.dp
 private val CHECK_WIDTH = 48.dp
 
 @Composable
@@ -589,9 +643,9 @@ private fun SetHeader(
     val style = MaterialTheme.typography.labelMedium
     val color = MaterialTheme.colorScheme.onSurfaceVariant
     Row(
-        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
+        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(COLUMN_GAP),
     ) {
         Text(
             stringResource(R.string.col_set),
@@ -703,18 +757,25 @@ private fun SetRow(
         Modifier
             .fillMaxWidth()
             .background(if (set.done) tone.container else MaterialTheme.colorScheme.surface)
-            .padding(horizontal = 16.dp, vertical = 4.dp),
+            .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(COLUMN_GAP),
     ) {
         Box {
+            // 48 dp to touch, drawn at 40 dp.
             Surface(
                 onClick = { menu = true },
                 shape = MaterialTheme.shapes.medium,
-                color = if (set.done) tone.container else MaterialTheme.colorScheme.surfaceContainerHigh,
+                color = Color.Transparent,
                 modifier = Modifier.size(SET_WIDTH).semanticsLabel(stringResource(R.string.set_options, name, position)),
             ) {
-                Box(contentAlignment = Alignment.Center) {
+                Box(
+                    Modifier.padding(4.dp).background(
+                        if (set.done) tone.container else MaterialTheme.colorScheme.surfaceContainerHigh,
+                        MaterialTheme.shapes.medium,
+                    ),
+                    contentAlignment = Alignment.Center,
+                ) {
                     val letter = setTypeLetter(set.type)
                     when {
                         records.isNotEmpty() -> {
@@ -791,7 +852,7 @@ private fun SetRow(
                         } else {
                             Modifier
                         },
-                    ).padding(top = 12.dp),
+                    ).wrapContentHeight(Alignment.CenterVertically),
         )
         fields(kind).forEach { field ->
             SetField(
@@ -822,7 +883,6 @@ private fun SetRow(
                     checkedContainerColor = tone.accent,
                     checkedContentColor = MaterialTheme.colorScheme.onPrimary,
                 ),
-            modifier = Modifier.size(CHECK_WIDTH),
         ) {
             Icon(painterResource(DesignR.drawable.ic_check), stringResource(R.string.set_done, name, position))
         }
@@ -856,26 +916,57 @@ internal fun SetField(
     onValue: (String) -> Unit,
     done: Boolean,
 ) {
-    var text by remember { mutableStateOf(value) }
+    val state = rememberTextFieldState(value)
+    val report by rememberUpdatedState(onValue)
     // A value changed from outside (ticked with the hint, copied from Previous) shows in the field.
-    LaunchedEffect(value) { if (text.trim().replace(',', '.') != value) text = value }
-    TesseraTextField(
-        value = text,
-        onValueChange = {
-            text = it
-            onValue(it)
-        },
-        placeholder = {
-            Text(hint, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-        },
-        textStyle =
-            MaterialTheme.typography.bodyLarge.copy(
-                textAlign = TextAlign.Center,
-                fontWeight = if (done) FontWeight.Bold else FontWeight.Normal,
-            ),
+    LaunchedEffect(value) {
+        if (state.text
+                .toString()
+                .trim()
+                .replace(',', '.') != value
+        ) {
+            state.setTextAndPlaceCursorAtEnd(value)
+        }
+    }
+    LaunchedEffect(state) { snapshotFlow { state.text.toString() }.drop(1).collect { report(it) } }
+    // A table cell, not a form field: an outlined box drawn at 40 dp (TesseraTextField's minimum is
+    // 56) inside a 48 dp touch area, so a row is as tight as Hevy's.
+    val interaction = remember { MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
+    val colors = MaterialTheme.colorScheme
+    val style =
+        MaterialTheme.typography.bodyLarge.copy(
+            textAlign = TextAlign.Center,
+            fontWeight = if (done) FontWeight.Bold else FontWeight.Normal,
+            color = colors.onSurface,
+        )
+    BasicTextField(
+        state = state,
+        textStyle = style,
         keyboardOptions = KeyboardOptions(keyboardType = keyboard),
-        singleLine = true,
-        modifier = Modifier.width(FIELD_WIDTH).semanticsLabel(label),
+        lineLimits = TextFieldLineLimits.SingleLine,
+        interactionSource = interaction,
+        cursorBrush = SolidColor(colors.primary),
+        modifier = Modifier.width(FIELD_WIDTH).height(48.dp).semanticsLabel(label),
+        decorator = { inner ->
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .padding(vertical = 4.dp)
+                    .border(if (focused) 2.dp else 1.dp, if (focused) colors.primary else colors.outline, MaterialTheme.shapes.medium)
+                    .padding(horizontal = 4.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (state.text.isEmpty()) {
+                    Text(
+                        hint,
+                        style = style.copy(color = colors.onSurfaceVariant),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                inner()
+            }
+        },
     )
 }
 

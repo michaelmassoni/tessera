@@ -56,6 +56,7 @@ import io.github.michaelmassoni.tessera.health.engine.strength.RecordType
 import io.github.michaelmassoni.tessera.health.engine.strength.Records
 import io.github.michaelmassoni.tessera.health.engine.strength.Session
 import io.github.michaelmassoni.tessera.health.engine.strength.SetType
+import io.github.michaelmassoni.tessera.health.engine.strength.Supersets
 import io.github.michaelmassoni.tessera.health.engine.strength.Weights
 import io.github.michaelmassoni.tessera.health.ui.Chart
 import io.github.michaelmassoni.tessera.health.ui.ChartStyle
@@ -235,11 +236,12 @@ internal fun SessionScreen(
                     }
                     HorizontalDivider()
                 }
+                val numbers = Supersets.numbers(session.exercises)
                 items(session.exercises.withIndex().toList(), key = { it.index }) { (_, entry) ->
                     val exercise = state.library.of(entry.exerciseId)
                     val kind = exercise.kind
                     val live = Records.live(Records.bests(history, entry.exerciseId, kind), entry.sets, kind)
-                    EntrySets(entry, exercise, live, state.unit) { onOpenExercise(entry.exerciseId) }
+                    EntrySets(entry, exercise, live, state.unit, entry.superset?.let { numbers[it] }) { onOpenExercise(entry.exerciseId) }
                 }
             }
         }
@@ -267,6 +269,7 @@ private fun EntrySets(
     exercise: Exercise,
     records: List<List<Record>>,
     unit: WeightUnit,
+    superset: Int?,
     onOpen: () -> Unit,
 ) {
     Column(Modifier.padding(vertical = 12.dp)) {
@@ -282,6 +285,7 @@ private fun EntrySets(
                 modifier = Modifier.padding(start = 12.dp),
             )
         }
+        if (superset != null) SupersetLabel(superset, Modifier.padding(bottom = 4.dp))
         if (entry.workoutNote.isNotBlank()) {
             Text(entry.workoutNote, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 4.dp))
         }

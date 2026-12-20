@@ -280,17 +280,19 @@ Rows become workouts by start time. Exercise titles go through a table of Hevy's
 exercises (renamed to Hevy's name); an unknown title becomes a new exercise, its type from the
 columns it uses. A workout whose start time is already in the history is skipped, so importing
 twice adds nothing. The export has no routines; the result says so ("Imported 18 workouts and 27
-exercises. Routines aren't in Hevy's export"). Superset and RPE columns are read and ignored.
+exercises. Routines aren't in Hevy's export"). Supersets come through (`superset_id`, numbered per workout); RPE is ignored.
 
 ### Live notification
 
 Added 2026-12-20 at the maintainer's request. While a workout is in progress an ongoing notification
-follows it, asking Android 16 to make it a Live Update (status bar chip, top of the lock screen):
+follows it. It looks like Hevy's (changed 2026-12-20 at the maintainer's request): a quiet,
+low-importance notification in the Silent section, not an Android 16 Live Update, whose large card
+and full-width buttons were too heavy.
 
-- **Strength:** the current exercise (the first unticked set, in order) as the title, and "Set 2 of 4
-  · 50 kg × 12" (the set's values or hints), with the workout's time ticking and the workout's name.
-  **Done** ticks that set as the app would, starting the rest. During a rest: "Rest" with the
-  countdown, "Next: Bench Press · Set 3 of 4", **+15 s** and **Skip rest**. When every set is ticked:
+- **Strength:** the current exercise (the first unticked set, in the order they're done, supersets in
+  rounds) as the title, "Set 2/4 · 50 kg × 12 reps" (the set's values or hints), and the exercise's
+  photo, round. **Complete set** ticks that set as the app would, starting the rest. During a rest:
+  "Rest" with the countdown, "Next: Bench Press · Set 3/4 · …", **+15 s** and **Skip rest**. When every set is ticked:
   "All sets done".
 - **Timed:** the type and its time, with **Pause** or **Resume**.
 
@@ -299,10 +301,24 @@ Tapping it opens the workout. It's a plain ongoing notification, updated when th
 short service shows the same notification. After a restart it comes back. The end of a rest is a
 separate notification on its own channel (sound and vibration, gone after 15 s).
 
+### Supersets
+
+Added 2026-12-20 at the maintainer's request, as in Hevy. An exercise's ⋮ menu (in a workout or the
+routine editor) has **Add to superset**, which opens a sheet: "Superset Bench Press with…" and the
+other exercises, those already in a superset marked with its colour and name. Picking one puts both
+in a superset (joining the other's, if it has one). **Remove from superset** takes it out; a superset
+left with one exercise ends, as it does when an exercise is removed or dropped at Finish.
+
+Each exercise in a superset shows "Superset 1" (2, 3…) beside its chips, in a theme colour per
+superset (tertiary, secondary, primary in turn). Its sets are done in rounds: set 1 of each, then set
+2 of each; the current set (the notification's) follows that order, and the rest timer starts after
+the round's last exercise, not between them. Supersets are kept in routines ("Update routine?" counts
+a change), finished workouts and their pages, and come in from Hevy.
+
 **Settings > Workouts**: Weight unit (kg or lb; the file stores kg), Default rest time for new
 exercises (Off), Record sound (on), Import from Hevy.
 
-Later: supersets, routine folders, warm-up and plate calculators, RPE, and an export of workouts in
+Later: routine folders, warm-up and plate calculators, RPE, and an export of workouts in
 Hevy's CSV format.
 
 Charts are drawn with Compose `Canvas`, as Weather's are. They don't move into a shared `core:chart`
@@ -367,7 +383,6 @@ them itself (Settings > Data sources > Health Connect).
   strength workout starts.
 - `FOREGROUND_SERVICE`: the rest timer's short service (type `shortService`, which needs no other
   permission), only during a rest (Strength workouts).
-- `POST_PROMOTED_NOTIFICATIONS`: the live workout notification may become a Live Update (Android 16).
 - `RECEIVE_BOOT_COMPLETED`, to read the step counter after a reboot and reschedule reminders.
 - **No `INTERNET`.** Nothing in Health uses the network. (WorkManager adds `WAKE_LOCK`,
   `ACCESS_NETWORK_STATE` and `FOREGROUND_SERVICE` to the merged manifest for its own scheduling.)
