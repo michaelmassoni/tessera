@@ -8,6 +8,7 @@ import io.github.michaelmassoni.tessera.core.design.TesseraTheme
 import io.github.michaelmassoni.tessera.messages.engine.Attachment
 import io.github.michaelmassoni.tessera.messages.engine.Conversation
 import io.github.michaelmassoni.tessera.messages.engine.Message
+import io.github.michaelmassoni.tessera.messages.engine.Reaction
 import io.github.michaelmassoni.tessera.messages.engine.ScheduledMessage
 
 private const val T = 1_795_089_600_000L
@@ -114,7 +115,7 @@ private fun ThreadPreview() {
     val messages =
         listOf(
             Message("1", "Are we still on for dinner?", T - 7_400_000, outgoing = false),
-            Message("2", "Yes! Booked for seven.", T - 600_000, outgoing = true),
+            Message("2", "Yes! Booked for seven.", T - 600_000, outgoing = true).copy(reactions = listOf(Reaction("❤️", null, "7"))),
             Message("3", "The place on Smith Street", T - 590_000, outgoing = true),
             Message("4", "Perfect", T - 520_000, outgoing = false),
             Message("5", "I'll be a few minutes late, the tram's slow", T - 510_000, outgoing = false),
@@ -148,7 +149,9 @@ private fun GroupPreview() {
     val messages =
         listOf(
             Message("1", "Who's bringing dessert?", T - 900_000, outgoing = false, sender = "+61 412 345 678"),
-            Message("2", "I can do a pavlova", T - 800_000, outgoing = false, sender = "0298765432"),
+            Message("2", "I can do a pavlova", T - 800_000, outgoing = false, sender = "0298765432").copy(
+                reactions = listOf(Reaction("😂", "+61 412 345 678", "6"), Reaction("😂", "0400111222", "7"), Reaction("❤️", null, "8")),
+            ),
             Message("3", "Sounds good", T - 790_000, outgoing = false, sender = "0298765432"),
             Message("4", "", T - 600_000, outgoing = false, sender = "0400111222", downloadable = true),
             Message("5", "Perfect, see you all there", T - 500_000, outgoing = true),
