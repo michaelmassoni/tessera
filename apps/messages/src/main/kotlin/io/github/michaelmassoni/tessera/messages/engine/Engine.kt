@@ -27,6 +27,8 @@ data class Message(
      * the bubble shown while it was sending, so it doesn't disappear and reappear.
      */
     val key: String = id,
+    /** iPhone reactions folded into this message ([Reactions.fold]); an empty emoji is one taken away. */
+    val reactions: List<Reaction> = emptyList(),
 )
 
 /** A media part of an MMS: a content URI and its MIME type. */

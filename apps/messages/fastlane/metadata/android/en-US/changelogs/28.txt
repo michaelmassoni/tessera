@@ -1,0 +1,1 @@
+Reactions from iPhones now show as emoji on the message they react to, instead of texts like “Loved …”. You can turn this off in Settings > Conversations.

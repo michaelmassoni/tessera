@@ -9,6 +9,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -80,6 +81,7 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
@@ -90,6 +92,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -111,6 +115,7 @@ import io.github.michaelmassoni.tessera.messages.engine.Grouping
 import io.github.michaelmassoni.tessera.messages.engine.Message
 import io.github.michaelmassoni.tessera.messages.engine.MessageLink
 import io.github.michaelmassoni.tessera.messages.engine.MessageLinks
+import io.github.michaelmassoni.tessera.messages.engine.Reactions
 import io.github.michaelmassoni.tessera.messages.engine.Row
 import io.github.michaelmassoni.tessera.messages.engine.SmsLength
 import kotlinx.coroutines.launch
@@ -373,7 +378,9 @@ internal fun ConversationScreen(
                 confirm = stringResource(R.string.delete),
                 onDismiss = { dialog = null },
             ) {
-                actions.deleteMessages(selected)
+                // A message's reactions came as texts of their own: they go with it.
+                val reactionIds = thread.messages.filter { it.id in selected }.flatMap { m -> m.reactions.map { it.messageId } }
+                actions.deleteMessages(selected + reactionIds)
                 selected = emptySet()
             }
         }
@@ -577,6 +584,8 @@ private fun Bubble(
                 }
             }
         }
+        val reactions = remember(m.reactions) { Reactions.summary(m.reactions) }
+        if (reactions.isNotEmpty()) ReactionChip(reactions)
         // Times are in the headers; a message's own shows when tapped. Trouble and delivery always show.
         val delivered = m.delivered && newestOut
         if (showTime || m.failed || m.pending || delivered) {
@@ -595,6 +604,35 @@ private fun Bubble(
         }
     }
 }
+
+/** The reactions on a message, in a pill that tucks under the bubble's bottom edge. */
+@Composable
+private fun ReactionChip(reactions: List<Pair<String, Int>>) {
+    val text = reactions.joinToString(" ") { (emoji, count) -> if (count > 1) "$emoji $count" else emoji }
+    val description = stringResource(R.string.reactions_description, text)
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+        shape = CircleShape,
+        border = BorderStroke(2.dp, MaterialTheme.colorScheme.surface),
+        modifier =
+            Modifier
+                .padding(horizontal = 10.dp)
+                // Overlap the bubble by a few dp without leaving the same gap below.
+                .layout { measurable, constraints ->
+                    val placeable = measurable.measure(constraints)
+                    val overlap = REACTION_OVERLAP.roundToPx()
+                    layout(placeable.width, placeable.height - overlap) { placeable.place(0, -overlap) }
+                }.clearAndSetSemantics { contentDescription = description },
+    ) {
+        Text(
+            text,
+            style = MaterialTheme.typography.labelLarge,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+        )
+    }
+}
+
+private val REACTION_OVERLAP = 6.dp
 
 @Composable
 private fun AttachmentView(

@@ -13,6 +13,7 @@ import io.github.michaelmassoni.tessera.messages.engine.Addresses
 import io.github.michaelmassoni.tessera.messages.engine.Attachment
 import io.github.michaelmassoni.tessera.messages.engine.Conversation
 import io.github.michaelmassoni.tessera.messages.engine.Message
+import io.github.michaelmassoni.tessera.messages.engine.Reactions
 
 /**
  * Reads the system SMS/MMS database and sends messages. As the default SMS app, Messages records
@@ -98,7 +99,8 @@ class MessagesRepository(
                 }.let(messages::addAll)
         }
         val sorted = messages.sortedBy { it.date }
-        return if (limit == null) sorted else sorted.takeLast(limit)
+        val shown = if (limit == null) sorted else sorted.takeLast(limit)
+        return if (MessagesPrefs(context).iphoneReactions) Reactions.fold(shown) else shown
     }
 
     /** Unread received messages in [thread], oldest first, for its notification. */

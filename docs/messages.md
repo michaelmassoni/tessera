@@ -247,3 +247,26 @@ mode as everywhere else):
   - Then Pin and Archive, and Block and Delete conversation. Block and Delete need the default
     SMS app, as in the list.
   - Left out: video calling (SMS has none), searching within a conversation, and the chat theme.
+
+## iPhone reactions (1.3)
+
+An iPhone that can't use RCS or iMessage with us sends a tapback as a plain text: `Loved “See you
+at seven!”`. Messages shows it the way Google's app does, as an emoji on the message it reacts to.
+Receive-only: reacting from Tessera would only send another text like this one, so it's left out.
+
+- **Recognised** (`Reactions.parse`, unit tested), English only for now: Loved ❤️, Liked 👍,
+  Disliked 👎, Laughed at 😂, Emphasized ‼️, Questioned ❓, `Reacted 😀 to “…”`, each to a quoted
+  text or to "an image". Their removals ("Removed a heart from “…”", "Removed 😀 from “…”") take
+  the reaction away again. Curly or straight quotes; a quote ending in "…" matches by its start.
+- **Matched** (`Reactions.fold`) to the newest earlier message in the conversation with that text
+  (or, for "an image", with a picture), from either side. Only received texts are read as
+  reactions, never your own.
+- **Shown** as a small chip under the bubble's corner, one emoji per kind with a count when more
+  than one person reacted the same way in a group. TalkBack reads "Reactions: ❤️".
+- A reaction that matches nothing (its message deleted, or older than what's loaded) stays a
+  normal text, so nothing is hidden. Deleting a message deletes its reactions too.
+- Notifications and the list's preview keep the text as it came ("Alex: Loved “…”"), which
+  already reads well.
+- **Setting:** Settings > Conversations > Show iPhone reactions as emoji, on by default. Off shows
+  the texts as they arrived. The SMS themselves are never changed.
+- Not yet: other languages (iOS writes the text in the sender's language), and reacting.

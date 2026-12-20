@@ -28,6 +28,7 @@ class SettingsActivity : TesseraSettingsActivity() {
     override fun categories(): List<SettingsCategory> {
         val prefs = remember { MessagesPrefs(this) }
         var reports by remember { mutableStateOf(prefs.deliveryReports) }
+        var reactions by remember { mutableStateOf(prefs.iphoneReactions) }
         return listOf(
             SettingsCategory(
                 key = "sending",
@@ -43,6 +44,22 @@ class SettingsActivity : TesseraSettingsActivity() {
                         reports = it
                     },
                     summary = stringResource(R.string.settings_delivery_reports_summary),
+                )
+            },
+            SettingsCategory(
+                key = "conversations",
+                title = stringResource(R.string.settings_conversations),
+                icon = DesignR.drawable.ic_chat,
+                summary = stringResource(R.string.settings_iphone_reactions),
+            ) {
+                SwitchSetting(
+                    title = stringResource(R.string.settings_iphone_reactions),
+                    checked = reactions,
+                    onCheckedChange = {
+                        prefs.iphoneReactions = it
+                        reactions = it
+                    },
+                    summary = stringResource(R.string.settings_iphone_reactions_summary),
                 )
             },
         )

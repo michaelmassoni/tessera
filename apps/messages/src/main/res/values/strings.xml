@@ -122,6 +122,11 @@
     <string name="settings_sending">Sending</string>
     <string name="settings_delivery_reports">Delivery reports</string>
     <string name="settings_delivery_reports_summary">Show when a text reaches the other phone (texts only)</string>
+    <!-- iPhone reactions (docs/messages.md). -->
+    <string name="settings_conversations">Conversations</string>
+    <string name="settings_iphone_reactions">Show iPhone reactions as emoji</string>
+    <string name="settings_iphone_reactions_summary">Shows texts like “Loved …” from an iPhone as a reaction on the message</string>
+    <string name="reactions_description">Reactions: %1$s</string>
     <string name="more_options">More options</string>
     <string name="time_now">Now</string>
     <plurals name="time_minutes">
