@@ -56,7 +56,7 @@ class MessagesRepository(
                         Conversation(
                             threadId = c.getLong(0),
                             addresses = ids.mapNotNull(::address),
-                            snippet = c.getString(3).orEmpty(),
+                            snippet = c.getString(3).orEmpty().let { context.reactionText(it) ?: it },
                             date = c.getLong(1),
                             unread = c.getInt(4) == 0,
                         )

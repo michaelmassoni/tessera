@@ -266,8 +266,8 @@ Receive-only: reacting from Tessera would only send another text like this one, 
   than one person reacted the same way in a group. TalkBack reads "Reactions: ❤️".
 - A reaction that matches nothing (its message deleted, or older than what's loaded) stays a
   normal text, so nothing is hidden. Deleting a message deletes its reactions too.
-- Notifications and the list's preview keep the text as it came ("Alex: Loved “…”"), which
-  already reads well.
+- Notifications and the list's preview say "Reacted ❤️ to “…”" ("Removed ❤️ from “…”", "Reacted
+  ❤️ to a picture") instead of the text as it came (`reactionText`), when the setting is on.
 - **Setting:** Settings > Conversations > Show iPhone reactions as emoji, on by default. Off shows
   the texts as they arrived. The SMS themselves are never changed.
 - Not yet: other languages (iOS writes the text in the sender's language), and reacting.

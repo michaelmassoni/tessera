@@ -66,7 +66,7 @@ class Notifier(
         val style =
             NotificationCompat.MessagingStyle(me).setGroupConversation(group).also { if (group) it.conversationTitle = title }
         shown.takeLast(MAX_LINES).forEach { m ->
-            val text = m.body.ifEmpty { context.getString(R.string.picture_message) }
+            val text = context.reactionText(m.body) ?: m.body.ifEmpty { context.getString(R.string.picture_message) }
             // A null person is "me" in MessagingStyle.
             style.addMessage(text, m.date, if (m.outgoing) null else person(m.sender ?: addresses.firstOrNull().orEmpty()))
         }
