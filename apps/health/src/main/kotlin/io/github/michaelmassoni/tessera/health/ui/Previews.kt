@@ -1,6 +1,7 @@
 package io.github.michaelmassoni.tessera.health.ui
 
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -9,9 +10,11 @@ import androidx.compose.ui.Modifier
 import io.github.michaelmassoni.tessera.core.design.TesseraPreviews
 import io.github.michaelmassoni.tessera.core.design.TesseraTheme
 import io.github.michaelmassoni.tessera.health.data.Entry
+import io.github.michaelmassoni.tessera.health.engine.ActiveWorkout
 import io.github.michaelmassoni.tessera.health.engine.CheckIn
 import io.github.michaelmassoni.tessera.health.engine.CustomEntry
 import io.github.michaelmassoni.tessera.health.engine.CustomType
+import io.github.michaelmassoni.tessera.health.engine.Dashboard
 import io.github.michaelmassoni.tessera.health.engine.Day
 import io.github.michaelmassoni.tessera.health.engine.Habit
 import io.github.michaelmassoni.tessera.health.engine.HealthData
@@ -21,8 +24,12 @@ import io.github.michaelmassoni.tessera.health.engine.Prefs
 import io.github.michaelmassoni.tessera.health.engine.Reading
 import io.github.michaelmassoni.tessera.health.engine.Schedule
 import io.github.michaelmassoni.tessera.health.engine.Series
+import io.github.michaelmassoni.tessera.health.engine.Span
 import io.github.michaelmassoni.tessera.health.engine.Summaries
+import io.github.michaelmassoni.tessera.health.engine.TileSize
+import io.github.michaelmassoni.tessera.health.engine.TileSpec
 import io.github.michaelmassoni.tessera.health.engine.Units
+import io.github.michaelmassoni.tessera.health.engine.WorkoutType
 import java.time.LocalDate
 import java.time.ZoneOffset
 import kotlin.math.sin
@@ -54,6 +61,12 @@ private val sleepReadings =
         val end = millis(today.minusDays(back), 7)
         val hours = 7 + sin(back.toDouble()) * 0.8
         Reading("s$back", end - (hours * 3_600_000).toLong(), end, OFFSET, hours, clientId = "s$back")
+    }
+
+private val workoutReadings =
+    listOf(0L to WorkoutType.Run, 2L to WorkoutType.Strength, 3L to WorkoutType.Walk, 6L to WorkoutType.Run).map { (back, type) ->
+        val start = millis(today.minusDays(back), 7)
+        Reading("x$back", start, start + 2_400_000L, OFFSET, 2_400_000 / 3_600_000.0, clientId = "x$back", workout = type)
     }
 
 private val habits =
@@ -103,7 +116,8 @@ private val sample =
                 Metric.Steps to steps,
                 Metric.Weight to series(weightReadings, Kind.Reading),
                 Metric.BloodPressure to series(pressureReadings, Kind.Reading),
-                Metric.Sleep to series(sleepReadings, Kind.Sleep),
+                Metric.Sleep to series(sleepReadings, Kind.Duration),
+                Metric.Exercise to series(workoutReadings, Kind.Duration),
             ),
     )
 
@@ -136,15 +150,40 @@ private object NoActions : HealthActions {
     override fun countSteps(on: Boolean) = Unit
 
     override fun openSettings() = Unit
+
+    override fun startWorkout(type: WorkoutType) = Unit
+
+    override fun pauseWorkout() = Unit
+
+    override fun resumeWorkout() = Unit
+
+    override fun finishWorkout() = Unit
+
+    override fun discardWorkout() = Unit
+
+    override fun updatePrefs(transform: (Prefs) -> Prefs) = Unit
+
+    // A morning walk and an afternoon's steps.
+    override suspend fun hourly(
+        metric: Metric,
+        date: LocalDate,
+    ): Map<Int, Double> = mapOf(7 to 420.0, 8 to 1850.0, 9 to 310.0, 12 to 760.0, 13 to 540.0, 15 to 980.0, 17 to 1380.0)
 }
 
 @Composable
 private fun App(
     state: HealthState = sample,
     key: String = TODAY,
+    editing: Boolean = false,
 ) {
     TesseraTheme(dynamicColor = false) {
-        HealthApp(state = state, actions = NoActions, snackbar = remember { SnackbarHostState() }, initialKey = key)
+        HealthApp(
+            state = state,
+            actions = NoActions,
+            snackbar = remember { SnackbarHostState() },
+            initialKey = key,
+            initialEditing = editing,
+        )
     }
 }
 
@@ -240,5 +279,88 @@ private fun EntryMoodPreview() {
 private fun AddMorePreview() {
     TesseraTheme(dynamicColor = false) {
         Surface(Modifier.fillMaxSize()) { AddMoreDialog(sample, {}, {}, {}) }
+    }
+}
+
+// Chosen tiles: habits and sleep as rings, weight wide, blood pressure small.
+@TesseraPreviews
+@Composable
+private fun TodayEditedPreview() =
+    App(
+        sample.copy(
+            data =
+                sampleData.copy(
+                    prefs =
+                        sampleData.prefs.copy(
+                            dashboard =
+                                listOf(
+                                    TileSpec(Dashboard.HABITS, TileSize.Ring),
+                                    TileSpec(Metric.Sleep.key, TileSize.Ring),
+                                    TileSpec(Metric.Steps.key, TileSize.Small),
+                                    TileSpec(Metric.Exercise.key, TileSize.Small),
+                                    TileSpec(Metric.Weight.key, TileSize.Wide),
+                                    TileSpec(Metric.BloodPressure.key, TileSize.Small),
+                                ),
+                            hidden = setOf(mood.key),
+                        ),
+                    workout = ActiveWorkout(WorkoutType.Run, millis(today, 9)),
+                ),
+        ),
+    )
+
+@TesseraPreviews
+@Composable
+private fun TodayEditingPreview() = App(editing = true)
+
+@TesseraPreviews
+@Composable
+private fun StepsWeekPreview() {
+    TesseraTheme(dynamicColor = false) {
+        MetricScreen(Metric.Steps.key, sample, {}, {}, { _, _ -> }, { _, _ -> emptyMap() }, initialSpan = Span.Week)
+    }
+}
+
+@TesseraPreviews
+@Composable
+private fun WorkoutsPreview() = App(key = SERIES + Metric.Exercise.key)
+
+@TesseraPreviews
+@Composable
+private fun WorkoutPreview() {
+    TesseraTheme(dynamicColor = false) {
+        val start = millis(today, 9)
+        WorkoutScreen(
+            workout = ActiveWorkout(WorkoutType.Run, start).pause(start + 1_500_000).resume(start + 1_620_000),
+            onBack = {},
+            onPause = {},
+            onResume = {},
+            onFinish = {},
+            onDiscard = {},
+            now = { start + 2_000_000 },
+        )
+    }
+}
+
+@TesseraPreviews
+@Composable
+private fun LogPreview() {
+    TesseraTheme(dynamicColor = false) {
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surfaceContainerLow) { LogList(sample) {} }
+    }
+}
+
+@TesseraPreviews
+@Composable
+private fun StartPreview() {
+    TesseraTheme(dynamicColor = false) {
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surfaceContainerLow) { StartList {} }
+    }
+}
+
+@TesseraPreviews
+@Composable
+private fun EntryWorkoutPreview() {
+    TesseraTheme(dynamicColor = false) {
+        Surface { EntryForm(EntryTarget(Metric.Exercise.key, workoutReadings[1]), sample, {}, {}, { _, _ -> }, {}, now = millis(today, 9)) }
     }
 }

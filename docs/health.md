@@ -74,7 +74,7 @@ counting the same steps twice.
     12 and 13), and a card offering to **count steps with this phone** while that's undecided, the
     phone has a step counter and no other app writes steps.
   - A **workout in progress** card while one runs (see Workouts), to go back to it.
-  - A **Today** heading with an **Edit** tonal button (Edit dashboard, below).
+  - A **Today** heading with an **Edit** tonal button (Editing Today, below).
   - **Tiles**, in the order and sizes the user chose (see Tiles).
   - **Log** and **Start**, two wide tonal buttons. Log opens a sheet: Weight, Blood pressure, Sleep,
     Workout (one done earlier), Other measurement (the other metrics, custom measurements and a new
@@ -82,12 +82,20 @@ counting the same steps twice.
   - **Habits for today**, on a raised surface below, as chips to tick off (a tap adds a check-in; a
     habit done once a day is unticked by a second tap), so the daily action is one tap. "All habits"
     opens the list.
-- **Edit dashboard**: the tiles shown, in order, each with its size (Ring, Small, Wide), move up,
-  move down and Remove; under them the tiles not shown, each with Add. Reordering uses buttons, not
-  dragging, so it works the same with TalkBack. Reset puts back the default.
+- **Editing Today** (changed 2026-12-20 at the maintainer's request: in place, by dragging, not a
+  list): Edit turns Today into its edit mode, with **Done** and **Reset** (the default back) in the
+  heading; Log, Start and the habits step aside. Each tile:
+  - **press and hold, then drag** to move it: the tile under the finger is outlined, and on release
+    the dragged tile takes its place;
+  - a **resize handle** in its corner: drag outward to make it bigger, inward to make it smaller, or
+    tap to go through its sizes (Small, Ring where there's a goal, Wide);
+  - a **remove** badge in the other corner.
+  Under the tiles, **Add tiles**: a chip for each tile not shown. Back or Done leaves edit mode.
+  With TalkBack each tile offers the same as actions (move earlier or later, each size, remove).
 - **Metric**: one metric or custom measurement, laid out like Google Health's detail page.
   - Connected buttons for **D, W, M, 3M, Y**. Day shows hourly bars for totals (steps, distance,
-    calories; read from Health Connect when shown) and the day's readings as points; sleep and
+    calories; read from Health Connect when shown) and the day's readings as points (readings open
+    on Week, totals on Day); sleep and
     workouts start at W. Week is the locale's calendar week, Month the calendar month (a bar a day),
     3M the 13 weeks to the current one (a bar or point a week: its days' average) and Year the
     calendar year (a month each, as before).
@@ -270,7 +278,7 @@ export to test an import with. So 0.1 leaves out what only a watch would fill, a
 - ~~Earlier days and a Day span on Metric~~ (2026-12-20); touching a chart to read a value.
 - Heart rate through the day, sleep stages, respiratory rate, exercise sessions: worth showing once a
   watch writes them.
-- ~~Choosing and ordering Today's tiles~~ (2026-12-20, Edit dashboard).
+- ~~Choosing and ordering Today's tiles~~ (2026-12-20, Editing Today).
 - Imports: Loop Habit Tracker's CSV; Google Fit / Fitbit data from Takeout, once a sample is in hand.
 - Long press on a habit chip for a count or a note.
 - **Cycle tracking:** periods and symptoms, written to Health Connect's menstruation records; its own

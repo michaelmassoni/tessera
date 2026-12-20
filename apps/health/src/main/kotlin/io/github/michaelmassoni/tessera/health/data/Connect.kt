@@ -11,6 +11,8 @@ import androidx.health.connect.client.records.BloodPressureRecord
 import androidx.health.connect.client.records.BodyFatRecord
 import androidx.health.connect.client.records.BodyTemperatureRecord
 import androidx.health.connect.client.records.DistanceRecord
+import androidx.health.connect.client.records.ExerciseSegment
+import androidx.health.connect.client.records.ExerciseSessionRecord
 import androidx.health.connect.client.records.OxygenSaturationRecord
 import androidx.health.connect.client.records.Record
 import androidx.health.connect.client.records.RestingHeartRateRecord
@@ -19,6 +21,7 @@ import androidx.health.connect.client.records.StepsRecord
 import androidx.health.connect.client.records.WeightRecord
 import androidx.health.connect.client.records.metadata.Device
 import androidx.health.connect.client.records.metadata.Metadata
+import androidx.health.connect.client.request.AggregateGroupByDurationRequest
 import androidx.health.connect.client.request.AggregateGroupByPeriodRequest
 import androidx.health.connect.client.request.AggregateRequest
 import androidx.health.connect.client.request.ReadRecordsRequest
@@ -31,10 +34,13 @@ import androidx.health.connect.client.units.Temperature
 import io.github.michaelmassoni.tessera.health.engine.Day
 import io.github.michaelmassoni.tessera.health.engine.Kind
 import io.github.michaelmassoni.tessera.health.engine.Metric
+import io.github.michaelmassoni.tessera.health.engine.Pause
 import io.github.michaelmassoni.tessera.health.engine.Reading
 import io.github.michaelmassoni.tessera.health.engine.Series
 import io.github.michaelmassoni.tessera.health.engine.StepInterval
 import io.github.michaelmassoni.tessera.health.engine.Summaries
+import io.github.michaelmassoni.tessera.health.engine.WorkoutType
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.Period
@@ -56,6 +62,10 @@ data class Entry(
     val second: Double? = null,
     /** Set when editing one of Health's own records: the same record is replaced. */
     val clientId: String? = null,
+    /** A workout's type, and its pauses when timed with Start (which marks it recorded, not entered). */
+    val workout: WorkoutType? = null,
+    val pauses: List<Pause> = emptyList(),
+    val timed: Boolean = false,
 )
 
 /**
@@ -262,6 +272,20 @@ class Connect(
                 at(record.time, record.zoneOffset, record.temperature.inCelsius)
             }
 
+            is ExerciseSessionRecord -> {
+                Reading(
+                    id = meta.id,
+                    start = record.startTime.toEpochMilli(),
+                    end = record.endTime.toEpochMilli(),
+                    offset = (record.endZoneOffset ?: ZoneId.systemDefault().rules.getOffset(record.endTime)).totalSeconds,
+                    value = Summaries.hours(record.startTime.toEpochMilli(), record.endTime.toEpochMilli()) - paused(record),
+                    source = meta.dataOrigin.packageName,
+                    ours = ours,
+                    clientId = meta.clientRecordId,
+                    workout = workoutType(record.exerciseType),
+                )
+            }
+
             is SleepSessionRecord -> {
                 Reading(
                     id = meta.id,
@@ -287,7 +311,16 @@ class Connect(
             val c = client ?: return false
             val id = entry.clientId ?: "${entry.metric.name.lowercase()}-${java.util.UUID.randomUUID()}"
             // A higher version replaces the record with the same client id.
-            val meta = Metadata.manualEntry(clientRecordId = id, clientRecordVersion = System.currentTimeMillis())
+            val meta =
+                if (entry.timed) {
+                    Metadata.activelyRecorded(
+                        Device(type = Device.TYPE_PHONE),
+                        clientRecordId = id,
+                        clientRecordVersion = System.currentTimeMillis(),
+                    )
+                } else {
+                    Metadata.manualEntry(clientRecordId = id, clientRecordVersion = System.currentTimeMillis())
+                }
             val time = entry.time
             val offset = ZoneId.systemDefault().rules.getOffset(time)
             val record: Record =
@@ -347,6 +380,27 @@ class Connect(
                         )
                     }
 
+                    Metric.Exercise -> {
+                        val end = entry.end ?: return false
+                        ExerciseSessionRecord(
+                            startTime = time,
+                            startZoneOffset = offset,
+                            endTime = end,
+                            endZoneOffset = ZoneId.systemDefault().rules.getOffset(end),
+                            metadata = meta,
+                            exerciseType = exerciseType(entry.workout ?: WorkoutType.Other),
+                            segments =
+                                entry.pauses.mapNotNull { p ->
+                                    val pe = p.end ?: return@mapNotNull null
+                                    ExerciseSegment(
+                                        Instant.ofEpochMilli(p.start),
+                                        Instant.ofEpochMilli(pe),
+                                        ExerciseSegment.EXERCISE_SEGMENT_TYPE_PAUSE,
+                                    )
+                                },
+                        )
+                    }
+
                     else -> {
                         return false
                     }
@@ -383,6 +437,49 @@ class Connect(
             true
         }.getOrDefault(false)
 
+    /**
+     * A day of [metric] (a total) as hourly sums, by hour of the day; empty when it can't be read.
+     * Read when the Day span is shown, not with the rest.
+     */
+    suspend fun hourly(
+        metric: Metric,
+        date: LocalDate,
+    ): Map<Int, Double> =
+        runCatching {
+            val c = client ?: return emptyMap()
+            val aggregate =
+                when (metric) {
+                    Metric.Steps -> StepsRecord.COUNT_TOTAL
+                    Metric.Distance -> DistanceRecord.DISTANCE_TOTAL
+                    Metric.ActiveCalories -> ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL
+                    else -> return emptyMap()
+                }
+            c
+                .aggregateGroupByDuration(
+                    AggregateGroupByDurationRequest(
+                        metrics = setOf(aggregate),
+                        timeRangeFilter = TimeRangeFilter.between(date.atStartOfDay(), date.plusDays(1).atStartOfDay()),
+                        timeRangeSlicer = Duration.ofHours(1),
+                    ),
+                ).mapNotNull { group ->
+                    val value =
+                        when (metric) {
+                            Metric.Steps -> group.result[StepsRecord.COUNT_TOTAL]?.toDouble()
+                            Metric.Distance -> group.result[DistanceRecord.DISTANCE_TOTAL]?.inMeters
+                            else -> group.result[ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL]?.inKilocalories
+                        } ?: return@mapNotNull null
+                    group.startTime.atZone(group.zoneOffset).hour to value
+                }.toMap()
+        }.getOrDefault(emptyMap())
+
+    /** Hours a session spent paused, so a workout counts the time moving. */
+    private fun paused(record: ExerciseSessionRecord): Double =
+        record.segments
+            .filter {
+                it.segmentType == ExerciseSegment.EXERCISE_SEGMENT_TYPE_PAUSE ||
+                    it.segmentType == ExerciseSegment.EXERCISE_SEGMENT_TYPE_REST
+            }.sumOf { Summaries.hours(it.startTime.toEpochMilli(), it.endTime.toEpochMilli()) }
+
     /** Health Connect's own settings (data, permissions and its export). */
     fun settingsIntent(): Intent = Intent(HealthConnectClient.ACTION_HEALTH_CONNECT_SETTINGS)
 
@@ -392,6 +489,42 @@ class Connect(
 
         /** A year of readings is far below this; it stops a runaway source filling memory. */
         private const val MAX_RECORDS = 20_000
+
+        fun exerciseType(type: WorkoutType): Int =
+            when (type) {
+                WorkoutType.Walk -> ExerciseSessionRecord.EXERCISE_TYPE_WALKING
+                WorkoutType.Run -> ExerciseSessionRecord.EXERCISE_TYPE_RUNNING
+                WorkoutType.Cycle -> ExerciseSessionRecord.EXERCISE_TYPE_BIKING
+                WorkoutType.Strength -> ExerciseSessionRecord.EXERCISE_TYPE_STRENGTH_TRAINING
+                WorkoutType.Hike -> ExerciseSessionRecord.EXERCISE_TYPE_HIKING
+                WorkoutType.Swim -> ExerciseSessionRecord.EXERCISE_TYPE_SWIMMING_OPEN_WATER
+                WorkoutType.Yoga -> ExerciseSessionRecord.EXERCISE_TYPE_YOGA
+                WorkoutType.Other -> ExerciseSessionRecord.EXERCISE_TYPE_OTHER_WORKOUT
+            }
+
+        /** Health Connect's type as one of Start's; anything else is Other. */
+        fun workoutType(type: Int): WorkoutType =
+            when (type) {
+                ExerciseSessionRecord.EXERCISE_TYPE_WALKING -> WorkoutType.Walk
+
+                ExerciseSessionRecord.EXERCISE_TYPE_RUNNING, ExerciseSessionRecord.EXERCISE_TYPE_RUNNING_TREADMILL -> WorkoutType.Run
+
+                ExerciseSessionRecord.EXERCISE_TYPE_BIKING, ExerciseSessionRecord.EXERCISE_TYPE_BIKING_STATIONARY -> WorkoutType.Cycle
+
+                ExerciseSessionRecord.EXERCISE_TYPE_STRENGTH_TRAINING,
+                ExerciseSessionRecord.EXERCISE_TYPE_WEIGHTLIFTING,
+                -> WorkoutType.Strength
+
+                ExerciseSessionRecord.EXERCISE_TYPE_HIKING -> WorkoutType.Hike
+
+                ExerciseSessionRecord.EXERCISE_TYPE_SWIMMING_OPEN_WATER,
+                ExerciseSessionRecord.EXERCISE_TYPE_SWIMMING_POOL,
+                -> WorkoutType.Swim
+
+                ExerciseSessionRecord.EXERCISE_TYPE_YOGA -> WorkoutType.Yoga
+
+                else -> WorkoutType.Other
+            }
 
         fun type(metric: Metric): KClass<out Record> =
             when (metric) {
@@ -406,6 +539,7 @@ class Connect(
                 Metric.BodyTemperature -> BodyTemperatureRecord::class
                 Metric.Distance -> DistanceRecord::class
                 Metric.ActiveCalories -> ActiveCaloriesBurnedRecord::class
+                Metric.Exercise -> ExerciseSessionRecord::class
             }
     }
 }

@@ -1,14 +1,9 @@
 package io.github.michaelmassoni.tessera.health.ui
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -21,105 +16,111 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
+import io.github.michaelmassoni.tessera.health.engine.Axes
 import io.github.michaelmassoni.tessera.health.engine.Bucket
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
-/** Bars for totals and sleep; a line with points for readings (with a range band, and a second line for diastolic). */
+/** Bars for totals, sleep and workouts; a line with points for readings (with a range band, and a second line for diastolic). */
 enum class ChartStyle { Bars, Line }
 
 /**
- * A chart of [buckets], drawn with the theme's colours. [description] is what TalkBack reads (the
- * period's average and range); the record list under it carries the values as text.
+ * A chart of [buckets] in [color], with value labels on the right ([tick] formats them) and
+ * [labels] under the buckets they name. [description] is what TalkBack reads (the period's average
+ * and range); the record list under it carries the values as text.
  */
 @Composable
 fun Chart(
     buckets: List<Bucket>,
     style: ChartStyle,
     description: String,
+    color: Color,
+    tick: (Double) -> String,
+    labels: Map<Int, String>,
     modifier: Modifier = Modifier,
     /** A goal drawn as a dashed line (steps, sleep). */
     goal: Double? = null,
-    monthly: Boolean = false,
+    rounds: List<Double> = listOf(1.0, 2.0, 2.5, 5.0),
 ) {
-    val primary = MaterialTheme.colorScheme.primary
     val secondary = MaterialTheme.colorScheme.tertiary
     val track = MaterialTheme.colorScheme.surfaceContainerHighest
     val outline = MaterialTheme.colorScheme.outlineVariant
-    Column(modifier) {
-        Canvas(
-            Modifier
-                .fillMaxWidth()
-                .height(180.dp)
-                .semantics { contentDescription = description },
-        ) {
-            val values = buckets.flatMap { listOfNotNull(it.max, it.value, it.second, it.min) } + listOfNotNull(goal)
-            if (values.isEmpty()) return@Canvas
-            val top = values.max()
-            val bottom = if (style == ChartStyle.Bars) 0.0 else values.min()
-            val span = (top - bottom).takeIf { it > 0 } ?: 1.0
-            // Readings get a little room above and below so points aren't on the edge.
-            val lo = if (style == ChartStyle.Line) bottom - span * 0.1 else bottom
-            val hi = top + span * 0.1
+    val textStyle = MaterialTheme.typography.labelSmall.copy(color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val measurer = rememberTextMeasurer()
+    val values = buckets.flatMap { listOfNotNull(it.max, it.value, it.second, it.min) } + listOfNotNull(goal)
+    val axis = Axes.of(values, fromZero = style == ChartStyle.Bars, rounds = rounds)
+    val tickTexts = axis.ticks.map { tick(it) }
+    Canvas(
+        modifier
+            .fillMaxWidth()
+            .height(220.dp)
+            .semantics { contentDescription = description },
+    ) {
+        val measured = tickTexts.map { measurer.measure(it, textStyle) }
+        val gutter = (measured.maxOfOrNull { it.size.width } ?: 0) + 8.dp.toPx()
+        val labelHeight = measurer.measure("0", textStyle).size.height + 6.dp.toPx()
+        val plotWidth = size.width - gutter
+        val plotHeight = size.height - labelHeight
+        val top = 8.dp.toPx()
 
-            fun y(v: Double) = (size.height * (1 - (v - lo) / (hi - lo))).toFloat()
-            val slot = size.width / buckets.size
-            drawLine(outline, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx())
-            when (style) {
-                ChartStyle.Bars -> {
-                    val width = (slot * 0.6f).coerceAtMost(24.dp.toPx())
-                    buckets.forEachIndexed { i, b ->
-                        val x = slot * i + (slot - width) / 2
-                        val v = b.value ?: return@forEachIndexed
-                        val yTop = y(v)
-                        drawRoundRect(
-                            color = primary,
-                            topLeft = Offset(x, yTop),
-                            size = Size(width, size.height - yTop),
-                            cornerRadius = CornerRadius(width / 2, width / 2),
-                        )
-                    }
-                }
+        fun y(v: Double) = (top + (plotHeight - top) * (1 - (v - axis.min) / (axis.max - axis.min))).toFloat()
 
-                ChartStyle.Line -> {
-                    buckets.forEachIndexed { i, b ->
-                        val min = b.min
-                        val max = b.max
-                        if (min != null && max != null && max > min) {
-                            val cx = slot * i + slot / 2
-                            drawLine(track, Offset(cx, y(max)), Offset(cx, y(min)), 6.dp.toPx(), StrokeCap.Round)
-                        }
-                    }
-                    line(buckets, slot, ::y, primary) { it.value }
-                    line(buckets, slot, ::y, secondary) { it.second }
+        // Gridlines and their values on the right.
+        axis.ticks.forEachIndexed { i, t ->
+            val ty = y(t)
+            drawLine(outline, Offset(0f, ty), Offset(plotWidth, ty), if (i == 0) 1.dp.toPx() else 0.5.dp.toPx())
+            val m = measured[i]
+            drawText(m, topLeft = Offset(plotWidth + 8.dp.toPx(), (ty - m.size.height / 2f).coerceIn(0f, size.height - m.size.height)))
+        }
+        if (buckets.isEmpty()) return@Canvas
+        val slot = plotWidth / buckets.size
+        when (style) {
+            ChartStyle.Bars -> {
+                val width = (slot * 0.6f).coerceAtMost(24.dp.toPx())
+                buckets.forEachIndexed { i, b ->
+                    val x = slot * i + (slot - width) / 2
+                    val v = b.value ?: return@forEachIndexed
+                    val yTop = y(v)
+                    drawRoundRect(
+                        color = color,
+                        topLeft = Offset(x, yTop),
+                        size = Size(width, plotHeight - yTop),
+                        cornerRadius = CornerRadius(width / 2, width / 2),
+                    )
                 }
             }
-            goal?.let {
-                drawLine(
-                    color = outline,
-                    start = Offset(0f, y(it)),
-                    end = Offset(size.width, y(it)),
-                    strokeWidth = 1.dp.toPx(),
-                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 6.dp.toPx())),
-                )
+
+            ChartStyle.Line -> {
+                buckets.forEachIndexed { i, b ->
+                    val min = b.min
+                    val max = b.max
+                    if (min != null && max != null && max > min) {
+                        val cx = slot * i + slot / 2
+                        drawLine(track, Offset(cx, y(max)), Offset(cx, y(min)), 6.dp.toPx(), StrokeCap.Round)
+                    }
+                }
+                line(buckets, slot, ::y, color) { it.value }
+                line(buckets, slot, ::y, secondary) { it.second }
             }
         }
-        if (buckets.isNotEmpty()) {
-            val format = DateTimeFormatter.ofPattern(if (monthly) "MMM" else "d MMM")
-            Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
-                Text(
-                    buckets.first().start.format(format),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.weight(1f))
-                Text(
-                    buckets.last().start.format(format),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+        goal?.let {
+            drawLine(
+                color = outline,
+                start = Offset(0f, y(it)),
+                end = Offset(plotWidth, y(it)),
+                strokeWidth = 1.dp.toPx(),
+                pathEffect = PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 6.dp.toPx())),
+            )
+        }
+        // Date or hour labels under their buckets, kept inside the plot.
+        labels.forEach { (i, text) ->
+            val m = measurer.measure(text, textStyle)
+            val cx = slot * i + slot / 2
+            val x = (cx - m.size.width / 2f).coerceIn(0f, (plotWidth - m.size.width).coerceAtLeast(0f))
+            drawText(m, topLeft = Offset(x, plotHeight + 6.dp.toPx()))
         }
     }
 }
@@ -149,8 +150,8 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.line(
 fun Sparkline(
     values: List<Double?>,
     modifier: Modifier = Modifier,
+    color: Color = MaterialTheme.colorScheme.primary,
 ) {
-    val color = MaterialTheme.colorScheme.primary
     Canvas(modifier) {
         val present = values.filterNotNull()
         if (present.size < 2) return@Canvas

@@ -13,8 +13,10 @@ data class Prefs(
     val units: Units? = null,
     /** Count steps with the phone's own sensor. Null until decided (on when nothing else writes steps). */
     val countSteps: Boolean? = null,
-    /** Tiles the user hid from Today, by series key. */
+    /** Tiles the user removed from Today, by key; a metric with new data doesn't come back on its own. */
     val hidden: Set<String> = emptySet(),
+    /** Today's tiles in order with their sizes; null for the default (docs/health.md, Tiles). */
+    val dashboard: List<TileSpec>? = null,
 )
 
 /** Everything in Health's own file (docs/health.md, Data): what Health Connect has no type for. */
@@ -25,6 +27,8 @@ data class HealthData(
     val customTypes: List<CustomType> = emptyList(),
     val customEntries: List<CustomEntry> = emptyList(),
     val prefs: Prefs = Prefs(),
+    /** The workout running now, if any. */
+    val workout: ActiveWorkout? = null,
 ) {
     fun habit(id: String): Habit? = habits.firstOrNull { it.id == id }
 

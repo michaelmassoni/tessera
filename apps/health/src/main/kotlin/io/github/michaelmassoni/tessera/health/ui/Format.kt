@@ -10,11 +10,13 @@ import io.github.michaelmassoni.tessera.health.R
 import io.github.michaelmassoni.tessera.health.engine.CustomType
 import io.github.michaelmassoni.tessera.health.engine.DistanceUnit
 import io.github.michaelmassoni.tessera.health.engine.GlucoseUnit
+import io.github.michaelmassoni.tessera.health.engine.Kind
 import io.github.michaelmassoni.tessera.health.engine.Metric
 import io.github.michaelmassoni.tessera.health.engine.Schedule
 import io.github.michaelmassoni.tessera.health.engine.TemperatureUnit
 import io.github.michaelmassoni.tessera.health.engine.Units
 import io.github.michaelmassoni.tessera.health.engine.WeightUnit
+import io.github.michaelmassoni.tessera.health.engine.WorkoutType
 import java.text.NumberFormat
 import java.time.DayOfWeek
 import java.time.format.TextStyle
@@ -49,6 +51,7 @@ fun metricName(metric: Metric): String =
             Metric.BodyTemperature -> R.string.metric_temperature
             Metric.Distance -> R.string.metric_distance
             Metric.ActiveCalories -> R.string.metric_active_calories
+            Metric.Exercise -> R.string.metric_exercise
         },
     )
 
@@ -66,6 +69,7 @@ fun metricIcon(metric: Metric): Int =
         Metric.BodyTemperature -> R.drawable.ic_thermometer
         Metric.Distance -> DesignR.drawable.ic_location_on
         Metric.ActiveCalories -> DesignR.drawable.ic_flash_on
+        Metric.Exercise -> R.drawable.ic_fitness_center
     }
 
 /** The unit shown after a value ("kg", "mmHg"); empty for steps, whose count reads on its own. */
@@ -86,6 +90,7 @@ fun unitLabel(
         Metric.BodyTemperature -> if (units.temperature == TemperatureUnit.Celsius) "°C" else "°F"
         Metric.Distance -> stringResource(if (units.distance == DistanceUnit.Kilometres) R.string.unit_km else R.string.unit_mi)
         Metric.ActiveCalories -> stringResource(R.string.unit_kcal)
+        Metric.Exercise -> stringResource(R.string.unit_hours)
     }
 
 /** A value in Health Connect's units, shown in the user's: "72.4 kg", "120/80 mmHg", "7 h 25 min", "8,240 steps". */
@@ -97,7 +102,7 @@ fun formatValue(
     value: Double,
     second: Double? = null,
 ): String {
-    if (metric == Metric.Sleep) return formatHours(value)
+    if (metric.kind == Kind.Duration) return formatHours(value)
     if (metric == Metric.Steps) {
         val steps = value.roundToLong()
         return pluralStringResource(R.plurals.steps, steps.coerceIn(0, Int.MAX_VALUE.toLong()).toInt(), number(steps.toDouble(), 0))
@@ -158,3 +163,30 @@ fun scheduleText(schedule: Schedule): String {
         }
     }
 }
+
+@Composable
+@ReadOnlyComposable
+fun workoutName(type: WorkoutType): String =
+    stringResource(
+        when (type) {
+            WorkoutType.Walk -> R.string.workout_walk
+            WorkoutType.Run -> R.string.workout_run
+            WorkoutType.Cycle -> R.string.workout_cycle
+            WorkoutType.Strength -> R.string.workout_strength
+            WorkoutType.Hike -> R.string.workout_hike
+            WorkoutType.Swim -> R.string.workout_swim
+            WorkoutType.Yoga -> R.string.workout_yoga
+            WorkoutType.Other -> R.string.workout_other
+        },
+    )
+
+@DrawableRes
+fun workoutIcon(type: WorkoutType): Int =
+    when (type) {
+        WorkoutType.Walk, WorkoutType.Hike -> R.drawable.ic_directions_walk
+        WorkoutType.Run -> R.drawable.ic_directions_run
+        WorkoutType.Swim -> R.drawable.ic_water_drop
+        WorkoutType.Cycle -> DesignR.drawable.ic_speed
+        WorkoutType.Yoga -> DesignR.drawable.ic_favorite
+        WorkoutType.Strength, WorkoutType.Other -> R.drawable.ic_fitness_center
+    }

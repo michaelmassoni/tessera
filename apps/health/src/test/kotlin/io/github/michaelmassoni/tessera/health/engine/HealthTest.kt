@@ -6,6 +6,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayInputStream
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneOffset
@@ -58,7 +59,7 @@ class SummaryTest {
     fun sleepCrossingMidnightBelongsToTheMorning() {
         val start = at("2026-11-30", "23:00")
         val end = at("2026-12-01", "06:30")
-        val days = Summaries.daily(listOf(reading(start, Summaries.hours(start, end), end)), Kind.Sleep)
+        val days = Summaries.daily(listOf(reading(start, Summaries.hours(start, end), end)), Kind.Duration)
         assertEquals(setOf(LocalDate.parse("2026-12-01")), days.keys)
         assertEquals(7.5, days.values.single().value, 1e-9)
     }
@@ -75,19 +76,54 @@ class SummaryTest {
     }
 
     @Test
-    fun weekBucketsEndToday() {
-        val today = LocalDate.parse("2026-12-01")
+    fun weekIsTheCalendarWeek() {
+        val today = LocalDate.parse("2026-12-01") // a Tuesday
+        val period = Period.of(Span.Week, today, 0, DayOfWeek.MONDAY)
+        assertEquals(LocalDate.parse("2026-11-30"), period.start)
+        assertEquals(LocalDate.parse("2026-12-06"), period.end)
         val buckets =
             Summaries.buckets(
-                mapOf(today to Day(5000.0), today.minusDays(6) to Day(3000.0), today.minusDays(7) to Day(1.0)),
-                Span.Week,
-                today,
+                mapOf(
+                    today to Day(5000.0),
+                    LocalDate.parse("2026-11-30") to Day(3000.0),
+                    LocalDate.parse("2026-11-29") to Day(1.0),
+                ),
+                period,
             )
         assertEquals(7, buckets.size)
-        assertEquals(today.minusDays(6), buckets.first().start)
         assertEquals(3000.0, buckets.first().value!!, 1e-9)
+        assertEquals(5000.0, buckets[1].value!!, 1e-9)
+        assertNull(buckets.last().value)
+        // A Sunday-first locale, a week back.
+        val sunday = Period.of(Span.Week, today, 1, DayOfWeek.SUNDAY)
+        assertEquals(LocalDate.parse("2026-11-22"), sunday.start)
+        assertEquals(LocalDate.parse("2026-11-28"), sunday.end)
+    }
+
+    @Test
+    fun periodsGoBack() {
+        val today = LocalDate.parse("2026-03-31")
+        val month = Period.of(Span.Month, today, 1, DayOfWeek.MONDAY)
+        assertEquals(LocalDate.parse("2026-02-01"), month.start)
+        assertEquals(LocalDate.parse("2026-02-28"), month.end)
+        assertEquals(LocalDate.parse("2026-03-30"), Period.of(Span.Day, today, 1, DayOfWeek.MONDAY).start)
+        val year = Period.of(Span.Year, today, 2, DayOfWeek.MONDAY)
+        assertEquals(LocalDate.parse("2024-01-01"), year.start)
+        assertEquals(LocalDate.parse("2024-12-31"), year.end)
+    }
+
+    @Test
+    fun threeMonthsIsThirteenWeeksAveraged() {
+        val today = LocalDate.parse("2026-12-01")
+        val period = Period.of(Span.Quarter, today, 0, DayOfWeek.MONDAY)
+        assertEquals(LocalDate.parse("2026-12-06"), period.end)
+        assertEquals(LocalDate.parse("2026-09-07"), period.start)
+        val buckets = Summaries.buckets(mapOf(today to Day(4000.0), LocalDate.parse("2026-11-30") to Day(6000.0)), period)
+        assertEquals(13, buckets.size)
         assertEquals(5000.0, buckets.last().value!!, 1e-9)
-        assertNull(buckets[3].value)
+        assertNull(buckets.first().value)
+        val before = Period.of(Span.Quarter, today, 1, DayOfWeek.MONDAY)
+        assertEquals(period.start.minusDays(1), before.end)
     }
 
     @Test
@@ -98,10 +134,10 @@ class SummaryTest {
                 LocalDate.parse("2026-12-01") to Day(4000.0),
                 LocalDate.parse("2026-12-02") to Day(6000.0),
                 LocalDate.parse("2026-01-10") to Day(1000.0),
-                // Older than a year: not shown.
+                // Last year: not in this one.
                 LocalDate.parse("2025-12-10") to Day(9000.0),
             )
-        val buckets = Summaries.buckets(days, Span.Year, today)
+        val buckets = Summaries.buckets(days, Period.of(Span.Year, today, 0, DayOfWeek.MONDAY))
         assertEquals(12, buckets.size)
         assertEquals(LocalDate.parse("2026-01-01"), buckets.first().start)
         assertEquals(1000.0, buckets.first().value!!, 1e-9)
@@ -110,12 +146,46 @@ class SummaryTest {
     }
 
     @Test
-    fun statsSkipEmptyBuckets() {
-        val stats = Summaries.stats(listOf(Bucket(LocalDate.MIN, 2.0), Bucket(LocalDate.MIN, null), Bucket(LocalDate.MIN, 4.0, 3.0, 6.0)))!!
+    fun statsCoverThePeriodsDays() {
+        val today = LocalDate.parse("2026-12-01")
+        val days = mapOf(today to Day(2.0), today.minusDays(1) to Day(4.0, 3.0, 6.0), today.minusDays(30) to Day(100.0))
+        val stats = Summaries.stats(days, Period.of(Span.Week, today, 0, DayOfWeek.MONDAY))!!
         assertEquals(3.0, stats.first, 1e-9)
         assertEquals(2.0, stats.second, 1e-9)
         assertEquals(6.0, stats.third, 1e-9)
-        assertNull(Summaries.stats(listOf(Bucket(LocalDate.MIN, null))))
+        assertNull(Summaries.stats(days, Period.of(Span.Week, today, 2, DayOfWeek.MONDAY)))
+    }
+
+    @Test
+    fun dayReadingsGoByHour() {
+        val hours =
+            Summaries.hours(
+                listOf(
+                    reading(at("2026-12-01", "08:10"), 120.0, second = 80.0),
+                    reading(at("2026-12-01", "08:50"), 130.0, second = 90.0),
+                    reading(at("2026-12-02", "08:10"), 99.0),
+                ),
+                LocalDate.parse("2026-12-01"),
+            )
+        assertEquals(24, hours.size)
+        assertEquals(125.0, hours[8].value!!, 1e-9)
+        assertEquals(130.0, hours[8].max!!, 1e-9)
+        assertEquals(85.0, hours[8].second!!, 1e-9)
+        assertNull(hours[9].value)
+    }
+
+    @Test
+    fun axisStepsAreRound() {
+        val steps = Axes.of(listOf(6240.0, 9273.0, 8000.0), fromZero = true)
+        assertEquals(listOf(0.0, 5000.0, 10000.0), steps.ticks)
+        assertEquals(10000.0, steps.max, 1e-9)
+        val weight = Axes.of(listOf(73.6, 74.4), fromZero = false)
+        assertTrue(weight.min <= 73.6 && weight.max >= 74.4)
+        assertTrue(weight.ticks.size in 3..5)
+        assertEquals(listOf(0.0, 1.0), Axes.of(emptyList(), true).ticks)
+        // One reading: a few kilograms either side, not from zero.
+        val one = Axes.of(listOf(74.0), fromZero = false)
+        assertTrue(one.min >= 70.0 && one.max <= 78.0 && one.min < 74.0 && one.max > 74.0)
     }
 
     @Test
