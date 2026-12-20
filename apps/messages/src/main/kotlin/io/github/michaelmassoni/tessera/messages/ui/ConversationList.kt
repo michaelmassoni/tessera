@@ -1,6 +1,7 @@
 package io.github.michaelmassoni.tessera.messages.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,17 +27,21 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -50,6 +55,8 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -67,6 +74,7 @@ import io.github.michaelmassoni.tessera.messages.R
 import io.github.michaelmassoni.tessera.messages.engine.Conversation
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import io.github.michaelmassoni.tessera.core.design.R as DesignR
 
@@ -126,6 +134,7 @@ internal fun ConversationList(
     val chrome = MaterialTheme.colorScheme.surfaceContainer
     val barColors = TopAppBarDefaults.topAppBarColors(containerColor = chrome, scrolledContainerColor = chrome)
     var menu by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     // "36 min" moves on while the list is open.
     val clock = LocalNow.current
     val now by produceState(clock()) {
@@ -300,27 +309,61 @@ internal fun ConversationList(
             ) {
                 items(shown, key = { it.threadId }) { c ->
                     val isSelected = c.threadId in selected
-                    ConversationRow(
-                        c,
-                        title = c.title(state.names, unknown),
-                        photo = c.addresses.singleOrNull()?.let { state.photos[it] },
-                        snippet = if (query.isNotBlank()) hits[c.threadId] ?: c.snippet else c.snippet,
-                        draft = state.drafts[c.threadId].takeIf { query.isBlank() },
-                        name = c.addresses.singleOrNull()?.let { state.names[it] },
-                        time = listTime(context, c.date, now, locale),
-                        pinned = c.threadId in state.pinned,
-                        highlighted = isSelected || (selected.isEmpty() && c.threadId == open),
-                        selected = isSelected,
-                        onClick = {
-                            if (selected.isEmpty()) {
-                                actions.open(c)
+                    val archiveLabel = stringResource(if (showArchived) R.string.unarchive else R.string.archive)
+                    val deleteLabel = stringResource(R.string.delete)
+                    val archive = { actions.archive(setOf(c.threadId), !showArchived) }
+                    val delete = { needsDefault { dialog = ListDialog.DeleteOne(c.threadId) } }
+                    // Swipe towards the start to archive, towards the end to delete (after confirming).
+                    val swipe = rememberSwipeToDismissBoxState()
+                    SwipeToDismissBox(
+                        state = swipe,
+                        backgroundContent = { SwipeBackground(swipe.dismissDirection, showArchived) },
+                        enableDismissFromStartToEnd = state.isDefault && selected.isEmpty(),
+                        enableDismissFromEndToStart = selected.isEmpty(),
+                        onDismiss = { value ->
+                            if (value == SwipeToDismissBoxValue.EndToStart) {
+                                archive()
                             } else {
-                                selected =
-                                    if (isSelected) selected - c.threadId else selected + c.threadId
+                                delete()
+                                // The row comes back; it goes only if the delete is confirmed.
+                                scope.launch { swipe.reset() }
                             }
                         },
-                        onLongClick = { selected = if (isSelected) selected - c.threadId else selected + c.threadId },
-                    )
+                    ) {
+                        ConversationRow(
+                            c,
+                            title = c.title(state.names, unknown),
+                            photo = c.addresses.singleOrNull()?.let { state.photos[it] },
+                            snippet = if (query.isNotBlank()) hits[c.threadId] ?: c.snippet else c.snippet,
+                            draft = state.drafts[c.threadId].takeIf { query.isBlank() },
+                            name = c.addresses.singleOrNull()?.let { state.names[it] },
+                            time = listTime(context, c.date, now, locale),
+                            pinned = c.threadId in state.pinned,
+                            highlighted = isSelected || (selected.isEmpty() && c.threadId == open),
+                            selected = isSelected,
+                            onClick = {
+                                if (selected.isEmpty()) {
+                                    actions.open(c)
+                                } else {
+                                    selected =
+                                        if (isSelected) selected - c.threadId else selected + c.threadId
+                                }
+                            },
+                            onLongClick = { selected = if (isSelected) selected - c.threadId else selected + c.threadId },
+                            // TalkBack can't swipe a row: the same as actions.
+                            swipeActions =
+                                listOfNotNull(
+                                    CustomAccessibilityAction(archiveLabel) {
+                                        archive()
+                                        true
+                                    },
+                                    CustomAccessibilityAction(deleteLabel) {
+                                        delete()
+                                        true
+                                    }.takeIf { state.isDefault },
+                                ),
+                        )
+                    }
                 }
             }
         }
@@ -329,6 +372,15 @@ internal fun ConversationList(
     when (val d = dialog) {
         ListDialog.NeedsDefault -> {
             NeedsDefaultDialog(onDismiss = { dialog = null }, onMakeDefault = actions::makeDefault)
+        }
+
+        is ListDialog.DeleteOne -> {
+            ConfirmDialog(
+                title = pluralStringResource(R.plurals.delete_conversations, 1, 1),
+                text = stringResource(R.string.delete_conversations_text),
+                confirm = stringResource(R.string.delete),
+                onDismiss = { dialog = null },
+            ) { actions.deleteThreads(setOf(d.thread)) }
         }
 
         ListDialog.Delete -> {
@@ -369,6 +421,10 @@ internal sealed interface ListDialog : java.io.Serializable {
         private fun readResolve(): Any = Delete
     }
 
+    data class DeleteOne(
+        val thread: Long,
+    ) : ListDialog
+
     data class Block(
         val address: String,
     ) : ListDialog
@@ -390,6 +446,7 @@ private fun ConversationRow(
     selected: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
+    swipeActions: List<CustomAccessibilityAction> = emptyList(),
 ) {
     val weight = if (c.unread) FontWeight.Bold else null
     val scheme = MaterialTheme.colorScheme
@@ -402,7 +459,10 @@ private fun ConversationRow(
             Modifier
                 .fillMaxWidth()
                 .combinedClickable(onClick = onClick, onLongClick = onLongClick, onLongClickLabel = stringResource(R.string.select))
-                .semantics { this.selected = selected },
+                .semantics {
+                    this.selected = selected
+                    customActions = swipeActions
+                },
     ) {
         Row(Modifier.padding(horizontal = 12.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Box {
@@ -473,6 +533,37 @@ private fun ConversationRow(
                 }
             }
         }
+    }
+}
+
+/** Behind a row being swiped: what letting go does, on the side it's revealed. */
+@Composable
+private fun SwipeBackground(
+    direction: SwipeToDismissBoxValue,
+    archived: Boolean,
+) {
+    if (direction == SwipeToDismissBoxValue.Settled) return
+    val delete = direction == SwipeToDismissBoxValue.StartToEnd
+    val scheme = MaterialTheme.colorScheme
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(if (delete) scheme.errorContainer else scheme.tertiaryContainer, MaterialTheme.shapes.large)
+            .padding(horizontal = 24.dp),
+        contentAlignment = if (delete) Alignment.CenterStart else Alignment.CenterEnd,
+    ) {
+        Icon(
+            painterResource(
+                when {
+                    delete -> DesignR.drawable.ic_delete
+                    archived -> DesignR.drawable.ic_unarchive
+                    else -> DesignR.drawable.ic_archive
+                },
+            ),
+            // The row's own actions carry the labels.
+            contentDescription = null,
+            tint = if (delete) scheme.onErrorContainer else scheme.onTertiaryContainer,
+        )
     }
 }
 
