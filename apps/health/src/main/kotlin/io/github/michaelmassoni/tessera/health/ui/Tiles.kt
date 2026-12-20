@@ -147,10 +147,12 @@ internal fun tileContent(
     val name = metric?.let { metricName(it) } ?: type?.name.orEmpty()
     val latest = series.latest(state.today)
     val isToday = latest?.first == state.today
-    // Totals are today's; the rest the latest, with its date when not today.
+    // Totals are today's (workout minutes too: a day's sum, not a reading); the rest the latest,
+    // with its date when not today.
+    val daily = metric?.kind == Kind.Total || metric == Metric.Exercise
     val value =
         when {
-            metric?.kind == Kind.Total -> series.days[state.today]?.value ?: 0.0
+            daily -> series.days[state.today]?.value ?: 0.0
             else -> latest?.second?.value
         }
     val valueText =
@@ -184,7 +186,7 @@ internal fun tileContent(
                 null
             }
         }
-    val progress = goal?.let { g -> if (isToday || metric?.kind == Kind.Total) ((value ?: 0.0) / g).toFloat().coerceIn(0f, 1f) else 0f }
+    val progress = goal?.let { g -> if (isToday || daily) ((value ?: 0.0) / g).toFloat().coerceIn(0f, 1f) else 0f }
     val goalText =
         when (metric) {
             Metric.Steps -> {
@@ -208,13 +210,13 @@ internal fun tileContent(
         }
     val usual = Summaries.usual(series.days, state.today)
     val compared =
-        if (value != null && usual != null && (isToday || metric?.kind == Kind.Total)) Summaries.compare(value, usual) else null
+        if (value != null && usual != null && (isToday || daily)) Summaries.compare(value, usual) else null
     val note =
         when (compared) {
             Compared.Above -> stringResource(R.string.above_usual)
             Compared.Below -> stringResource(R.string.below_usual)
             Compared.Usual -> stringResource(R.string.as_usual)
-            null -> latest?.takeIf { !isToday && metric?.kind != Kind.Total }?.first?.format(shortDate)
+            null -> latest?.takeIf { !isToday && !daily }?.first?.format(shortDate)
         }
     return TileContent(
         key = key,

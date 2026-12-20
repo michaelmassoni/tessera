@@ -1,5 +1,6 @@
 plugins {
     alias(libs.plugins.tessera.android.application)
+    alias(libs.plugins.tessera.android.abi64)
     alias(libs.plugins.kotlin.serialization)
 }
 
@@ -8,8 +9,8 @@ android {
 
     defaultConfig {
         applicationId = "io.github.michaelmassoni.tessera.health"
-        versionCode = 8
-        versionName = "1.4.0"
+        versionCode = 9
+        versionName = "1.5.0"
     }
 }
 
@@ -22,4 +23,6 @@ dependencies {
     // The home screen widget (docs/health.md, Widget).
     implementation(libs.glance.appwidget)
     implementation(libs.glance.material3)
+    // The map on a walk, run, ride or hike (docs/health.md, Routes).
+    implementation(libs.maplibre)
 }

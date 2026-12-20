@@ -58,7 +58,7 @@
     <string name="metric_temperature">Body temperature</string>
     <string name="metric_distance">Distance</string>
     <string name="metric_active_calories">Active calories</string>
-    <string name="metric_exercise">Workouts</string>
+    <string name="metric_exercise">Exercise</string>
     <string name="unit_hours">h</string>
     <string name="unit_bpm">bpm</string>
     <string name="unit_kg">kg</string>
@@ -111,9 +111,10 @@
     <string name="records">Records</string>
     <string name="days">Days</string>
     <string name="entered_here">Entered in Health</string>
+    <string name="recorded_here">Recorded in Health</string>
 
     <!-- Entry -->
-    <string name="value">Value</string>
+    <string name="value_with_unit">%1$s (%2$s)</string>
     <string name="systolic">Systolic</string>
     <string name="diastolic">Diastolic</string>
     <string name="value_invalid">Enter a number that makes sense here</string>
@@ -198,7 +199,7 @@
     <!-- Privacy (Health Connect's rationale screen) -->
     <string name="privacy_title">Health and your data</string>
     <string name="privacy_1">Health shows the health data on this phone: steps, sleep, heart rate, weight and the other records in Health Connect, and the habits and measurements you add.</string>
-    <string name="privacy_2">Nothing leaves the phone. Health has no internet access, no account, no ads and no analytics. It reads Health Connect only to show your data to you, and writes only what you enter or what the phone counts.</string>
+    <string name="privacy_2">Nothing leaves the phone. Health has no account, no ads and no analytics. It goes online only to download the map on a walk, run, ride or hike, from OpenFreeMap; that asks only for the map around you, never your health data. It reads Health Connect only to show your data to you, and writes only what you enter, what the phone counts and the workouts you record.</string>
     <string name="privacy_3">Your habits and measurements are kept in Health\'s own storage and in Tessera\'s backups, which you make and keep yourself. Health Connect\'s records stay in Health Connect.</string>
     <string name="privacy_4">You can take back Health\'s access at any time in Health Connect\'s settings. Health is free software, licensed under the GPL-3.0.</string>
 
@@ -362,9 +363,9 @@
     </plurals>
     <string name="km_value">%1$s km</string>
     <string name="pace_value">%1$s /km</string>
-    <string name="duration_h_min">%1$dh %2$dmin</string>
-    <string name="duration_min_s">%1$dmin %2$ds</string>
-    <string name="duration_s">%1$ds</string>
+    <string name="duration_h_min">%1$d h %2$d min</string>
+    <string name="duration_min_s">%1$d min %2$d s</string>
+    <string name="duration_s">%1$d s</string>
     <string name="rest_minus">−15 s</string>
     <string name="rest_plus">+15 s</string>
     <string name="rest_left">Rest, %1$s left</string>
@@ -479,6 +480,27 @@
     </plurals>
     <string name="notification_set">Set %1$d/%2$d</string>
     <string name="notification_paused">Paused · %1$s</string>
+    <!-- Routes: the map, distance and pace on a walk, run, ride or hike (docs/health.md, Routes). -->
+    <string name="route_distance_km">%1$s km</string>
+    <string name="route_distance_mi">%1$s mi</string>
+    <string name="notification_paused_distance">%1$s · %2$s</string>
+    <string name="route_duration">Duration</string>
+    <string name="route_distance_label_km">Distance (km)</string>
+    <string name="route_distance_label_mi">Distance (mi)</string>
+    <string name="route_pace_km">Pace (/km)</string>
+    <string name="route_pace_mi">Pace (/mi)</string>
+    <string name="route_speed_km">Speed (km/h)</string>
+    <string name="route_speed_mi">Speed (mph)</string>
+    <string name="route_no_value">–</string>
+    <string name="route_no_value_description">Not yet</string>
+    <string name="route_map_description">Map of your route</string>
+    <string name="route_finding">Finding your location…</string>
+    <string name="route_allow">Allow location to map your route, distance and pace</string>
+    <string name="route_allow_button">Allow</string>
+    <string name="route_location_off">Turn on location to map your route</string>
+    <string name="route_location_settings">Location settings</string>
+    <string name="route_recenter">Back to your location</string>
+    <string name="route_attribution">© OpenFreeMap © OpenMapTiles © OpenStreetMap</string>
 
     <!-- Settings > Workouts -->
     <string name="settings_workouts">Workouts</string>

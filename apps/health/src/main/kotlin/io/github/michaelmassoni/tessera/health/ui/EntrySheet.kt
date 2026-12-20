@@ -200,7 +200,14 @@ internal fun EntryForm(
 
             metric == Metric.Exercise -> {
                 onSave(
-                    Entry(metric, Instant.ofEpochMilli(time), Instant.ofEpochMilli(end), clientId = existing?.clientId, workout = workout),
+                    Entry(
+                        metric,
+                        Instant.ofEpochMilli(time),
+                        Instant.ofEpochMilli(end),
+                        clientId = existing?.clientId,
+                        recordId = existing?.id,
+                        workout = workout,
+                    ),
                 )
             }
 
@@ -273,8 +280,16 @@ internal fun EntryForm(
                     TesseraTextField(
                         value = value,
                         onValueChange = { value = it },
-                        label = { Text(stringResource(if (metric?.paired == true) R.string.systolic else R.string.value)) },
-                        suffix = if (unit.isNotEmpty() && metric?.paired != true) ({ Text(unit) }) else null,
+                        // Named with its unit ("Weight (kg)"), so it reads right before it's focused too.
+                        label = {
+                            Text(
+                                when {
+                                    metric?.paired == true -> stringResource(R.string.systolic)
+                                    unit.isNotEmpty() -> stringResource(R.string.value_with_unit, name, unit)
+                                    else -> name
+                                },
+                            )
+                        },
                         singleLine = true,
                         isError = error,
                         keyboardOptions = decimalKeyboard,
@@ -398,7 +413,8 @@ internal fun AddMoreDialog(
     onNewType: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val metrics = if (state.connect == ConnectState.Ready) Metric.enterable else emptyList()
+    // The rest: Log lists weight, blood pressure, sleep and workouts itself.
+    val metrics = if (state.connect == ConnectState.Ready) Metric.enterable - LOG_METRICS else emptyList()
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.add_other)) },
@@ -498,3 +514,6 @@ private fun SwitchRow(
         Switch(checked = checked, onCheckedChange = null)
     }
 }
+
+/** The metrics Log offers by name; Other measurement lists the rest. */
+internal val LOG_METRICS = listOf(Metric.Weight, Metric.BloodPressure, Metric.Sleep, Metric.Exercise)

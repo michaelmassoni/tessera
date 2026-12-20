@@ -2,6 +2,7 @@ package io.github.michaelmassoni.tessera.health.ui
 
 import android.content.pm.PackageManager
 import android.os.Build
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -307,14 +308,22 @@ internal fun MetricScreen(
                 // Durations in minutes under two hours, else hours; steps of 1, 2 or 5 of either.
                 val minutes = kind == Kind.Duration && (buckets.mapNotNull { it.value }.maxOrNull() ?: 0.0) < 2
                 val factor = if (minutes) 60.0 else 1.0
+                // Charted in the units shown (minutes, miles, pounds), so the axis steps are round in them.
+                val toShown: (Double) -> Double =
+                    when {
+                        minutes -> { v -> v * 60 }
+                        metric != null && kind != Kind.Duration -> { v -> state.units.show(metric, v) }
+                        else -> { v -> v }
+                    }
                 Chart(
                     buckets =
-                        if (minutes) {
-                            buckets.map { b ->
-                                b.copy(value = b.value?.times(60), min = b.min?.times(60), max = b.max?.times(60))
-                            }
-                        } else {
-                            buckets
+                        buckets.map { b ->
+                            b.copy(
+                                value = b.value?.let(toShown),
+                                min = b.min?.let(toShown),
+                                max = b.max?.let(toShown),
+                                second = b.second?.let(toShown),
+                            )
                         },
                     rounds = if (kind == Kind.Duration) listOf(1.0, 2.0, 5.0) else listOf(1.0, 2.0, 2.5, 5.0),
                     style = if (kind == Kind.Reading) ChartStyle.Line else ChartStyle.Bars,
@@ -324,8 +333,7 @@ internal fun MetricScreen(
                         when {
                             kind == Kind.Duration && minutes -> resources.getString(R.string.duration_minutes, v.roundToLong())
                             kind == Kind.Duration -> resources.getString(R.string.duration_hours, v.roundToLong())
-                            metric != null -> number(state.units.show(metric, v), if (v >= 100 || v % 1 == 0.0) 0 else 1)
-                            else -> number(v, if (v % 1 == 0.0) 0 else 1)
+                            else -> number(v, tickDecimals(v))
                         }
                     },
                     labels = chartLabels(period),
@@ -401,6 +409,14 @@ internal fun MetricScreen(
                                 }
                             },
                         onClick = if (r.ours) ({ onEdit(key, r) }) else null,
+                        icon =
+                            if (metric ==
+                                Metric.Exercise
+                            ) {
+                                workoutIcon(r.workout ?: io.github.michaelmassoni.tessera.health.engine.WorkoutType.Other)
+                            } else {
+                                null
+                            },
                     )
                 }
             }
@@ -529,10 +545,17 @@ private fun RecordItem(
     reading: Reading,
     text: String,
     onClick: (() -> Unit)?,
+    @DrawableRes icon: Int? = null,
 ) {
     val context = LocalContext.current
+    // An exercise session's type (a walk, a lift), decorative: the text names it too.
+    val leading: (@Composable () -> Unit)? = icon?.let { { Icon(painterResource(it), null, tint = MaterialTheme.colorScheme.primary) } }
     val source =
         when {
+            (reading.ours || reading.source.isEmpty()) && reading.recorded -> {
+                stringResource(R.string.recorded_here)
+            }
+
             reading.ours || reading.source.isEmpty() -> {
                 stringResource(R.string.entered_here)
             }
@@ -559,11 +582,21 @@ private fun RecordItem(
     if (onClick != null) {
         ListItem(
             onClick = onClick,
+            leadingContent = leading,
             supportingContent = { Text("$time · $source") },
         ) { Text(text) }
     } else {
         ListItem(
+            leadingContent = leading,
             supportingContent = { Text("$time · $source") },
         ) { Text(text) }
     }
 }
+
+/** Places for an axis label: none for whole or large numbers, one above 1, two below ("0.25 mi"). */
+internal fun tickDecimals(v: Double): Int =
+    when {
+        v % 1 == 0.0 || kotlin.math.abs(v) >= 100 -> 0
+        kotlin.math.abs(v) >= 1 -> 1
+        else -> 2
+    }

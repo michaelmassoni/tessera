@@ -4,6 +4,36 @@ Newest first. Each entry records the date, the decision, the reason and its stat
 entries wait for the maintainer's sign-off. Agreed changes to the founding decisions are recorded
 here.
 
+## 2026-12-21: Health ships for 64-bit devices only (Accepted)
+
+MapLibre's native library made Health's APK about 60 MB, half of it the 32-bit copies. Health now
+ships arm64-v8a and x86_64 (the emulator) only, as Recorder already did; the filter moved from
+`tessera.android.native` into its own convention plugin, `tessera.android.abi64`, which both use.
+A phone with a 32-bit-only system can't install it: almost no phone on Android 12 or later (our
+minSdk) is one, apart from some low-memory Android Go models, and Android 14 no longer allows new
+32-bit-only devices.
+
+## 2026-12-20: Health maps walks, runs, rides and hikes; MapLibre with OpenFreeMap (Accepted)
+
+At the maintainer's request, Health's Walk, Run, Cycle and Hike record a GPS route and show it on a
+map with distance and pace, as Google Health does (docs/health.md, Routes). Swim, Yoga and Other
+stay timer-only. This changes two of Health's rules: it had no network access and no location.
+
+- **Map:** MapLibre Native for Android (`org.maplibre.gl:android-sdk`, BSD-2-Clause, stable), with
+  vector tiles from OpenFreeMap (OpenStreetMap data, no key or account). Chosen by the maintainer
+  over a route drawn with no map behind it (no network, but only the route's shape) and over
+  osmdroid (archived, raster tiles that can't follow the theme, and OpenStreetMap's tile policy
+  discourages heavy app use). The style is built from the colour scheme, so the map follows dynamic
+  colour and dark mode. MapView is a View, embedded with `AndroidView`: there is no Compose map
+  that doesn't wrap one.
+- **Network:** Health gains `INTERNET`, used only for map tiles; no health data is sent.
+- **Location:** precise location while an outdoor workout runs, through a `location` foreground
+  service and the platform `LocationManager` (no Play Services). No background location.
+- **Size:** MapLibre's native library is about 10 to 14 MB for each of the four ABIs, so the
+  universal release APK grows from about 10 MB to about 60 MB (native libraries are stored
+  uncompressed). It comes as a prebuilt AAR from Maven Central, as it does for StreetComplete on
+  F-Droid. Health ships 64-bit only (2026-12-21 below), so it is about 37 MB.
+
 ## 2026-12-19: Gallery Markup; ink colours are the drawing's own (Accepted)
 
 At the maintainer's request, Gallery's editor gains Markup (docs/gallery.md, Markup): pen,

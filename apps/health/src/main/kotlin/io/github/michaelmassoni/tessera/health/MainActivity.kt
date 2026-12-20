@@ -3,6 +3,7 @@ package io.github.michaelmassoni.tessera.health
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.location.LocationManager
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -15,8 +16,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.core.net.toUri
 import androidx.health.connect.client.PermissionController
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import io.github.michaelmassoni.tessera.core.settings.SetupGate
 import io.github.michaelmassoni.tessera.core.settings.SetupSpec
 import io.github.michaelmassoni.tessera.core.settings.setTesseraContent
@@ -31,6 +34,7 @@ import io.github.michaelmassoni.tessera.health.engine.Habit
 import io.github.michaelmassoni.tessera.health.engine.HealthData
 import io.github.michaelmassoni.tessera.health.engine.Metric
 import io.github.michaelmassoni.tessera.health.engine.Prefs
+import io.github.michaelmassoni.tessera.health.engine.Routes
 import io.github.michaelmassoni.tessera.health.engine.Series
 import io.github.michaelmassoni.tessera.health.engine.StepsSeen
 import io.github.michaelmassoni.tessera.health.engine.Units
@@ -39,15 +43,21 @@ import io.github.michaelmassoni.tessera.health.engine.strength.ActiveSession
 import io.github.michaelmassoni.tessera.health.engine.strength.Routine
 import io.github.michaelmassoni.tessera.health.engine.strength.Session
 import io.github.michaelmassoni.tessera.health.engine.strength.StrengthData
+import io.github.michaelmassoni.tessera.health.engine.tracksRoute
 import io.github.michaelmassoni.tessera.health.reminders.HabitReminders
 import io.github.michaelmassoni.tessera.health.ui.ConnectState
 import io.github.michaelmassoni.tessera.health.ui.HealthActions
 import io.github.michaelmassoni.tessera.health.ui.HealthApp
 import io.github.michaelmassoni.tessera.health.ui.HealthState
+import io.github.michaelmassoni.tessera.health.ui.RouteAccess
+import io.github.michaelmassoni.tessera.health.ui.RouteView
 import io.github.michaelmassoni.tessera.health.ui.strength.StrengthActions
 import io.github.michaelmassoni.tessera.health.ui.strength.StrengthState
 import io.github.michaelmassoni.tessera.health.widget.HealthWidget
+import io.github.michaelmassoni.tessera.health.workout.RouteRecorder
+import io.github.michaelmassoni.tessera.health.workout.TrackService
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.Instant
@@ -78,11 +88,38 @@ class MainActivity : ComponentActivity() {
 
     private val askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
+    /** Whether a walk, run, ride or hike can record its route; checked on resume and after asking. */
+    private var routeAccess by mutableStateOf(RouteAccess.Recording)
+
+    /** Location (and notifications) for a walk, run, ride or hike; recording starts once granted. */
+    private val askLocation =
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+            checkRouteAccess()
+            TrackService.startIfTracking(this)
+            healthStore.current().workout?.let { askWorkoutAccessIfNeeded(it.type) }
+        }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         lifecycleScope.launch(Dispatchers.IO) { healthStore.load() }
         lifecycleScope.launch(Dispatchers.IO) { strengthStore.load() }
         if (savedInstanceState == null) handle(intent)
+        // A new day while Health is open: Today moves on at midnight, not only when reopened.
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                while (true) {
+                    val next = LocalDate.now().plusDays(1).atStartOfDay(java.time.ZoneId.systemDefault())
+                    delay(
+                        java.time.Duration
+                            .between(java.time.ZonedDateTime.now(), next)
+                            .toMillis()
+                            .coerceAtLeast(1_000),
+                    )
+                    today = LocalDate.now()
+                    refresh()
+                }
+            }
+        }
         val actions = Actions()
         val strength = Strength()
         setTesseraContent {
@@ -92,12 +129,20 @@ class MainActivity : ComponentActivity() {
                 val lifting by strengthStore.data.collectAsStateWithLifecycle()
                 val liftingData = lifting ?: StrengthData()
                 val library = remember(lifting != null, liftingData.custom, liftingData.names) { strengthStore.library(liftingData) }
+                val live by RouteRecorder.live.collectAsStateWithLifecycle()
+                val units = loaded.prefs.units ?: Units.forCountry(LocalConfiguration.current.locales[0].country)
+                val route =
+                    if (live.workoutStart == loaded.workout?.start) {
+                        RouteView(live.points, live.here, units.distance, routeAccess)
+                    } else {
+                        RouteView(unit = units.distance, access = routeAccess)
+                    }
                 HealthApp(
                     state =
                         HealthState(
                             today = today,
                             data = loaded,
-                            units = loaded.prefs.units ?: Units.forCountry(LocalConfiguration.current.locales[0].country),
+                            units = units,
                             connect = connectState,
                             readable = readable,
                             series = series,
@@ -105,6 +150,7 @@ class MainActivity : ComponentActivity() {
                                 data != null && loaded.prefs.countSteps == null && !othersWriteSteps &&
                                     PhoneSteps.hasSensor(this),
                             strength = StrengthState(liftingData, library),
+                            route = route,
                         ),
                     actions = actions,
                     strength = strength,
@@ -122,6 +168,10 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         today = LocalDate.now()
         refresh()
+        checkRouteAccess()
+        // After the system ended the process mid-walk: carry on recording (it can only start from the foreground).
+        TrackService.startIfTracking(this)
+        lifecycleScope.launch(Dispatchers.IO) { healthStore.current().workout?.let { RouteRecorder.load(this@MainActivity, it.start) } }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -317,14 +367,23 @@ class MainActivity : ComponentActivity() {
 
         override fun startWorkout(type: WorkoutType) {
             val now = System.currentTimeMillis()
-            change { it.copy(workout = ActiveWorkout(type, now)) }
-            askNotificationsIfNeeded()
-            // Ask now for what Finish will need, so the workout isn't stuck at the end.
             lifecycleScope.launch {
-                if (connect.availability() == Availability.Available &&
-                    !withContext(Dispatchers.IO) { connect.canWrite(Metric.Exercise) }
-                ) {
-                    askHealthConnect.launch(withContext(Dispatchers.IO) { connect.permissions() })
+                val saved = withContext(Dispatchers.IO) { healthStore.update { it.copy(workout = ActiveWorkout(type, now)) } }
+                if (!saved) snackbar.showSnackbar(getString(R.string.save_failed))
+                // Outdoors: location first, to map the route (with notifications in one go); Health
+                // Connect is asked after it, so two screens don't compete.
+                if (saved && type.tracksRoute) {
+                    withContext(Dispatchers.IO) { RouteRecorder.clear(this@MainActivity) }
+                    if (TrackService.permitted(this@MainActivity)) {
+                        TrackService.startIfTracking(this@MainActivity)
+                        askNotificationsIfNeeded()
+                        askWorkoutAccessIfNeeded(type)
+                    } else {
+                        askLocation.launch(locationPermissions())
+                    }
+                } else {
+                    askNotificationsIfNeeded()
+                    askWorkoutAccessIfNeeded(type)
                 }
             }
         }
@@ -344,6 +403,15 @@ class MainActivity : ComponentActivity() {
             lifecycleScope.launch {
                 val workout = withContext(Dispatchers.IO) { healthStore.current().workout } ?: return@launch
                 val done = workout.finish(now)
+                val route =
+                    if (workout.type.tracksRoute) {
+                        withContext(Dispatchers.IO) { RouteRecorder.load(this@MainActivity, workout.start).points }
+                    } else {
+                        emptyList()
+                    }
+                // Lines only: a lone fix (one left behind by a jump) isn't part of the route.
+                val lines = Routes.segments(route, done.pauses).filter { it.size > 1 }
+                val metres = Routes.distance(lines)
                 val entry =
                     Entry(
                         metric = Metric.Exercise,
@@ -353,8 +421,9 @@ class MainActivity : ComponentActivity() {
                         pauses = done.pauses,
                         timed = true,
                     )
-                if (withContext(Dispatchers.IO) { connect.save(entry) }) {
+                if (withContext(Dispatchers.IO) { connect.save(entry, lines.flatten(), metres) }) {
                     change { it.copy(workout = null) }
+                    withContext(Dispatchers.IO) { RouteRecorder.clear(this@MainActivity) }
                     refresh()
                     snackbar.showSnackbar(getString(R.string.workout_saved))
                 } else {
@@ -365,7 +434,26 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        override fun discardWorkout() = change { it.copy(workout = null) }
+        override fun discardWorkout() {
+            change { it.copy(workout = null) }
+            lifecycleScope.launch(Dispatchers.IO) { RouteRecorder.clear(this@MainActivity) }
+        }
+
+        override fun allowLocation() {
+            // Asked twice and refused: Android no longer shows the question, so open the app's settings.
+            if (!shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION) && askedLocation) {
+                startActivity(
+                    Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:$packageName".toUri()),
+                )
+            } else {
+                askLocation.launch(locationPermissions())
+            }
+            askedLocation = true
+        }
+
+        override fun locationSettings() {
+            startActivity(Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+        }
 
         override fun updatePrefs(transform: (Prefs) -> Prefs) = change { it.copy(prefs = transform(it.prefs)) }
 
@@ -373,6 +461,41 @@ class MainActivity : ComponentActivity() {
             metric: Metric,
             date: LocalDate,
         ): Map<Int, Double> = withContext(Dispatchers.IO) { connect.hourly(metric, date) }
+    }
+
+    /**
+     * Asks Health Connect now for what Finish will need, so the workout isn't stuck at the end:
+     * exercise, and for a walk, run, ride or hike its route and distance (new in 1.5.0, so asked
+     * even when exercise was granted before).
+     */
+    private fun askWorkoutAccessIfNeeded(type: WorkoutType) {
+        lifecycleScope.launch {
+            if (connect.availability() != Availability.Available) return@launch
+            val missing =
+                withContext(Dispatchers.IO) {
+                    !connect.canWrite(Metric.Exercise) || (type.tracksRoute && !connect.canWriteRoutes())
+                }
+            if (missing) askHealthConnect.launch(withContext(Dispatchers.IO) { connect.permissions() })
+        }
+    }
+
+    private var askedLocation = false
+
+    /** Precise location, which Android asks with approximate; notifications too, for the live notification. */
+    private fun locationPermissions(): Array<String> =
+        listOfNotNull(
+            Manifest.permission.ACCESS_FINE_LOCATION,
+            Manifest.permission.ACCESS_COARSE_LOCATION,
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) Manifest.permission.POST_NOTIFICATIONS else null,
+        ).toTypedArray()
+
+    private fun checkRouteAccess() {
+        routeAccess =
+            when {
+                !TrackService.permitted(this) -> RouteAccess.Denied
+                !getSystemService(LocationManager::class.java).isProviderEnabled(LocationManager.GPS_PROVIDER) -> RouteAccess.LocationOff
+                else -> RouteAccess.Recording
+            }
     }
 
     /** Asks for notifications, for the live notification and the rest timer, if not granted yet. */
@@ -416,7 +539,7 @@ class MainActivity : ComponentActivity() {
                 )
             }
             lifecycleScope.launch {
-                // Health Connect gets the session too, so it counts in Workouts (docs/health.md, Finish).
+                // Health Connect gets the session too, so it counts in Exercise (docs/health.md, Finish).
                 val entry =
                     Entry(
                         metric = Metric.Exercise,
@@ -425,10 +548,24 @@ class MainActivity : ComponentActivity() {
                         workout = WorkoutType.Strength,
                         pauses = emptyList(),
                         timed = true,
+                        // From the session's id: saving it again after an edit replaces it, not adds one.
+                        clientId = "strength-${session.id}",
                     )
                 val written = connect.availability() == Availability.Available && withContext(Dispatchers.IO) { connect.save(entry) }
                 if (written) refresh()
                 snackbar.showSnackbar(getString(R.string.workout_saved))
+            }
+        }
+
+        override fun delete(session: Session) {
+            strengthStore.update { d -> d.copy(sessions = d.sessions.filter { it.id != session.id }) }
+            lifecycleScope.launch {
+                // Workouts saved before 1.5.0 had a random id and stay in Health Connect.
+                if (connect.availability() == Availability.Available &&
+                    withContext(Dispatchers.IO) { connect.delete(Metric.Exercise, "strength-${session.id}") }
+                ) {
+                    refresh()
+                }
             }
         }
     }

@@ -239,7 +239,7 @@ internal fun LogList(
         )
         val quick =
             if (state.connect == ConnectState.Ready) {
-                listOf(Metric.Weight, Metric.BloodPressure, Metric.Sleep, Metric.Exercise)
+                LOG_METRICS
             } else {
                 emptyList()
             }

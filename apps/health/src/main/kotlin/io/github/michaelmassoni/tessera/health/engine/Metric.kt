@@ -101,4 +101,6 @@ data class Reading(
     val clientId: String? = null,
     /** A workout's type (exercise sessions only). */
     val workout: WorkoutType? = null,
+    /** Recorded as it happened (Start, a watch), not entered afterwards. */
+    val recorded: Boolean = false,
 )
