@@ -95,6 +95,8 @@ object WorkoutNotification {
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setCategory(Notification.CATEGORY_WORKOUT)
+            // Its own group, and the rest alert another: else Android bundles the two.
+            .setGroup(CHANNEL)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setContentIntent(open)
             .setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
@@ -279,6 +281,7 @@ object WorkoutNotification {
                 .setContentTitle(context.getString(R.string.notification_rest_over))
                 .setContentText(next?.let { context.getString(R.string.notification_next, it.first, it.second) })
                 .setCategory(Notification.CATEGORY_REMINDER)
+                .setGroup(CHANNEL_REST)
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
                 .setAutoCancel(true)
                 .setTimeoutAfter(ALERT_TIMEOUT_MS)

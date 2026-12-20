@@ -7,6 +7,7 @@ import io.github.michaelmassoni.tessera.health.engine.strength.Logging.current
 import io.github.michaelmassoni.tessera.health.engine.strength.Logging.finish
 import io.github.michaelmassoni.tessera.health.engine.strength.Logging.setSet
 import io.github.michaelmassoni.tessera.health.engine.strength.Logging.tick
+import io.github.michaelmassoni.tessera.health.engine.strength.Logging.update
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -198,17 +199,33 @@ class StrengthTest {
 
     @Test
     fun routineUpdatesWhenSetsChange() {
-        val routine = Routine("r", "Push", listOf(ExerciseEntry("bench", listOf(WorkSet(), WorkSet()), restSeconds = 120, note = "Arch")))
-        val same = Session("s", "Push", 0, 1, exercises = listOf(ExerciseEntry("bench", listOf(set(60.0, 8), set(60.0, 8)))))
-        assertFalse(Routines.changed(routine, same))
-        val more = same.copy(exercises = same.exercises + ExerciseEntry("pull", listOf(set(null, 10))))
-        assertTrue(Routines.changed(routine, more))
-        val updated = Routines.updated(routine, more)
-        assertEquals(listOf("bench", "pull"), updated.exercises.map { it.exerciseId })
+        val routine =
+            Routine(
+                "r",
+                "Push",
+                listOf(
+                    ExerciseEntry("bench", listOf(set(50.0, 10), set(50.0, 10)), restSeconds = 120, note = "Arch"),
+                    ExerciseEntry("row", listOf(set(40.0, 12)), restSeconds = 90),
+                ),
+            )
+        val started = Logging.fromRoutine("a", routine, 0)
+        assertFalse(Routines.changed(routine, started))
+        // Bench: the first set logged heavier, a third set added; the row skipped, not removed.
+        val logged =
+            started
+                .setSet(0, 0, set(55.0, 10).copy(done = true))
+                .addSet(0)
+                .setSet(0, 2, set(45.0, 12).copy(done = true))
+        assertTrue(Routines.changed(routine, logged))
+        val updated = Routines.updated(routine, logged)
+        assertEquals(listOf("bench", "row"), updated.exercises.map { it.exerciseId })
+        assertEquals(listOf(55.0, 50.0, 45.0), updated.exercises[0].sets.map { it.kg })
+        assertEquals(40.0, updated.exercises[1].sets[0].kg!!, 0.0)
         assertEquals(120, updated.exercises[0].restSeconds)
         assertEquals("Arch", updated.exercises[0].note)
-        assertEquals(60.0, updated.exercises[0].sets[0].kg!!, 0.0)
-        assertFalse(updated.exercises[0].sets[0].done)
+        assertTrue(updated.exercises.flatMap { it.sets }.none { it.done })
+        // A rest changed in the workout counts as a change too.
+        assertTrue(Routines.changed(routine, started.update(1) { it.copy(restSeconds = 60) }))
     }
 
     @Test

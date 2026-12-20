@@ -93,7 +93,7 @@ internal fun SaveWorkout(
 
     fun save() {
         val result = done()
-        if (routine != null && Routines.changed(routine, result)) asking = true else onSave(result, null)
+        if (routine != null && Routines.changed(routine, session)) asking = true else onSave(result, null)
     }
 
     Scaffold(
@@ -206,7 +206,7 @@ internal fun SaveWorkout(
                 TextButton(onClick = {
                     asking = false
                     val result = done()
-                    onSave(result, Routines.updated(routine, result))
+                    onSave(result, Routines.updated(routine, session))
                 }) { Text(stringResource(R.string.update_routine)) }
             },
             dismissButton = {

@@ -212,27 +212,39 @@ object Logging {
 }
 
 object Routines {
-    /** Whether [session] changed [routine]'s exercises or how many sets each has. */
+    /**
+     * Whether the workout [active] (as it stands, before Finish drops unticked sets) changed [routine]'s
+     * exercises, how many sets each has, or a rest.
+     */
     fun changed(
         routine: Routine,
-        session: Session,
-    ): Boolean = routine.exercises.map { it.exerciseId to it.sets.size } != session.exercises.map { it.exerciseId to it.sets.size }
+        active: ActiveSession,
+    ): Boolean =
+        routine.exercises.map { Triple(it.exerciseId, it.sets.size, it.restSeconds) } !=
+            active.exercises.map { Triple(it.exerciseId, it.sets.size, it.restSeconds) }
 
-    /** [routine] made from [session]: its exercises and sets as the plan, keeping rests and notes. */
+    /**
+     * [routine] made from the workout [active]: its exercises (one skipped stays; one removed goes), sets and
+     * rests as the plan. A set's values are what was logged, or else what the routine planned; notes stay.
+     */
     fun updated(
         routine: Routine,
-        session: Session,
+        active: ActiveSession,
     ): Routine {
         val old = routine.exercises.associateBy { it.exerciseId }
         return routine.copy(
             exercises =
-                session.exercises.map { e ->
-                    val before = old[e.exerciseId]
+                active.exercises.map { e ->
+                    val plan = e.plan.ifEmpty { old[e.exerciseId]?.sets.orEmpty() }
                     ExerciseEntry(
                         exerciseId = e.exerciseId,
-                        sets = e.sets.map { it.copy(done = false) },
-                        restSeconds = before?.restSeconds ?: e.restSeconds,
-                        note = before?.note ?: "",
+                        sets =
+                            e.sets.mapIndexed { i, s ->
+                                val logged = s.kg != null || s.reps != null || s.seconds != null || s.km != null
+                                (if (logged) s else plan.getOrNull(i)?.copy(type = s.type) ?: WorkSet(type = s.type)).copy(done = false)
+                            },
+                        restSeconds = e.restSeconds,
+                        note = old[e.exerciseId]?.note ?: e.note,
                     )
                 },
         )
