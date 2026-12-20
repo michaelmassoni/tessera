@@ -103,8 +103,7 @@ object Records {
         type: RecordType,
         value: Double,
         best: Double?,
-    ): Boolean =
-        best != null && if (type.lowerIsBetter) value < best - EPSILON else value > best + EPSILON
+    ): Boolean = best != null && if (type.lowerIsBetter) value < best - EPSILON else value > best + EPSILON
 
     private fun pick(
         type: RecordType,
@@ -183,14 +182,43 @@ object Records {
         return (fromSets + fromSession).sortedBy { it.type.ordinal }
     }
 
+    /** Each workout's best for [type] (its session value for a session type), oldest first, as (start, value). */
+    fun perSession(
+        history: List<Session>,
+        exerciseId: String,
+        type: RecordType,
+    ): List<Pair<Long, Double>> =
+        history
+            .mapNotNull { s ->
+                val sets = s.exercises.filter { it.exerciseId == exerciseId }.flatMap { it.sets }
+                if (sets.isEmpty()) return@mapNotNull null
+                val value =
+                    if (type.session) {
+                        sessionValue(type, sets)
+                    } else {
+                        sets.filter { it.done && it.type != SetType.Warmup }.mapNotNull { setValue(type, it) }.reduceOrNull {
+                            a,
+                            b,
+                            ->
+                            pick(type, a, b)!!
+                        }
+                    }
+                value?.let { s.start to it }
+            }.sortedBy { it.first }
+
     /** The heaviest weight lifted for each number of reps, fewest reps first. */
     fun setRecords(
         history: List<Session>,
         exerciseId: String,
     ): List<Pair<Int, Double>> =
-        history.asSequence()
-            .flatMap { s -> s.exercises.asSequence().filter { it.exerciseId == exerciseId }.flatMap { it.sets.asSequence() } }
-            .filter { it.done && it.type != SetType.Warmup && (it.reps ?: 0) > 0 && (it.kg ?: 0.0) > 0 }
+        history
+            .asSequence()
+            .flatMap { s ->
+                s.exercises
+                    .asSequence()
+                    .filter { it.exerciseId == exerciseId }
+                    .flatMap { it.sets.asSequence() }
+            }.filter { it.done && it.type != SetType.Warmup && (it.reps ?: 0) > 0 && (it.kg ?: 0.0) > 0 }
             .groupBy { it.reps!! }
             .map { (reps, sets) -> reps to sets.maxOf { it.kg!! } }
             .sortedBy { it.first }

@@ -3,7 +3,9 @@ package io.github.michaelmassoni.tessera.health.engine.strength
 import io.github.michaelmassoni.tessera.health.engine.WeightUnit
 import io.github.michaelmassoni.tessera.health.engine.strength.Logging.addSet
 import io.github.michaelmassoni.tessera.health.engine.strength.Logging.adjustRest
+import io.github.michaelmassoni.tessera.health.engine.strength.Logging.current
 import io.github.michaelmassoni.tessera.health.engine.strength.Logging.finish
+import io.github.michaelmassoni.tessera.health.engine.strength.Logging.setSet
 import io.github.michaelmassoni.tessera.health.engine.strength.Logging.tick
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -134,20 +136,53 @@ class StrengthTest {
         assertEquals(77_000L, second.adjustRest(-15, 3000).restUntil)
         assertNull(second.adjustRest(-100, 3000).restUntil)
         // Ticking again unticks, keeping the values.
-        assertFalse(second.tick(0, 0, null, ExerciseKind.Weight, 4000)!!.exercises[0].sets[0].done)
+        assertFalse(
+            second
+                .tick(0, 0, null, ExerciseKind.Weight, 4000)!!
+                .exercises[0]
+                .sets[0]
+                .done,
+        )
+    }
+
+    @Test
+    fun currentIsTheFirstUntickedSet() {
+        val a =
+            ActiveSession(
+                "a",
+                "Push",
+                0,
+                exercises =
+                    listOf(
+                        ExerciseEntry("bench", listOf(set(60.0, 8), set(60.0, 8))),
+                        ExerciseEntry("pull", listOf(set(null, 10, done = false))),
+                    ),
+            )
+        assertEquals(1 to 0, a.current())
+        assertEquals(null, a.copy(exercises = a.exercises.take(1)).current())
+        assertEquals(0 to 1, a.setSet(0, 1, set(60.0, 8, done = false)).current())
     }
 
     @Test
     fun addSetKeepsTheTypeButNotWarmups() {
         val active = ActiveSession("a", "Push", 0, exercises = listOf(ExerciseEntry("bench", listOf(WorkSet(type = SetType.Warmup)))))
-        assertEquals(SetType.Normal, active.addSet(0).exercises[0].sets[1].type)
+        assertEquals(
+            SetType.Normal,
+            active
+                .addSet(0)
+                .exercises[0]
+                .sets[1]
+                .type,
+        )
     }
 
     @Test
     fun finishKeepsTickedSetsOnly() {
         val active =
             ActiveSession(
-                "a", "Push", 0,
+                "a",
+                "Push",
+                0,
                 exercises =
                     listOf(
                         ExerciseEntry("bench", listOf(set(60.0, 8), set(60.0, null, done = false)), workoutNote = "Felt good"),

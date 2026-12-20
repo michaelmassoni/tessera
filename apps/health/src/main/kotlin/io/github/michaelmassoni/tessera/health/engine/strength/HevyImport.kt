@@ -122,7 +122,14 @@ object HevyImport {
 
         fun List<String>.number(i: Int): Double? = at(i).takeIf { it.isNotEmpty() }?.toDoubleOrNull()
 
-        fun time(text: String): Long? = runCatching { LocalDateTime.parse(text, DATE).atZone(zone).toInstant().toEpochMilli() }.getOrNull()
+        fun time(text: String): Long? =
+            runCatching {
+                LocalDateTime
+                    .parse(text, DATE)
+                    .atZone(zone)
+                    .toInstant()
+                    .toEpochMilli()
+            }.getOrNull()
 
         val taken = existing.map { it.start }.toSet()
         val ids = library.all.map { it.id }.toMutableSet()
@@ -150,7 +157,13 @@ object HevyImport {
                     sets.any { (it.number(duration) ?: 0.0) > 0 } && sets.none { (it.number(reps) ?: 0.0) > 0 } -> ExerciseKind.Duration
                     else -> ExerciseKind.Reps
                 }
-            val equipment = Regex("\\(([^)]+)\\)$").find(name)?.groupValues?.get(1)?.lowercase()?.let(::equipmentOf) ?: "other"
+            val equipment =
+                Regex("\\(([^)]+)\\)$")
+                    .find(name)
+                    ?.groupValues
+                    ?.get(1)
+                    ?.lowercase()
+                    ?.let(::equipmentOf) ?: "other"
             val id = Library.customId(name, ids)
             ids += id
             made[name] = Exercise(id = id, name = name, equipment = equipment, kind = kind, custom = true)
@@ -228,7 +241,7 @@ object Csv {
         val field = StringBuilder()
         var quoted = false
         var i = 0
-        val body = text.removePrefix("﻿")
+        val body = text.removePrefix("")
         while (i < body.length) {
             val c = body[i]
             when {
@@ -236,11 +249,16 @@ object Csv {
                     field.append('"')
                     i++
                 }
-                c == '"' -> quoted = !quoted
+
+                c == '"' -> {
+                    quoted = !quoted
+                }
+
                 !quoted && c == ',' -> {
                     row += field.toString()
                     field.clear()
                 }
+
                 !quoted && (c == '\n' || c == '\r') -> {
                     if (c == '\r' && body.getOrNull(i + 1) == '\n') i++
                     row += field.toString()
@@ -248,7 +266,10 @@ object Csv {
                     rows += row
                     row = mutableListOf()
                 }
-                else -> field.append(c)
+
+                else -> {
+                    field.append(c)
+                }
             }
             i++
         }

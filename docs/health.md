@@ -156,7 +156,7 @@ The layout lives in Health's own file.
 section lists Walk, Run, Cycle, Hike, Swim, Yoga and Other workout; strength training is logged set
 by set instead. The **timed workout screen** shows the type and the time since it began, large, with Pause
 or Resume, Finish and Discard. The start and the pauses are saved in Health's own file, so the timer
-carries on when the app closes or the phone restarts: no foreground service, notification or
+carries on when the app closes or the phone restarts, with the live notification (below); no
 location. Today shows a card while it runs. **Finish** writes a Health Connect exercise session
 (start, end, type, with its pauses as pause segments). Starting asks for Health Connect's exercise
 permission first if it's missing.
@@ -182,8 +182,8 @@ While a workout is in progress, Start empty workout and Start routine ask to fin
 first, and Today shows the "in progress" card (as for a timed workout).
 
 **Routine editor**: a name, then the routine's exercises in order. Each has its planned sets
-(type, weight, reps, or time and distance for those kinds), a rest time (Off, 30 s to 5 min, in
-15 s steps under 2 min) and a note. **Add exercises** opens the picker. An exercise's ⋮ menu: Move
+(type, weight, reps, or time and distance for those kinds), a rest time (Off, 15 s to 2 min in
+15 s steps, then 30 s steps to 5 min) and a note. **Add exercises** opens the picker. An exercise's ⋮ menu: Move
 up, Move down, Replace, Remove. Save is disabled until there's a name and an exercise.
 
 **Exercise picker**: `TesseraSearchTopBar`, then filter chips for equipment and muscle, then
@@ -248,7 +248,7 @@ Set records (the heaviest weight lifted for each number of reps) are shown on th
 but don't pop up, as in Hevy.
 
 **Finish** opens **Save workout**: the title (the routine's name, or "Workout"), a "How did it go?"
-note, Duration, Volume and Sets, the records broken, and **Date** (the start, editable), then
+note, Duration, Volume and Sets, the records broken, and **Started** and **Ended** (editable), then
 **Save** and **Discard workout**. Ticking Finish with unticked sets that have values asks whether to
 drop them. Saving writes a Health Connect exercise session (type strength training, with pauses) as
 the timed workouts do, if Health Connect is there. When the workout came from a routine and its
@@ -259,9 +259,9 @@ and reps as the plan).
 exercises' best sets. A workout's page lists every set; its ⋮ offers Edit (the logging screen,
 without the timer) and Delete.
 
-**Exercise page**: the photo, the muscles and equipment, then charts (Heaviest weight, Best est.
-1RM, Session volume; or the type's own) over the D/W/M/3M/Y periods of the metric pages, the
-records, the set records, and the history of that exercise's sets by workout.
+**Exercise page**: the photo, the muscles and equipment, then a chart of each of the type's records
+(one point per workout, over 3 months, a year or all time), the records, the set records, and the
+history of that exercise's sets by workout. Its ⋮ > Rename renames it.
 
 **Library**: free-exercise-db (github.com/yuhonas/free-exercise-db, public domain under the
 Unlicense), about 870 exercises. `scripts/exercise-db.sh` trims it to name, equipment, muscles and
@@ -279,6 +279,23 @@ exercises (renamed to Hevy's name); an unknown title becomes a new exercise, its
 columns it uses. A workout whose start time is already in the history is skipped, so importing
 twice adds nothing. The export has no routines; the result says so ("Imported 18 workouts and 27
 exercises. Routines aren't in Hevy's export"). Superset and RPE columns are read and ignored.
+
+### Live notification
+
+Added 2026-12-20 at the maintainer's request. While a workout is in progress an ongoing notification
+follows it, asking Android 16 to make it a Live Update (status bar chip, top of the lock screen):
+
+- **Strength:** the current exercise (the first unticked set, in order) as the title, and "Set 2 of 4
+  · 50 kg × 12" (the set's values or hints), with the workout's time ticking and the workout's name.
+  **Done** ticks that set as the app would, starting the rest. During a rest: "Rest" with the
+  countdown, "Next: Bench Press · Set 3 of 4", **+15 s** and **Skip rest**. When every set is ticked:
+  "All sets done".
+- **Timed:** the type and its time, with **Pause** or **Resume**.
+
+Tapping it opens the workout. It's a plain ongoing notification, updated when the workout changes
+(the system draws the ticking time), so nothing runs in the background between sets; the rest's
+short service shows the same notification. After a restart it comes back. The end of a rest is a
+separate notification on its own channel (sound and vibration, gone after 15 s).
 
 **Settings > Workouts**: Weight unit (kg or lb; the file stores kg), Default rest time for new
 exercises (Off), Record sound (on), Import from Hevy.
@@ -344,10 +361,11 @@ them itself (Settings > Data sources > Health Connect).
   missing. Without it the widget shows the last total the app read.
 - `ACTIVITY_RECOGNITION`, for the phone's step counter, asked when **Count steps on this phone** is
   turned on.
-- `POST_NOTIFICATIONS`, for habit reminders and the rest timer, asked when the first reminder is set or the first
+- `POST_NOTIFICATIONS`, for habit reminders, the live workout notification and the rest timer, asked when the first reminder is set or the first
   strength workout starts.
-- `FOREGROUND_SERVICE` and `FOREGROUND_SERVICE_SHORT_SERVICE`: the rest timer's countdown while the
-  screen is off, only during a rest (Strength workouts).
+- `FOREGROUND_SERVICE`: the rest timer's short service (type `shortService`, which needs no other
+  permission), only during a rest (Strength workouts).
+- `POST_PROMOTED_NOTIFICATIONS`: the live workout notification may become a Live Update (Android 16).
 - `RECEIVE_BOOT_COMPLETED`, to read the step counter after a reboot and reschedule reminders.
 - **No `INTERNET`.** Nothing in Health uses the network. (WorkManager adds `WAKE_LOCK`,
   `ACCESS_NETWORK_STATE` and `FOREGROUND_SERVICE` to the merged manifest for its own scheduling.)

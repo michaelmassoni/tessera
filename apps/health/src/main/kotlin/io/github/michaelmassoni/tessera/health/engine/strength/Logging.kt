@@ -37,9 +37,10 @@ object Previous {
         val result = ArrayList<WorkSet?>(entry.sets.size)
         entry.sets.forEachIndexed { i, set ->
             val before = if (i > 0) entry.sets[i - 1].orHint(result[i - 1]) else null
-            result += matched[i] ?: entry.plan.getOrNull(i)?.takeIf { it.kg != null || it.reps != null || it.seconds != null } ?: before?.let {
-                WorkSet(kg = it.kg, reps = it.reps, seconds = it.seconds, km = it.km)
-            }
+            result +=
+                matched[i] ?: entry.plan.getOrNull(i)?.takeIf { it.kg != null || it.reps != null || it.seconds != null } ?: before?.let {
+                    WorkSet(kg = it.kg, reps = it.reps, seconds = it.seconds, km = it.km)
+                }
         }
         return result
     }
@@ -84,18 +85,33 @@ object Logging {
     fun ActiveSession.addExercises(
         ids: List<String>,
         rest: Int,
-    ): ActiveSession = copy(exercises = exercises + ids.map { ExerciseEntry(exerciseId = it, sets = listOf(WorkSet()), restSeconds = rest) })
+    ): ActiveSession =
+        copy(exercises = exercises + ids.map { ExerciseEntry(exerciseId = it, sets = listOf(WorkSet()), restSeconds = rest) })
 
     fun ActiveSession.addSet(exercise: Int): ActiveSession =
         update(exercise) { e ->
-            val type = e.sets.lastOrNull()?.type?.takeIf { it != SetType.Warmup } ?: SetType.Normal
+            val type =
+                e.sets
+                    .lastOrNull()
+                    ?.type
+                    ?.takeIf { it != SetType.Warmup } ?: SetType.Normal
             e.copy(sets = e.sets + WorkSet(type = type))
         }
 
     fun ActiveSession.removeSet(
         exercise: Int,
         set: Int,
-    ): ActiveSession = update(exercise) { e -> e.copy(sets = e.sets.filterIndexed { i, _ -> i != set }, plan = e.plan.filterIndexed { i, _ -> i != set }) }
+    ): ActiveSession =
+        update(exercise) { e ->
+            e.copy(
+                sets = e.sets.filterIndexed { i, _ -> i != set },
+                plan =
+                    e.plan.filterIndexed { i, _ ->
+                        i !=
+                            set
+                    },
+            )
+        }
 
     fun ActiveSession.removeExercise(exercise: Int): ActiveSession = copy(exercises = exercises.filterIndexed { i, _ -> i != exercise })
 
@@ -150,6 +166,15 @@ object Logging {
     fun ActiveSession.untickedWithValues(): Int =
         exercises.sumOf { e -> e.sets.count { !it.done && (it.kg != null || it.reps != null || it.seconds != null || it.km != null) } }
 
+    /** The set to do next: the first unticked one, in exercise order, as (exercise, set); null when all are ticked. */
+    fun ActiveSession.current(): Pair<Int, Int>? =
+        exercises.withIndex().firstNotNullOfOrNull { (i, e) ->
+            e.sets
+                .indexOfFirst { !it.done }
+                .takeIf { it >= 0 }
+                ?.let { i to it }
+        }
+
     fun ActiveSession.doneSets(): Int = exercises.sumOf { e -> e.sets.count { it.done } }
 
     /** The workout to keep: ticked sets only, exercises with none dropped, notes moved over. */
@@ -169,7 +194,16 @@ object Logging {
             exercises =
                 exercises.mapNotNull { e ->
                     val done = e.sets.filter { it.done }
-                    if (done.isEmpty()) null else ExerciseEntry(exerciseId = e.exerciseId, sets = done, restSeconds = e.restSeconds, workoutNote = e.workoutNote)
+                    if (done.isEmpty()) {
+                        null
+                    } else {
+                        ExerciseEntry(
+                            exerciseId = e.exerciseId,
+                            sets = done,
+                            restSeconds = e.restSeconds,
+                            workoutNote = e.workoutNote,
+                        )
+                    }
                 },
         )
 
@@ -182,8 +216,7 @@ object Routines {
     fun changed(
         routine: Routine,
         session: Session,
-    ): Boolean =
-        routine.exercises.map { it.exerciseId to it.sets.size } != session.exercises.map { it.exerciseId to it.sets.size }
+    ): Boolean = routine.exercises.map { it.exerciseId to it.sets.size } != session.exercises.map { it.exerciseId to it.sets.size }
 
     /** [routine] made from [session]: its exercises and sets as the plan, keeping rests and notes. */
     fun updated(

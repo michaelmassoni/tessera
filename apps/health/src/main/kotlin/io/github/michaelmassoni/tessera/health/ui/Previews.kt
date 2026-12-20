@@ -30,6 +30,7 @@ import io.github.michaelmassoni.tessera.health.engine.TileSize
 import io.github.michaelmassoni.tessera.health.engine.TileSpec
 import io.github.michaelmassoni.tessera.health.engine.Units
 import io.github.michaelmassoni.tessera.health.engine.WorkoutType
+import io.github.michaelmassoni.tessera.health.ui.strength.NoStrength
 import java.time.LocalDate
 import java.time.ZoneOffset
 import kotlin.math.sin
@@ -180,6 +181,7 @@ private fun App(
         HealthApp(
             state = state,
             actions = NoActions,
+            strength = NoStrength,
             snackbar = remember { SnackbarHostState() },
             initialKey = key,
             initialEditing = editing,
@@ -346,14 +348,6 @@ private fun WorkoutPreview() {
 private fun LogPreview() {
     TesseraTheme(dynamicColor = false) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surfaceContainerLow) { LogList(sample) {} }
-    }
-}
-
-@TesseraPreviews
-@Composable
-private fun StartPreview() {
-    TesseraTheme(dynamicColor = false) {
-        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surfaceContainerLow) { StartList {} }
     }
 }
 

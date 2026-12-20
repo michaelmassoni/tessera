@@ -31,8 +31,13 @@
     <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND" />
     <!-- The phone's step counter, asked when Count steps on this phone is turned on. -->
     <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
-    <!-- Habit reminders, asked when the first is set. Inexact alarms: no exact-alarm permission. -->
+    <!-- Habit reminders and the live workout notification, asked when the first reminder is set or the
+         first workout starts. Inexact alarms: no exact-alarm permission. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- The live workout notification may become a Live Update (Android 16). -->
+    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
+    <!-- The rest timer's short foreground service, only during a rest (docs/health.md). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <!-- Sets reminders again and reads the step counter after a restart. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
@@ -122,6 +127,16 @@
         <receiver
             android:name=".reminders.ReminderReceiver"
             android:exported="false" />
+
+        <!-- The live workout notification's buttons. -->
+        <receiver
+            android:name=".workout.WorkoutReceiver"
+            android:exported="false" />
+
+        <service
+            android:name=".workout.RestService"
+            android:exported="false"
+            android:foregroundServiceType="shortService" />
 
         <!-- System broadcasts after a restart, a time change or an update; it only sets alarms again. -->
         <receiver

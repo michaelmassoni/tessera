@@ -22,6 +22,10 @@ import io.github.michaelmassoni.tessera.health.engine.Reading
 import io.github.michaelmassoni.tessera.health.engine.Series
 import io.github.michaelmassoni.tessera.health.engine.Units
 import io.github.michaelmassoni.tessera.health.engine.WorkoutType
+import io.github.michaelmassoni.tessera.health.ui.strength.StrengthActions
+import io.github.michaelmassoni.tessera.health.ui.strength.StrengthApp
+import io.github.michaelmassoni.tessera.health.ui.strength.StrengthRoute
+import io.github.michaelmassoni.tessera.health.ui.strength.StrengthState
 import java.time.LocalDate
 
 /** Health Connect, as far as Today is concerned. */
@@ -53,6 +57,8 @@ data class HealthState(
     val series: Map<Metric, Series> = emptyMap(),
     /** Offer to count steps with the phone (not decided yet, and the phone has a step counter). */
     val offerSteps: Boolean = false,
+    /** Strength workouts: routines, history and the one in progress. */
+    val strength: StrengthState = StrengthState(),
 ) {
     fun series(metric: Metric): Series = series[metric] ?: Series.Empty
 }
@@ -124,6 +130,7 @@ internal const val SERIES = "series:"
 internal const val HABIT = "habit:"
 internal const val EDIT_HABIT = "edit:"
 internal const val WORKOUT = "workout"
+internal const val STRENGTH = "strength:"
 
 /**
  * The app: Today, a metric or measurement over time, the habits, a habit and its editor; and the
@@ -133,10 +140,13 @@ internal const val WORKOUT = "workout"
 fun HealthApp(
     state: HealthState,
     actions: HealthActions,
+    strength: StrengthActions,
     snackbar: SnackbarHostState,
     modifier: Modifier = Modifier,
     openHabit: String? = null,
     onOpenHabitSeen: () -> Unit = {},
+    openWorkout: Boolean = false,
+    onOpenWorkoutSeen: () -> Unit = {},
     initialKey: String = TODAY,
     initialEntry: EntryTarget? = null,
     initialEditing: Boolean = false,
@@ -147,7 +157,6 @@ fun HealthApp(
     var choosing by rememberSaveable { mutableStateOf(false) }
     var editing by rememberSaveable { mutableStateOf(initialEditing) }
     var logging by rememberSaveable { mutableStateOf(false) }
-    var starting by rememberSaveable { mutableStateOf(false) }
     // A habit just saved, shown until the saved data arrives (the store writes off the main thread).
     var justSaved by remember { mutableStateOf<Habit?>(null) }
 
@@ -155,6 +164,12 @@ fun HealthApp(
         openHabit?.let {
             key = HABIT + it
             onOpenHabitSeen()
+        }
+    }
+    LaunchedEffect(openWorkout, state.strength.data.active != null) {
+        if (openWorkout) {
+            key = if (state.data.workout != null) WORKOUT else STRENGTH + StrengthRoute.LOG
+            onOpenWorkoutSeen()
         }
     }
 
@@ -189,8 +204,9 @@ fun HealthApp(
                     onEditing = { editing = it },
                     onPrefs = actions::updatePrefs,
                     onLog = { logging = true },
-                    onStart = { if (state.data.workout != null) key = WORKOUT else starting = true },
+                    onStart = { key = if (state.data.workout != null) WORKOUT else STRENGTH + StrengthRoute.HOME },
                     onWorkout = { key = WORKOUT },
+                    onStrength = { key = STRENGTH + StrengthRoute.LOG },
                     onAdd = ::add,
                     onCheckIn = { id, delta -> actions.checkIn(id, state.today, delta) },
                     onConnect = actions::connect,
@@ -207,6 +223,19 @@ fun HealthApp(
                     onAdd = { entry = EntryTarget(it) },
                     onEdit = { k, r -> entry = EntryTarget(k, r) },
                     hourly = actions::hourly,
+                )
+            }
+
+            current.startsWith(STRENGTH) -> {
+                StrengthApp(
+                    state = state.strength,
+                    actions = strength,
+                    onExit = ::back,
+                    onStartTimed = {
+                        actions.startWorkout(it)
+                        key = WORKOUT
+                    },
+                    initial = current.removePrefix(STRENGTH),
                 )
             }
 
@@ -291,16 +320,6 @@ fun HealthApp(
                 add(it)
             },
             onDismiss = { logging = false },
-        )
-    }
-    if (starting) {
-        StartSheet(
-            onStart = {
-                starting = false
-                actions.startWorkout(it)
-                key = WORKOUT
-            },
-            onDismiss = { starting = false },
         )
     }
     if (choosing) {

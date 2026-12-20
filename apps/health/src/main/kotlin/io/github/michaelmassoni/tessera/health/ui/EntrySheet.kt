@@ -318,7 +318,7 @@ internal fun EntryForm(
 /** A date and a time, each opening its picker. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DateTimeRow(
+internal fun DateTimeRow(
     label: String,
     millis: Long,
     onChange: (Long) -> Unit,

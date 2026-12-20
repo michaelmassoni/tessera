@@ -39,7 +39,12 @@ class Library(
 
     /** Exercises used in [sessions] (newest first), most recent first. */
     fun recent(sessions: List<Session>): List<Exercise> =
-        sessions.asSequence().flatMap { s -> s.exercises.asSequence().map { it.exerciseId } }.distinct().mapNotNull { byId[it] }.toList()
+        sessions
+            .asSequence()
+            .flatMap { s -> s.exercises.asSequence().map { it.exerciseId } }
+            .distinct()
+            .mapNotNull { byId[it] }
+            .toList()
 
     companion object {
         private val json = Json { ignoreUnknownKeys = true }
@@ -49,15 +54,39 @@ class Library(
         /** The library's equipment words, in the order the picker's chips show them. */
         val EQUIPMENT =
             listOf(
-                "barbell", "dumbbell", "machine", "cable", "kettlebells", "bands", "body only",
-                "e-z curl bar", "medicine ball", "exercise ball", "foam roll", "other",
+                "barbell",
+                "dumbbell",
+                "machine",
+                "cable",
+                "kettlebells",
+                "bands",
+                "body only",
+                "e-z curl bar",
+                "medicine ball",
+                "exercise ball",
+                "foam roll",
+                "other",
             )
 
         /** The library's muscle words, in the order the picker's chips show them. */
         val MUSCLES =
             listOf(
-                "chest", "shoulders", "biceps", "triceps", "forearms", "lats", "middle back", "lower back",
-                "traps", "neck", "abdominals", "quadriceps", "hamstrings", "glutes", "calves", "adductors",
+                "chest",
+                "shoulders",
+                "biceps",
+                "triceps",
+                "forearms",
+                "lats",
+                "middle back",
+                "lower back",
+                "traps",
+                "neck",
+                "abdominals",
+                "quadriceps",
+                "hamstrings",
+                "glutes",
+                "calves",
+                "adductors",
                 "abductors",
             )
 
@@ -66,7 +95,14 @@ class Library(
             name: String,
             taken: Set<String>,
         ): String {
-            val base = "custom:" + name.trim().lowercase().replace(Regex("[^a-z0-9]+"), "_").trim('_').ifEmpty { "exercise" }
+            val base =
+                "custom:" +
+                    name
+                        .trim()
+                        .lowercase()
+                        .replace(Regex("[^a-z0-9]+"), "_")
+                        .trim('_')
+                        .ifEmpty { "exercise" }
             if (base !in taken) return base
             return generateSequence(2) { it + 1 }.map { "${base}_$it" }.first { it !in taken }
         }

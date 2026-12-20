@@ -10,6 +10,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.core.net.toUri
@@ -34,11 +35,17 @@ import io.github.michaelmassoni.tessera.health.engine.Series
 import io.github.michaelmassoni.tessera.health.engine.StepsSeen
 import io.github.michaelmassoni.tessera.health.engine.Units
 import io.github.michaelmassoni.tessera.health.engine.WorkoutType
+import io.github.michaelmassoni.tessera.health.engine.strength.ActiveSession
+import io.github.michaelmassoni.tessera.health.engine.strength.Routine
+import io.github.michaelmassoni.tessera.health.engine.strength.Session
+import io.github.michaelmassoni.tessera.health.engine.strength.StrengthData
 import io.github.michaelmassoni.tessera.health.reminders.HabitReminders
 import io.github.michaelmassoni.tessera.health.ui.ConnectState
 import io.github.michaelmassoni.tessera.health.ui.HealthActions
 import io.github.michaelmassoni.tessera.health.ui.HealthApp
 import io.github.michaelmassoni.tessera.health.ui.HealthState
+import io.github.michaelmassoni.tessera.health.ui.strength.StrengthActions
+import io.github.michaelmassoni.tessera.health.ui.strength.StrengthState
 import io.github.michaelmassoni.tessera.health.widget.HealthWidget
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -55,6 +62,7 @@ class MainActivity : ComponentActivity() {
     private var othersWriteSteps by mutableStateOf(true)
     private var today by mutableStateOf(LocalDate.now())
     private var openHabit by mutableStateOf<String?>(null)
+    private var openWorkout by mutableStateOf(false)
 
     private val askHealthConnect =
         registerForActivityResult(PermissionController.createRequestPermissionResultContract()) { refresh() }
@@ -73,12 +81,17 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         lifecycleScope.launch(Dispatchers.IO) { healthStore.load() }
+        lifecycleScope.launch(Dispatchers.IO) { strengthStore.load() }
         if (savedInstanceState == null) handle(intent)
         val actions = Actions()
+        val strength = Strength()
         setTesseraContent {
             SetupGate(SetupSpec(offerRestore = true)) {
                 val data by healthStore.data.collectAsStateWithLifecycle()
                 val loaded = data ?: HealthData()
+                val lifting by strengthStore.data.collectAsStateWithLifecycle()
+                val liftingData = lifting ?: StrengthData()
+                val library = remember(lifting != null, liftingData.custom, liftingData.names) { strengthStore.library(liftingData) }
                 HealthApp(
                     state =
                         HealthState(
@@ -91,11 +104,15 @@ class MainActivity : ComponentActivity() {
                             offerSteps =
                                 data != null && loaded.prefs.countSteps == null && !othersWriteSteps &&
                                     PhoneSteps.hasSensor(this),
+                            strength = StrengthState(liftingData, library),
                         ),
                     actions = actions,
+                    strength = strength,
                     snackbar = snackbar,
                     openHabit = openHabit,
                     onOpenHabitSeen = { openHabit = null },
+                    openWorkout = openWorkout,
+                    onOpenWorkoutSeen = { openWorkout = false },
                 )
             }
         }
@@ -114,6 +131,10 @@ class MainActivity : ComponentActivity() {
 
     private fun handle(intent: Intent?) {
         intent?.getStringExtra(EXTRA_HABIT)?.let { openHabit = it }
+        if (intent?.getBooleanExtra(EXTRA_OPEN_WORKOUT, false) == true) {
+            intent.removeExtra(EXTRA_OPEN_WORKOUT)
+            openWorkout = true
+        }
         if (intent?.getBooleanExtra(EXTRA_ASK_BACKGROUND, false) == true) {
             intent.removeExtra(EXTRA_ASK_BACKGROUND)
             // Health Connect's screen lists only what's missing; nothing shows if all is granted.
@@ -297,6 +318,7 @@ class MainActivity : ComponentActivity() {
         override fun startWorkout(type: WorkoutType) {
             val now = System.currentTimeMillis()
             change { it.copy(workout = ActiveWorkout(type, now)) }
+            askNotificationsIfNeeded()
             // Ask now for what Finish will need, so the workout isn't stuck at the end.
             lifecycleScope.launch {
                 if (connect.availability() == Availability.Available &&
@@ -353,9 +375,70 @@ class MainActivity : ComponentActivity() {
         ): Map<Int, Double> = withContext(Dispatchers.IO) { connect.hourly(metric, date) }
     }
 
+    /** Asks for notifications, for the live notification and the rest timer, if not granted yet. */
+    private fun askNotificationsIfNeeded() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
+    /** Asks for Health Connect's exercise permission when missing, so finishing a workout can save it. */
+    private fun askExerciseIfNeeded() {
+        lifecycleScope.launch {
+            if (connect.availability() == Availability.Available &&
+                !withContext(Dispatchers.IO) { connect.canWrite(Metric.Exercise) }
+            ) {
+                askHealthConnect.launch(withContext(Dispatchers.IO) { connect.permissions() })
+            }
+        }
+    }
+
+    private inner class Strength : StrengthActions {
+        override fun update(change: (StrengthData) -> StrengthData) = strengthStore.update(change)
+
+        override fun start(session: ActiveSession) {
+            strengthStore.update { it.copy(active = session) }
+            askNotificationsIfNeeded()
+            askExerciseIfNeeded()
+        }
+
+        override fun save(
+            session: Session,
+            routine: Routine?,
+        ) {
+            strengthStore.update { d ->
+                d.copy(
+                    sessions = (d.sessions.filter { it.id != session.id } + session).sortedByDescending { it.start },
+                    active = d.active?.takeIf { it.id != session.id },
+                    routines = if (routine == null) d.routines else d.routines.map { if (it.id == routine.id) routine else it },
+                )
+            }
+            lifecycleScope.launch {
+                // Health Connect gets the session too, so it counts in Workouts (docs/health.md, Finish).
+                val entry =
+                    Entry(
+                        metric = Metric.Exercise,
+                        time = Instant.ofEpochMilli(session.start),
+                        end = Instant.ofEpochMilli(session.end),
+                        workout = WorkoutType.Strength,
+                        pauses = emptyList(),
+                        timed = true,
+                    )
+                val written = connect.availability() == Availability.Available && withContext(Dispatchers.IO) { connect.save(entry) }
+                if (written) refresh()
+                snackbar.showSnackbar(getString(R.string.workout_saved))
+            }
+        }
+    }
+
     companion object {
         /** From a habit reminder: the habit to open. */
         const val EXTRA_HABIT = "io.github.michaelmassoni.tessera.health.HABIT"
+
+        /** From the live workout notification: open the workout in progress. */
+        const val EXTRA_OPEN_WORKOUT = "io.github.michaelmassoni.tessera.health.OPEN_WORKOUT"
 
         /** From the widget's steps row: ask for the permission to read steps in the background. */
         const val EXTRA_ASK_BACKGROUND = "io.github.michaelmassoni.tessera.health.ASK_BACKGROUND"
