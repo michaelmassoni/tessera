@@ -152,6 +152,8 @@
     <string name="no_media">No pictures or videos in this conversation yet.</string>
     <!-- Drafts, codes, blocked numbers, unread, swipe, camera (docs/messages.md, 1.4). -->
     <string name="draft_label">Draft:</string>
+    <string name="mark_unread">Mark as unread</string>
+    <string name="blocked_numbers">Blocked numbers</string>
     <string name="code">Code</string>
     <string name="code_copied">Code copied</string>
     <string name="copy_code_value">Copy %1$s</string>

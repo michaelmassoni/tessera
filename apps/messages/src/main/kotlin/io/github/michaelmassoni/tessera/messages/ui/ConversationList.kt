@@ -174,15 +174,19 @@ internal fun ConversationList(
                                 contentDescription = stringResource(if (showArchived) R.string.unarchive else R.string.archive),
                             )
                         }
+                        // Mark as read while any is unread, otherwise Mark as unread.
+                        val anyUnread = chosen.any { it.unread }
                         IconButton(onClick = {
                             needsDefault {
-                                actions.markRead(selected)
+                                if (anyUnread) actions.markRead(selected) else actions.markUnread(selected)
                                 selected = emptySet()
                             }
                         }) {
                             Icon(
-                                painterResource(DesignR.drawable.ic_mark_chat_read),
-                                contentDescription = stringResource(R.string.mark_read),
+                                painterResource(
+                                    if (anyUnread) DesignR.drawable.ic_mark_chat_read else DesignR.drawable.ic_mark_chat_unread,
+                                ),
+                                contentDescription = stringResource(if (anyUnread) R.string.mark_read else R.string.mark_unread),
                             )
                         }
                         if (chosen.size == 1 && chosen.single().addresses.size == 1) {
@@ -227,6 +231,17 @@ internal fun ConversationList(
                                         onClick = {
                                             menu = false
                                             showArchived = true
+                                        },
+                                    )
+                                }
+                                // Android lets only the default SMS (or phone) app open its blocked list.
+                                if (state.isDefault) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.blocked_numbers)) },
+                                        leadingIcon = { Icon(painterResource(DesignR.drawable.ic_block), contentDescription = null) },
+                                        onClick = {
+                                            menu = false
+                                            actions.openBlockedNumbers()
                                         },
                                     )
                                 }

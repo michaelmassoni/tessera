@@ -13,6 +13,7 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.ContactsContract
 import android.provider.Settings
+import android.telecom.TelecomManager
 import android.util.Log
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -468,6 +469,17 @@ class MainActivity : ComponentActivity() {
                 store.markRead(threads)
                 threads.forEach(Notifier(this@MainActivity)::cancel)
             }
+
+        override fun markUnread(threads: Set<Long>) = write { store.markUnread(threads) }
+
+        override fun openBlockedNumbers() {
+            val telecom = getSystemService(TelecomManager::class.java)
+            try {
+                startActivity(telecom.createManageBlockedNumbersIntent())
+            } catch (_: ActivityNotFoundException) {
+                toast(R.string.cant_open)
+            }
+        }
 
         override fun deleteThreads(threads: Set<Long>) {
             if (open?.threadId in threads) close()

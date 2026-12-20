@@ -106,6 +106,12 @@ interface MessagesActions {
 
     fun markRead(threads: Set<Long>)
 
+    /** Marks the newest received message in each of [threads] unread. */
+    fun markUnread(threads: Set<Long>)
+
+    /** Android's blocked numbers list, where numbers are unblocked. */
+    fun openBlockedNumbers()
+
     fun deleteThreads(threads: Set<Long>)
 
     fun block(address: String)

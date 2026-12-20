@@ -73,6 +73,10 @@ private object NoActions : MessagesActions {
 
     override fun markRead(threads: Set<Long>) = Unit
 
+    override fun markUnread(threads: Set<Long>) = Unit
+
+    override fun openBlockedNumbers() = Unit
+
     override fun deleteThreads(threads: Set<Long>) = Unit
 
     override fun block(address: String) = Unit
