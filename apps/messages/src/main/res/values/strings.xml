@@ -160,4 +160,26 @@
     <string name="code">Code</string>
     <string name="code_copied">Code copied</string>
     <string name="copy_code_value">Copy %1$s</string>
+    <!-- Export and import messages (docs/messages.md, 1.5). -->
+    <string name="settings_export_messages">Export messages</string>
+    <string name="settings_export_messages_summary">Save every text and picture message to a file</string>
+    <string name="settings_import_messages">Import messages</string>
+    <string name="settings_import_messages_summary">Add messages from a backup file, such as one from SMS Backup &amp; Restore</string>
+    <string name="exporting">Exporting messages…</string>
+    <string name="importing">Importing messages…</string>
+    <string name="exporting_progress">Exporting %1$s of %2$s</string>
+    <string name="importing_progress">Importing %1$s of %2$s</string>
+    <plurals name="messages_exported">
+        <item quantity="one">%d message exported</item>
+        <item quantity="other">%d messages exported</item>
+    </plurals>
+    <plurals name="messages_imported">
+        <item quantity="one">%d message imported</item>
+        <item quantity="other">%d messages imported</item>
+    </plurals>
+    <string name="messages_imported_skipped">%1$s, %2$d already here</string>
+    <string name="import_needs_default">Make Messages your default SMS app to import messages</string>
+    <string name="not_a_backup">Not a messages backup</string>
+    <string name="export_failed">Couldn\'t export messages</string>
+    <string name="import_failed">Couldn\'t import messages</string>
 </resources>
