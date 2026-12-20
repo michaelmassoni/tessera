@@ -40,6 +40,8 @@ private object NoActions : MessagesActions {
 
     override fun attach() = Unit
 
+    override fun takePhoto() = Unit
+
     override fun removeAttachment(uri: String) = Unit
 
     override fun suggestions(query: String) = emptyList<Pair<String, String>>()
@@ -73,6 +75,10 @@ private object NoActions : MessagesActions {
 
     override fun markRead(threads: Set<Long>) = Unit
 
+    override fun markUnread(threads: Set<Long>) = Unit
+
+    override fun openBlockedNumbers() = Unit
+
     override fun deleteThreads(threads: Set<Long>) = Unit
 
     override fun block(address: String) = Unit
@@ -96,7 +102,8 @@ private object NoActions : MessagesActions {
     override fun allowExactSchedule() = Unit
 }
 
-private val state = MessagesState(true, conversations, names, isDefault = true, pinned = setOf(2L))
+private val state =
+    MessagesState(true, conversations, names, isDefault = true, pinned = setOf(2L), drafts = mapOf(2L to "Can you send me the address?"))
 
 /** Previews and their screenshots see the same "now": a little after the newest message. */
 @Composable
@@ -188,4 +195,15 @@ private fun MediaPreview() {
     PreviewTheme {
         ConversationMedia(OpenThread(1, listOf("+61 412 345 678"), messages, loaded = true), NoActions, onBack = {})
     }
+}
+
+@Preview(widthDp = 411, heightDp = 600)
+@Composable
+private fun CodePreview() {
+    val messages =
+        listOf(
+            Message("1", "Your bill is ready", T - 86_400_000, outgoing = false),
+            Message("2", "Your Telstra verification code is 482913. Don't share it with anyone.", T - 60_000, outgoing = false),
+        )
+    PreviewTheme { MessagesApp(state, OpenThread(4, listOf("Telstra"), messages, loaded = true), NoActions) }
 }

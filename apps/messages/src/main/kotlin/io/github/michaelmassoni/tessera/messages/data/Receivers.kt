@@ -112,7 +112,7 @@ class MmsSentReceiver : BroadcastReceiver() {
     }
 }
 
-/** Reply and Mark as read from a message notification. */
+/** Reply, Mark as read and Copy code from a message notification. */
 class NotificationActionReceiver : BroadcastReceiver() {
     override fun onReceive(
         context: Context,
@@ -120,6 +120,8 @@ class NotificationActionReceiver : BroadcastReceiver() {
     ) {
         val thread = intent.getLongExtra(EXTRA_THREAD, -1)
         if (thread < 0) return
+        // Copy a one-time code, then mark read and clear the notification like Mark as read.
+        if (intent.action == ACTION_COPY_CODE) intent.getStringExtra(EXTRA_CODE)?.let { copyCode(context, it) }
         val reply =
             RemoteInput
                 .getResultsFromIntent(intent)
@@ -148,6 +150,8 @@ class NotificationActionReceiver : BroadcastReceiver() {
     companion object {
         const val ACTION_REPLY = "io.github.michaelmassoni.tessera.messages.REPLY"
         const val ACTION_MARK_READ = "io.github.michaelmassoni.tessera.messages.MARK_READ"
+        const val ACTION_COPY_CODE = "io.github.michaelmassoni.tessera.messages.COPY_CODE"
+        const val EXTRA_CODE = "code"
         const val EXTRA_THREAD = "thread"
         const val KEY_REPLY = "reply"
     }

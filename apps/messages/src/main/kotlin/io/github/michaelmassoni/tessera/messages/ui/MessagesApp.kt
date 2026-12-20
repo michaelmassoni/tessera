@@ -37,6 +37,8 @@ data class MessagesState(
     val isDefault: Boolean = false,
     val pinned: Set<Long> = emptySet(),
     val archived: Set<Long> = emptySet(),
+    /** Unsent text by conversation, shown as "Draft: …" in the list. */
+    val drafts: Map<Long, String> = emptyMap(),
     /** The new-message screen is showing (from the button, Forward, or a share from another app). */
     val composing: Boolean = false,
 )
@@ -74,6 +76,9 @@ interface MessagesActions {
 
     fun attach()
 
+    /** Takes a picture with the camera app and attaches it. */
+    fun takePhoto()
+
     fun removeAttachment(uri: String)
 
     fun suggestions(query: String): List<Pair<String, String>>
@@ -103,6 +108,12 @@ interface MessagesActions {
     )
 
     fun markRead(threads: Set<Long>)
+
+    /** Marks the newest received message in each of [threads] unread. */
+    fun markUnread(threads: Set<Long>)
+
+    /** Android's blocked numbers list, where numbers are unblocked. */
+    fun openBlockedNumbers()
 
     fun deleteThreads(threads: Set<Long>)
 

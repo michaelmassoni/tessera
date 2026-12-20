@@ -110,7 +110,9 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import coil3.compose.AsyncImage
 import io.github.michaelmassoni.tessera.messages.R
+import io.github.michaelmassoni.tessera.messages.data.copyCode
 import io.github.michaelmassoni.tessera.messages.engine.Attachment
+import io.github.michaelmassoni.tessera.messages.engine.Codes
 import io.github.michaelmassoni.tessera.messages.engine.Grouping
 import io.github.michaelmassoni.tessera.messages.engine.Message
 import io.github.michaelmassoni.tessera.messages.engine.MessageLink
@@ -586,6 +588,18 @@ private fun Bubble(
         }
         val reactions = remember(m.reactions) { Reactions.summary(m.reactions) }
         if (reactions.isNotEmpty()) ReactionChip(reactions)
+        // A one-time code in a received text: copy just the code.
+        val code = remember(m.body, m.outgoing) { if (m.outgoing) null else Codes.find(m.body) }
+        if (code != null && !selecting) {
+            AssistChip(
+                onClick = { copyCode(context, code) },
+                label = { Text(stringResource(R.string.copy_code_value, code)) },
+                leadingIcon = {
+                    Icon(painterResource(DesignR.drawable.ic_content_copy), contentDescription = null, modifier = Modifier.size(18.dp))
+                },
+                modifier = Modifier.padding(horizontal = 4.dp),
+            )
+        }
         // Times are in the headers; a message's own shows when tapped. Trouble and delivery always show.
         val delivered = m.delivered && newestOut
         if (showTime || m.failed || m.pending || delivered) {
@@ -732,8 +746,30 @@ private fun Composer(
                             },
                         modifier = Modifier.weight(1f).padding(start = 4.dp),
                     )
-                    IconButton(onClick = actions::attach, modifier = Modifier.padding(end = 4.dp)) {
-                        Icon(painterResource(DesignR.drawable.ic_image), contentDescription = stringResource(R.string.attach_picture))
+                    // A picture from Photos, or a new one from the camera.
+                    Box(Modifier.padding(end = 4.dp)) {
+                        var attachMenu by remember { mutableStateOf(false) }
+                        IconButton(onClick = { attachMenu = true }) {
+                            Icon(painterResource(DesignR.drawable.ic_image), contentDescription = stringResource(R.string.attach_picture))
+                        }
+                        DropdownMenu(expanded = attachMenu, onDismissRequest = { attachMenu = false }) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.attach_photos)) },
+                                leadingIcon = { Icon(painterResource(DesignR.drawable.ic_photo_library), contentDescription = null) },
+                                onClick = {
+                                    attachMenu = false
+                                    actions.attach()
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.attach_camera)) },
+                                leadingIcon = { Icon(painterResource(DesignR.drawable.ic_photo_camera), contentDescription = null) },
+                                onClick = {
+                                    attachMenu = false
+                                    actions.takePhoto()
+                                },
+                            )
+                        }
                     }
                 }
             }

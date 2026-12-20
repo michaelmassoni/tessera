@@ -270,3 +270,30 @@ Receive-only: reacting from Tessera would only send another text like this one, 
 - **Setting:** Settings > Conversations > Show iPhone reactions as emoji, on by default. Off shows
   the texts as they arrived. The SMS themselves are never changed.
 - Not yet: other languages (iOS writes the text in the sender's language), and reacting.
+
+## Drafts, codes, unblocking, unread, swipe, camera (1.4)
+
+- **Drafts:** text typed in a conversation is kept as you type (`LocalThreads`, on this device),
+  so leaving the conversation, closing the app or a restart doesn't lose it. The list shows
+  "Draft: …" in place of the latest message. Sending or scheduling clears it, and so does
+  emptying the field. Pictures waiting to be sent are not kept (photo picker access doesn't
+  outlive the app). Deleting the conversation deletes its draft.
+- **One-time codes** (`Codes.find`, unit tested): a received text that reads as a verification
+  code ("code", "OTP", "PIN", "verification", "passcode", "security code" and the like, near a
+  4 to 10 character code of digits, or digits and capitals with at least one digit) gets a **Copy
+  123456** action on its notification (which also marks it read) and a chip with the same label
+  under its bubble (Android's own suggested chips are turned off for that notification, so the
+  code isn't offered twice). Copying marks the clipboard sensitive, so Android hides it from the
+  clipboard preview. Dates, times, amounts and phone numbers aren't taken for codes.
+- **Blocked numbers:** the ⋮ menu has Blocked numbers, which opens Android's own list
+  (`TelecomManager.createManageBlockedNumbersIntent`) where they can be unblocked or added. Only
+  the default SMS (or phone) app can open it, so it's hidden otherwise.
+- **Mark as unread:** selecting conversations offers Mark as unread when all of them are read
+  (Mark as read otherwise). It marks the newest received message unread. Default SMS app only.
+- **Swipe** a conversation in the list: towards the start to archive it (unarchive in
+  Archived), towards the end to delete it after the usual confirmation. TalkBack gets the same
+  as custom actions. Delete needs the default SMS app; without it only archive swipes.
+- **Camera:** the composer's picture button opens a menu, Photos or Camera. Camera asks the
+  camera app for a picture (`ACTION_IMAGE_CAPTURE` into a file this app shares through its
+  FileProvider), so Messages needs no camera permission. The picture is attached like a chosen
+  one.

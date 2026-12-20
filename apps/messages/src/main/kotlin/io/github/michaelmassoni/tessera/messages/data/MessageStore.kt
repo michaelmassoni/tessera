@@ -237,6 +237,40 @@ class MessageStore(
         }
     }
 
+    /** Marks the newest received text or picture message in each of [threads] unread. */
+    fun markUnread(threads: Collection<Long>) {
+        for (t in threads) {
+            fun newest(
+                uri: Uri,
+                selection: String,
+            ): Pair<Long, Long>? =
+                resolver
+                    .query(uri, arrayOf("_id", "date"), selection, arrayOf(t.toString()), "date DESC LIMIT 1")
+                    ?.use { c -> if (c.moveToFirst()) c.getLong(0) to c.getLong(1) else null }
+            val sms =
+                newest(
+                    Telephony.Sms.CONTENT_URI,
+                    "${Telephony.Sms.THREAD_ID} = ? AND ${Telephony.Sms.TYPE} = ${Telephony.Sms.MESSAGE_TYPE_INBOX}",
+                )
+            // MMS dates are in seconds.
+            val mms =
+                newest(
+                    Telephony.Mms.CONTENT_URI,
+                    "${Telephony.Mms.THREAD_ID} = ? AND ${Telephony.Mms.MESSAGE_BOX} = ${Telephony.Mms.MESSAGE_BOX_INBOX}",
+                )?.let { (id, date) -> id to date * 1000 }
+            val unread = ContentValues().apply { put("read", 0) }
+            when {
+                sms != null && (mms == null || sms.second >= mms.second) -> {
+                    resolver.update(Telephony.Sms.CONTENT_URI, unread, "_id = ?", arrayOf(sms.first.toString()))
+                }
+
+                mms != null -> {
+                    resolver.update(Telephony.Mms.CONTENT_URI, unread, "_id = ?", arrayOf(mms.first.toString()))
+                }
+            }
+        }
+    }
+
     fun deleteThreads(threads: Collection<Long>) {
         for (t in threads) resolver.delete("content://mms-sms/conversations/$t".toUri(), null, null)
     }
