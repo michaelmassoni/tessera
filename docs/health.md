@@ -152,8 +152,9 @@ The layout lives in Health's own file.
 
 ### Workouts
 
-**Start** on Today opens a sheet of types: Walk, Run, Cycle, Strength training, Hike, Swim, Yoga,
-Other workout. The **workout screen** shows the type and the time since it began, large, with Pause
+**Start** on Today opens the **Workout page** (Strength workouts, below). Its **Timed activity**
+section lists Walk, Run, Cycle, Hike, Swim, Yoga and Other workout; strength training is logged set
+by set instead. The **timed workout screen** shows the type and the time since it began, large, with Pause
 or Resume, Finish and Discard. The start and the pauses are saved in Health's own file, so the timer
 carries on when the app closes or the phone restarts: no foreground service, notification or
 location. Today shows a card while it runs. **Finish** writes a Health Connect exercise session
@@ -163,8 +164,126 @@ permission first if it's missing.
 **Workouts** is also a metric: minutes a day from any app's exercise sessions, each listed with its
 type. Log > Workout enters one done earlier (type, start and end), like sleep.
 
-Later, not in this round: strength workouts after Hevy (exercises, sets, reps and weight, routines,
-a rest timer, personal bests), with an import from Hevy's CSV export.
+### Strength workouts
+
+Added 2026-12-20 at the maintainer's request, after Hevy (the gym log the maintainer uses). Only its
+logging: no accounts, feed, followers, sharing, photos, gyms or coaching. Everything stays on the
+phone in Health's own file.
+
+**Workout page** (Start on Today). Top to bottom:
+
+- **Start empty workout**.
+- **Routines**: **New routine**, then **My routines** as cards: the name, the exercises' names
+  (two lines, then an ellipsis) and **Start routine**. The card's ⋮ menu: Edit, Duplicate, Delete
+  (asks first).
+- **Timed activity** (above) and **History**.
+
+While a workout is in progress, Start empty workout and Start routine ask to finish or discard it
+first, and Today shows the "in progress" card (as for a timed workout).
+
+**Routine editor**: a name, then the routine's exercises in order. Each has its planned sets
+(type, weight, reps, or time and distance for those kinds), a rest time (Off, 30 s to 5 min, in
+15 s steps under 2 min) and a note. **Add exercises** opens the picker. An exercise's ⋮ menu: Move
+up, Move down, Replace, Remove. Save is disabled until there's a name and an exercise.
+
+**Exercise picker**: `TesseraSearchTopBar`, then filter chips for equipment and muscle, then
+**Recent** (exercises used before, most recent first) and **All exercises** A to Z, each row with
+its photo, name and main muscle. Tapping rows selects several; **Add (n)** adds them in that order.
+**New exercise** makes one: name, equipment, main muscle and type (below). An exercise's type can't
+change afterwards (its history and records depend on it), so the type can only be chosen when making
+it. The library's exercises can be renamed (an exercise's ⋮ > Rename on its page); imports from Hevy
+use that to keep Hevy's names.
+
+**Exercise types** and the columns they log:
+
+| Type | Columns | Records |
+|---|---|---|
+| Weight & reps | KG, REPS | Heaviest weight, best est. 1RM, best set volume, best session volume |
+| Bodyweight reps | REPS | Most reps in a set, most reps in a session |
+| Weighted bodyweight | +KG, REPS | Heaviest added weight, most reps in a set |
+| Assisted bodyweight | −KG, REPS | Most reps in a set |
+| Duration | TIME | Longest time |
+| Distance & duration | KM, TIME | Longest distance, longest time, best pace |
+
+Estimated 1RM is Epley's, weight × (1 + reps ÷ 30), from sets of 1 to 12 reps; past 12 reps it's
+not estimated. Volume is weight × reps; assisted and bodyweight sets add none.
+
+**Logging a workout** (Hevy's layout):
+
+- Top bar: collapse (back), the title, a rest-timer button, **Finish**. Under it **Duration**
+  (ticking), **Volume** and **Sets** (ticked sets only).
+- Each exercise: its photo and name (tap for its page), ⋮ (Move up, Move down, Replace, Rest timer,
+  Remove), then **Rest: <time or Off>** and **Note** chips. A routine's note for the exercise shows
+  pinned above the sets.
+- The sets table: **SET | PREVIOUS | KG | REPS | ✓**. SET is the number, or W, D or F for a warm-up,
+  drop set or failure set; tapping it picks the type or removes the set. **PREVIOUS** is the same
+  exercise's set at the same position (by number, warm-ups counted separately) in the last finished
+  workout that had it, as "50 kg × 12"; tapping it copies it in. The KG and REPS fields show the
+  previous values (or the routine's planned ones when there's no previous) as hints. **✓** ticks the
+  set; ticking with an empty field takes its hint, and a set with nothing to log can't be ticked.
+  A ticked row is tinted with the tone colour, and its fields stay editable.
+- **Add set** copies the last set's type and values as hints.
+- Below the last exercise: **Add exercise**, then **Discard workout** (asks first).
+- An empty workout shows "Add an exercise to start your workout" above Add exercise.
+
+Ticking a set starts the **rest timer** when the exercise has one and the next set isn't a drop set.
+A bar above the bottom edge counts down with −15 s, +15 s and Skip. At zero the phone plays the
+notification sound and vibrates, and the bar goes. With the screen off the countdown is a
+notification (`setChronometerCountDown`) from a short foreground service (`shortService`) that lives
+only for the rest, so the sound comes on time without an exact-alarm permission.
+
+The workout (start, pauses, every field typed and ticked) is saved to the file on each change, so it
+carries on when the app closes, is killed or the phone restarts.
+
+**Records.** When a ticked set beats the exercise's best from every earlier workout and from the
+sets ticked before it in this one, a banner slides down from the top: the exercise's photo and name
+and "🏆 Heaviest weight · 60 kg" (one line per record broken). It stays 3 s, with a haptic confirm
+and, if Settings allows, a short sound; TalkBack reads it (a polite live region). The set's number
+becomes a trophy. Warm-up sets never set records. Records are worked out from the history each time,
+never stored, so editing or deleting a workout keeps them right. Session records (best session
+volume, most reps in a session) are checked when the workout is finished.
+
+Set records (the heaviest weight lifted for each number of reps) are shown on the exercise's page
+but don't pop up, as in Hevy.
+
+**Finish** opens **Save workout**: the title (the routine's name, or "Workout"), a "How did it go?"
+note, Duration, Volume and Sets, the records broken, and **Date** (the start, editable), then
+**Save** and **Discard workout**. Ticking Finish with unticked sets that have values asks whether to
+drop them. Saving writes a Health Connect exercise session (type strength training, with pauses) as
+the timed workouts do, if Health Connect is there. When the workout came from a routine and its
+exercises or set counts differ, **Update "<routine>"?** offers to save them (and their last weights
+and reps as the plan).
+
+**History**: finished workouts, newest first, each with its title, date, duration, volume and the
+exercises' best sets. A workout's page lists every set; its ⋮ offers Edit (the logging screen,
+without the timer) and Delete.
+
+**Exercise page**: the photo, the muscles and equipment, then charts (Heaviest weight, Best est.
+1RM, Session volume; or the type's own) over the D/W/M/3M/Y periods of the metric pages, the
+records, the set records, and the history of that exercise's sets by workout.
+
+**Library**: free-exercise-db (github.com/yuhonas/free-exercise-db, public domain under the
+Unlicense), about 870 exercises. `scripts/exercise-db.sh` trims it to name, equipment, muscles and
+type, and turns the first photo of each into a 240 px WebP (about 5 MB in all), committed under
+`assets/`. Its types: category cardio is Distance & duration, stretching is Duration, equipment
+"body only" is Bodyweight reps, the rest Weight & reps; a few are set by hand (assisted pull-ups).
+
+**Import from Hevy** (Settings > Workouts). Hevy's export (Profile > Settings > Export & Import
+Data > Export workouts) is a CSV with the header
+`title, start_time, end_time, description, exercise_title, superset_id, exercise_notes, set_index,
+set_type, weight_kg (or weight_lbs), reps, distance_km (or distance_miles), duration_seconds, rpe`,
+dates as "15 Dec 2026, 12:59" in local time and set types `normal`, `warmup`, `dropset`, `failure`.
+Rows become workouts by start time. Exercise titles go through a table of Hevy's names to library
+exercises (renamed to Hevy's name); an unknown title becomes a new exercise, its type from the
+columns it uses. A workout whose start time is already in the history is skipped, so importing
+twice adds nothing. The export has no routines; the result says so ("Imported 18 workouts and 27
+exercises. Routines aren't in Hevy's export"). Superset and RPE columns are read and ignored.
+
+**Settings > Workouts**: Weight unit (kg or lb; the file stores kg), Default rest time for new
+exercises (Off), Record sound (on), Import from Hevy.
+
+Later: supersets, routine folders, warm-up and plate calculators, RPE, and an export of workouts in
+Hevy's CSV format.
 
 Charts are drawn with Compose `Canvas`, as Weather's are. They don't move into a shared `core:chart`
 in 0.1: Weather's charts (temperature curves, rain bars by hour) share no code with these yet.
@@ -224,7 +343,10 @@ them itself (Settings > Data sources > Health Connect).
   missing. Without it the widget shows the last total the app read.
 - `ACTIVITY_RECOGNITION`, for the phone's step counter, asked when **Count steps on this phone** is
   turned on.
-- `POST_NOTIFICATIONS`, for habit reminders, asked when the first reminder is set.
+- `POST_NOTIFICATIONS`, for habit reminders and the rest timer, asked when the first reminder is set or the first
+  strength workout starts.
+- `FOREGROUND_SERVICE` and `FOREGROUND_SERVICE_SHORT_SERVICE`: the rest timer's countdown while the
+  screen is off, only during a rest (Strength workouts).
 - `RECEIVE_BOOT_COMPLETED`, to read the step counter after a reboot and reschedule reminders.
 - **No `INTERNET`.** Nothing in Health uses the network. (WorkManager adds `WAKE_LOCK`,
   `ACCESS_NETWORK_STATE` and `FOREGROUND_SERVICE` to the merged manifest for its own scheduling.)
@@ -247,6 +369,11 @@ them itself (Settings > Data sources > Health Connect).
   it again, and nothing else breaks.
 - Units: stored in SI as Health Connect does; shown in the user's units, entered in them too.
 - A habit's schedule changed: past days keep the schedule they had, so old streaks don't change.
+- A workout left running for a day: it stays open (Hevy does the same); Finish lets the date and the
+  duration be corrected before saving.
+- An exercise deleted from a routine or replaced mid-workout keeps its earlier history; a custom
+  exercise with history can be renamed but not deleted.
+- Weights typed in lb are stored in kg to 0.001 kg, so switching units back shows the same number.
 
 ## Accessibility
 
@@ -264,7 +391,9 @@ them itself (Settings > Data sources > Health Connect).
 Unit tests: streaks, best streak, completion and the grid for each schedule (including skipped days,
 week-based habits, schedule changes, automatic goals); step counter deltas across restarts; daily
 grouping by time zone and sleep crossing midnight; chart buckets and the usual; unit conversions;
-the CSV export. Screenshot tests for each screen, including first run and no Health Connect. Health
+the CSV export. Strength: the Previous column, each record type (warm-ups left out, a record beaten twice in one
+workout), Epley 1RM, volume, routine updates, unit round trips, the Hevy import (the maintainer's export
+kept out of git, plus written samples) and the workout file round trip. Screenshot tests for each screen, including first run and no Health Connect. Health
 Connect itself is tested on the emulator (API 37 has it built in): connecting, writing, reading back
 and deleting a reading.
 
@@ -283,5 +412,6 @@ export to test an import with. So 0.1 leaves out what only a watch would fill, a
 - Long press on a habit chip for a count or a note.
 - **Cycle tracking:** periods and symptoms, written to Health Connect's menstruation records; its own
   lock (the device credential) and left out of the dashboard unless turned on.
-- ~~Workouts: start one, time it, write an exercise session~~ (2026-12-20). Next: strength tracking after Hevy.
+- ~~Workouts: start one, time it, write an exercise session~~ (2026-12-20). 
+- ~~Strength workouts after Hevy: routines, set logging, records, Hevy import~~ (2026-12-20).
 - Wear OS tile for habits.
