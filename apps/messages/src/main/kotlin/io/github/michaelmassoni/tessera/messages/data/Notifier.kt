@@ -96,7 +96,10 @@ class Notifier(
                 .setSilent(afterReply)
                 .apply {
                     // A one-time code in the newest received text: copy it without opening anything.
-                    shown.lastOrNull { !it.outgoing }?.let { Codes.find(it.body) }?.let { code ->
+                    val code = shown.lastOrNull { !it.outgoing }?.let { Codes.find(it.body) }
+                    // Android may suggest its own copy chip for the code: one is enough.
+                    setAllowSystemGeneratedContextualActions(code == null)
+                    code?.let { code ->
                         addAction(
                             NotificationCompat.Action
                                 .Builder(
