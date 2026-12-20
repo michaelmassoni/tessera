@@ -6,7 +6,14 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.os.Build
+import android.graphics.Bitmap
+import android.graphics.BitmapShader
+import android.graphics.Canvas
+import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.Shader
+import android.graphics.drawable.Icon
+import androidx.core.graphics.createBitmap
 import io.github.michaelmassoni.tessera.health.MainActivity
 import io.github.michaelmassoni.tessera.health.R
 import io.github.michaelmassoni.tessera.health.engine.ActiveWorkout
@@ -23,6 +30,7 @@ import io.github.michaelmassoni.tessera.health.engine.strength.WorkSet
 import io.github.michaelmassoni.tessera.health.healthStore
 import io.github.michaelmassoni.tessera.health.strengthStore
 import io.github.michaelmassoni.tessera.health.ui.clock
+import io.github.michaelmassoni.tessera.health.ui.strength.loadPhoto
 import io.github.michaelmassoni.tessera.health.ui.workoutIcon
 import io.github.michaelmassoni.tessera.health.ui.workoutName
 
@@ -35,16 +43,20 @@ import io.github.michaelmassoni.tessera.health.ui.workoutName
 object WorkoutNotification {
     const val ID = 4100
     private const val ALERT_ID = 4101
-    private const val CHANNEL = "workout"
+
+    // "workout" was 1.3.0's, at default importance: a channel's importance can't change, so a new one.
+    private const val OLD_CHANNEL = "workout"
+    private const val CHANNEL = "workout_progress"
     private const val CHANNEL_REST = "rest_over"
     private const val ALERT_TIMEOUT_MS = 15_000L
 
     fun ensureChannels(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java)
+        manager.deleteNotificationChannel(OLD_CHANNEL)
         manager.createNotificationChannels(
             listOf(
-                // Default importance so it shows on the lock screen, but silent: it changes often.
-                NotificationChannel(CHANNEL, context.getString(R.string.channel_workout), NotificationManager.IMPORTANCE_DEFAULT).apply {
+                // Low importance, as Hevy's: in the Silent section, no sound, still on the lock screen.
+                NotificationChannel(CHANNEL, context.getString(R.string.channel_workout), NotificationManager.IMPORTANCE_LOW).apply {
                     setSound(null, null)
                     enableVibration(false)
                     setShowBadge(false)
@@ -100,13 +112,6 @@ object WorkoutNotification {
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setContentIntent(open)
             .setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
-            .live()
-    }
-
-    /** Android 16 QPR1+: asks for a Live Update (status bar chip, top of the lock screen); the system decides. */
-    private fun Notification.Builder.live(): Notification.Builder {
-        if (Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.BAKLAVA_1) setRequestPromotedOngoing(true)
-        return this
     }
 
     private fun action(
@@ -133,10 +138,11 @@ object WorkoutNotification {
         history: List<Session>,
         unit: WeightUnit,
     ): Notification {
-        val builder = base(context).setSmallIcon(R.drawable.ic_fitness_center).setSubText(active.title)
+        val builder = base(context).setSmallIcon(R.drawable.ic_fitness_center)
         val now = System.currentTimeMillis()
         val current = active.current()
         val next = current?.let { (i, j) -> describe(context, active, i, j, library, history, unit) }
+        next?.third?.let { builder.setLargeIcon(Icon.createWithBitmap(it)) }
         val resting = (active.restUntil ?: 0) > now
         if (resting) {
             builder
@@ -152,14 +158,12 @@ object WorkoutNotification {
             builder
                 .setContentTitle(next?.first ?: context.getString(R.string.notification_all_done))
                 .setContentText(next?.second ?: context.getString(R.string.notification_finish))
-                .setWhen(active.start)
-                .setShowWhen(true)
-                .setUsesChronometer(true)
+                .setShowWhen(false)
             if (current != null) {
                 builder.addAction(
                     action(
                         context,
-                        R.string.notification_done,
+                        R.string.notification_complete_set,
                         WorkoutReceiver
                             .intent(
                                 context,
@@ -173,7 +177,7 @@ object WorkoutNotification {
         return builder.build()
     }
 
-    /** The exercise's name and "Set 2 of 4 · 50 kg × 12" for set [set] of exercise [index]. */
+    /** The exercise's name, "Set 2/4 · 50 kg × 12 reps" and its photo (round), for set [set] of exercise [index]. */
     private fun describe(
         context: Context,
         active: ActiveSession,
@@ -182,7 +186,7 @@ object WorkoutNotification {
         library: Library,
         history: List<Session>,
         unit: WeightUnit,
-    ): Pair<String, String> {
+    ): Triple<String, String, Bitmap?> {
         val entry = active.exercises[index]
         val exercise = library.of(entry.exerciseId)
         val hint = entry.sets[set].orHint(Previous.hints(Previous.sets(history, entry.exerciseId), entry).getOrNull(set))
@@ -195,7 +199,8 @@ object WorkoutNotification {
                 SetType.Normal -> null
             }
         val values = values(context, hint, exercise.kind, unit)
-        return exercise.name to listOfNotNull(position, type, values).joinToString(" · ")
+        val photo = if (exercise.image) loadPhoto(context, exercise.id)?.let(::round) else null
+        return Triple(exercise.name, listOfNotNull(position, type, values).joinToString(" · "), photo)
     }
 
     private fun values(
@@ -221,10 +226,26 @@ object WorkoutNotification {
                 )
             }
         return when {
-            kind.weight && weight != null && set.reps != null -> context.getString(R.string.set_weight_reps, weight, set.reps)
-            kind.reps && set.reps != null -> context.getString(R.string.set_reps, set.reps)
-            kind.time && set.seconds != null -> clock(set.seconds * 1000L)
-            else -> null
+            kind.weight && weight != null && set.reps != null -> {
+                context.resources.getQuantityString(
+                    R.plurals.notification_weight_reps,
+                    set.reps,
+                    weight,
+                    set.reps,
+                )
+            }
+
+            kind.reps && set.reps != null -> {
+                context.resources.getQuantityString(R.plurals.reps_value, set.reps, set.reps)
+            }
+
+            kind.time && set.seconds != null -> {
+                clock(set.seconds * 1000L)
+            }
+
+            else -> {
+                null
+            }
         }
     }
 
@@ -285,8 +306,24 @@ object WorkoutNotification {
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
                 .setAutoCancel(true)
                 .setTimeoutAfter(ALERT_TIMEOUT_MS)
+                .apply { next?.third?.let { setLargeIcon(Icon.createWithBitmap(it)) } }
                 .setContentIntent(open)
                 .build(),
         )
+    }
+
+    /** [bitmap] cropped to a circle, as Hevy shows the exercise. */
+    private fun round(bitmap: Bitmap): Bitmap {
+        val size = minOf(bitmap.width, bitmap.height)
+        val out = createBitmap(size, size)
+        val paint =
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader =
+                    BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
+                        setLocalMatrix(Matrix().apply { setTranslate(-(bitmap.width - size) / 2f, -(bitmap.height - size) / 2f) })
+                    }
+            }
+        Canvas(out).drawCircle(size / 2f, size / 2f, size / 2f, paint)
+        return out
     }
 }

@@ -94,6 +94,8 @@ data class ExerciseEntry(
     val note: String = "",
     val workoutNote: String = "",
     val plan: List<WorkSet> = emptyList(),
+    /** Exercises with the same number are a superset: done in rounds, one set of each, resting after the round. */
+    val superset: Int? = null,
 )
 
 @Serializable

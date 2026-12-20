@@ -472,8 +472,12 @@
     <string name="skip_rest">Skip rest</string>
     <string name="notification_all_done">All sets done</string>
     <string name="notification_finish">Open the workout to finish it</string>
-    <string name="notification_done">Done</string>
-    <string name="notification_set">Set %1$d of %2$d</string>
+    <string name="notification_complete_set">Complete set</string>
+    <plurals name="notification_weight_reps">
+        <item quantity="one">%1$s × %2$d rep</item>
+        <item quantity="other">%1$s × %2$d reps</item>
+    </plurals>
+    <string name="notification_set">Set %1$d/%2$d</string>
     <string name="notification_paused">Paused · %1$s</string>
 
     <!-- Settings > Workouts -->
@@ -494,4 +498,11 @@
         <item quantity="one">%1$d new exercise.</item>
         <item quantity="other">%1$d new exercises.</item>
     </plurals>
+
+    <!-- Supersets -->
+    <string name="superset_number">Superset %1$d</string>
+    <string name="add_to_superset">Add to superset</string>
+    <string name="remove_from_superset">Remove from superset</string>
+    <string name="superset_title">Superset</string>
+    <string name="superset_with">Superset %1$s with…</string>
 </resources>

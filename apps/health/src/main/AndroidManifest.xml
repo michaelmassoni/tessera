@@ -34,8 +34,6 @@
     <!-- Habit reminders and the live workout notification, asked when the first reminder is set or the
          first workout starts. Inexact alarms: no exact-alarm permission. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <!-- The live workout notification may become a Live Update (Android 16). -->
-    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
     <!-- The rest timer's short foreground service, only during a rest (docs/health.md). -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <!-- Sets reminders again and reads the step counter after a restart. -->

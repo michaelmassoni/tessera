@@ -77,7 +77,8 @@ interface StrengthActions {
 
 private val photos = LruCache<String, Bitmap>(64)
 
-private fun loadPhoto(
+/** An exercise's photo from the bundled library, cached; null when it has none. Blocking. */
+internal fun loadPhoto(
     context: Context,
     id: String,
 ): Bitmap? =
