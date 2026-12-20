@@ -20,6 +20,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -457,7 +458,7 @@ internal fun HabitEditScreen(
                         Icon(painterResource(DesignR.drawable.ic_close), stringResource(R.string.cancel))
                     }
                 },
-                actions = { TextButton(onClick = ::save) { Text(stringResource(R.string.save)) } },
+                actions = { Button(onClick = ::save, modifier = Modifier.padding(end = 8.dp)) { Text(stringResource(R.string.save)) } },
             )
         },
     ) { padding ->

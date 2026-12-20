@@ -16,12 +16,14 @@ import io.github.michaelmassoni.tessera.health.engine.CustomEntry
 import io.github.michaelmassoni.tessera.health.engine.CustomType
 import io.github.michaelmassoni.tessera.health.engine.Dashboard
 import io.github.michaelmassoni.tessera.health.engine.Day
+import io.github.michaelmassoni.tessera.health.engine.DistanceUnit
 import io.github.michaelmassoni.tessera.health.engine.Habit
 import io.github.michaelmassoni.tessera.health.engine.HealthData
 import io.github.michaelmassoni.tessera.health.engine.Kind
 import io.github.michaelmassoni.tessera.health.engine.Metric
 import io.github.michaelmassoni.tessera.health.engine.Prefs
 import io.github.michaelmassoni.tessera.health.engine.Reading
+import io.github.michaelmassoni.tessera.health.engine.RoutePoint
 import io.github.michaelmassoni.tessera.health.engine.Schedule
 import io.github.michaelmassoni.tessera.health.engine.Series
 import io.github.michaelmassoni.tessera.health.engine.Span
@@ -161,6 +163,10 @@ private object NoActions : HealthActions {
     override fun finishWorkout() = Unit
 
     override fun discardWorkout() = Unit
+
+    override fun allowLocation() = Unit
+
+    override fun locationSettings() = Unit
 
     override fun updatePrefs(transform: (Prefs) -> Prefs) = Unit
 
@@ -338,7 +344,59 @@ private fun WorkoutPreview() {
             onResume = {},
             onFinish = {},
             onDiscard = {},
+            route = RouteView(points = sampleRoute(start), here = sampleRoute(start).last()),
             now = { start + 2_000_000 },
+        )
+    }
+}
+
+/** A run around a block: about 3.6 km. */
+private fun sampleRoute(start: Long): List<RoutePoint> {
+    val corners = listOf(51.5000 to -0.1300, 51.5080 to -0.1300, 51.5080 to -0.1150, 51.5000 to -0.1150, 51.5000 to -0.1280)
+    return corners.zipWithNext().flatMapIndexed { i, (a, b) ->
+        (0 until 10).map { j ->
+            val f = j / 10.0
+            RoutePoint(
+                time = start + (i * 10 + j) * 33_000L,
+                latitude = a.first + (b.first - a.first) * f,
+                longitude = a.second + (b.second - a.second) * f,
+                accuracy = 5f,
+            )
+        }
+    }
+}
+
+@TesseraPreviews
+@Composable
+private fun WorkoutTimerPreview() {
+    TesseraTheme(dynamicColor = false) {
+        val start = millis(today, 9)
+        WorkoutScreen(
+            workout = ActiveWorkout(WorkoutType.Yoga, start),
+            onBack = {},
+            onPause = {},
+            onResume = {},
+            onFinish = {},
+            onDiscard = {},
+            now = { start + 1_500_000 },
+        )
+    }
+}
+
+@TesseraPreviews
+@Composable
+private fun WorkoutNoLocationPreview() {
+    TesseraTheme(dynamicColor = false) {
+        val start = millis(today, 9)
+        WorkoutScreen(
+            workout = ActiveWorkout(WorkoutType.Walk, start),
+            onBack = {},
+            onPause = {},
+            onResume = {},
+            onFinish = {},
+            onDiscard = {},
+            route = RouteView(unit = DistanceUnit.Miles, access = RouteAccess.Denied),
+            now = { start + 65_000 },
         )
     }
 }

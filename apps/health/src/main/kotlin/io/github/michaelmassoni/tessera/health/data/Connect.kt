@@ -11,6 +11,8 @@ import androidx.health.connect.client.records.BloodPressureRecord
 import androidx.health.connect.client.records.BodyFatRecord
 import androidx.health.connect.client.records.BodyTemperatureRecord
 import androidx.health.connect.client.records.DistanceRecord
+import androidx.health.connect.client.records.ExerciseRoute
+import androidx.health.connect.client.records.ExerciseRouteResult
 import androidx.health.connect.client.records.ExerciseSegment
 import androidx.health.connect.client.records.ExerciseSessionRecord
 import androidx.health.connect.client.records.OxygenSaturationRecord
@@ -27,6 +29,7 @@ import androidx.health.connect.client.request.AggregateRequest
 import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.time.TimeRangeFilter
 import androidx.health.connect.client.units.BloodGlucose
+import androidx.health.connect.client.units.Length
 import androidx.health.connect.client.units.Mass
 import androidx.health.connect.client.units.Percentage
 import androidx.health.connect.client.units.Pressure
@@ -36,6 +39,7 @@ import io.github.michaelmassoni.tessera.health.engine.Kind
 import io.github.michaelmassoni.tessera.health.engine.Metric
 import io.github.michaelmassoni.tessera.health.engine.Pause
 import io.github.michaelmassoni.tessera.health.engine.Reading
+import io.github.michaelmassoni.tessera.health.engine.RoutePoint
 import io.github.michaelmassoni.tessera.health.engine.Series
 import io.github.michaelmassoni.tessera.health.engine.StepInterval
 import io.github.michaelmassoni.tessera.health.engine.Summaries
@@ -62,6 +66,8 @@ data class Entry(
     val second: Double? = null,
     /** Set when editing one of Health's own records: the same record is replaced. */
     val clientId: String? = null,
+    /** Health Connect's id of the record being edited, so a workout keeps what the sheet doesn't show. */
+    val recordId: String? = null,
     /** A workout's type, and its pauses when timed with Start (which marks it recorded, not entered). */
     val workout: WorkoutType? = null,
     val pauses: List<Pause> = emptyList(),
@@ -97,7 +103,9 @@ class Connect(
         val history = offers(HealthConnectFeatures.FEATURE_READ_HEALTH_DATA_HISTORY)
         // For the widget, which reads today's steps while the app isn't open.
         val background = offers(HealthConnectFeatures.FEATURE_READ_HEALTH_DATA_IN_BACKGROUND)
-        return (base + listOfNotNull(if (history) READ_HISTORY else null, if (background) READ_IN_BACKGROUND else null)).toSet()
+        // A walk, run, ride or hike also writes its route and distance (docs/health.md, Routes).
+        val routes = listOf(HealthPermission.PERMISSION_WRITE_EXERCISE_ROUTE, HealthPermission.getWritePermission(DistanceRecord::class))
+        return (base + routes + listOfNotNull(if (history) READ_HISTORY else null, if (background) READ_IN_BACKGROUND else null)).toSet()
     }
 
     private fun offers(feature: Int): Boolean =
@@ -129,6 +137,12 @@ class Connect(
     }
 
     suspend fun canWrite(metric: Metric): Boolean = HealthPermission.getWritePermission(type(metric)) in granted()
+
+    /** Whether a workout's route and distance can be written with it. */
+    suspend fun canWriteRoutes(): Boolean =
+        granted().containsAll(
+            listOf(HealthPermission.PERMISSION_WRITE_EXERCISE_ROUTE, HealthPermission.getWritePermission(DistanceRecord::class)),
+        )
 
     /** Whether any app but Health has written steps in the last two weeks (so the phone's counter is off by default). */
     suspend fun othersWriteSteps(): Boolean =
@@ -283,6 +297,7 @@ class Connect(
                     ours = ours,
                     clientId = meta.clientRecordId,
                     workout = workoutType(record.exerciseType),
+                    recorded = meta.recordingMethod == Metadata.RECORDING_METHOD_ACTIVELY_RECORDED,
                 )
             }
 
@@ -306,13 +321,39 @@ class Connect(
     }
 
     /** Writes [entry] (replacing Health's own record with the same id). @return false if it couldn't. */
-    suspend fun save(entry: Entry): Boolean =
+    suspend fun save(
+        entry: Entry,
+        route: List<RoutePoint> = emptyList(),
+        metres: Double = 0.0,
+    ): Boolean =
         runCatching {
             val c = client ?: return false
+            // A workout's route goes with its session, and its distance as a record of its own,
+            // where Health Connect allows them (docs/health.md, Routes).
+            // An edited workout keeps how it was recorded, its pauses and its route (the sheet shows
+            // only its type and times).
+            val previous =
+                entry.recordId?.takeIf { entry.metric == Metric.Exercise }?.let { rid ->
+                    runCatching { c.readRecord(ExerciseSessionRecord::class, rid).record }.getOrNull()
+                }
+            val keptRoute =
+                route.ifEmpty {
+                    (previous?.exerciseRouteResult as? ExerciseRouteResult.Data)?.exerciseRoute?.route.orEmpty().map {
+                        RoutePoint(
+                            it.time.toEpochMilli(),
+                            it.latitude,
+                            it.longitude,
+                            it.horizontalAccuracy?.inMeters?.toFloat(),
+                            it.altitude?.inMeters,
+                        )
+                    }
+                }
+            val granted = if (keptRoute.isEmpty()) emptySet() else granted()
+            val timed = entry.timed || previous?.metadata?.recordingMethod == Metadata.RECORDING_METHOD_ACTIVELY_RECORDED
             val id = entry.clientId ?: "${entry.metric.name.lowercase()}-${java.util.UUID.randomUUID()}"
             // A higher version replaces the record with the same client id.
             val meta =
-                if (entry.timed) {
+                if (timed) {
                     Metadata.activelyRecorded(
                         Device(type = Device.TYPE_PHONE),
                         clientRecordId = id,
@@ -389,14 +430,20 @@ class Connect(
                             endZoneOffset = ZoneId.systemDefault().rules.getOffset(end),
                             metadata = meta,
                             exerciseType = exerciseType(entry.workout ?: WorkoutType.Other),
+                            exerciseRoute = exerciseRoute(keptRoute, time, end, granted),
                             segments =
-                                entry.pauses.mapNotNull { p ->
-                                    val pe = p.end ?: return@mapNotNull null
-                                    ExerciseSegment(
-                                        Instant.ofEpochMilli(p.start),
-                                        Instant.ofEpochMilli(pe),
-                                        ExerciseSegment.EXERCISE_SEGMENT_TYPE_PAUSE,
-                                    )
+                                if (entry.pauses.isEmpty() && previous != null) {
+                                    // Only those still inside the new times.
+                                    previous.segments.filter { it.startTime >= time && it.endTime <= end }
+                                } else {
+                                    entry.pauses.mapNotNull { p ->
+                                        val pe = p.end ?: return@mapNotNull null
+                                        ExerciseSegment(
+                                            Instant.ofEpochMilli(p.start),
+                                            Instant.ofEpochMilli(pe),
+                                            ExerciseSegment.EXERCISE_SEGMENT_TYPE_PAUSE,
+                                        )
+                                    }
                                 },
                         )
                     }
@@ -405,9 +452,56 @@ class Connect(
                         return false
                     }
                 }
-            c.insertRecords(listOf(record))
+            c.insertRecords(listOf(record) + listOfNotNull(distanceRecord(entry, id, metres, granted)))
             true
         }.getOrDefault(false)
+
+    /** The route inside the session's time, or null without the route permission or any fixes. */
+    private fun exerciseRoute(
+        route: List<RoutePoint>,
+        start: Instant,
+        end: Instant,
+        granted: Set<String>,
+    ): ExerciseRoute? {
+        if (HealthPermission.PERMISSION_WRITE_EXERCISE_ROUTE !in granted) return null
+        val inside = route.filter { it.time >= start.toEpochMilli() && it.time < end.toEpochMilli() }
+        if (inside.isEmpty()) return null
+        return ExerciseRoute(
+            inside.map {
+                ExerciseRoute.Location(
+                    time = Instant.ofEpochMilli(it.time),
+                    latitude = it.latitude,
+                    longitude = it.longitude,
+                    horizontalAccuracy = it.accuracy?.let { a -> Length.meters(a.toDouble()) },
+                    altitude = it.altitude?.let { a -> Length.meters(a) },
+                )
+            },
+        )
+    }
+
+    /** The workout's distance, with an id from the session's, so saving again replaces it and deleting the session deletes it. */
+    private fun distanceRecord(
+        entry: Entry,
+        sessionId: String,
+        metres: Double,
+        granted: Set<String>,
+    ): DistanceRecord? {
+        val end = entry.end ?: return null
+        if (metres <= 0 || HealthPermission.getWritePermission(DistanceRecord::class) !in granted) return null
+        return DistanceRecord(
+            startTime = entry.time,
+            startZoneOffset = ZoneId.systemDefault().rules.getOffset(entry.time),
+            endTime = end,
+            endZoneOffset = ZoneId.systemDefault().rules.getOffset(end),
+            distance = Length.meters(metres),
+            metadata =
+                Metadata.activelyRecorded(
+                    Device(type = Device.TYPE_PHONE),
+                    clientRecordId = "distance-$sessionId",
+                    clientRecordVersion = System.currentTimeMillis(),
+                ),
+        )
+    }
 
     /** Deletes Health's own record. */
     suspend fun delete(
@@ -417,6 +511,17 @@ class Connect(
         runCatching {
             val c = client ?: return false
             c.deleteRecords(type(metric), recordIdsList = emptyList(), clientRecordIdsList = listOf(clientId))
+            // A recorded walk, run, ride or hike's distance goes with it.
+            if (metric == Metric.Exercise) {
+                val _ =
+                    runCatching {
+                        c.deleteRecords(
+                            DistanceRecord::class,
+                            recordIdsList = emptyList(),
+                            clientRecordIdsList = listOf("distance-$clientId"),
+                        )
+                    }
+            }
             true
         }.getOrDefault(false)
 

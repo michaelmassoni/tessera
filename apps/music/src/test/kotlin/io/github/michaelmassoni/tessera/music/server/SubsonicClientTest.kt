@@ -87,8 +87,19 @@ class SubsonicClientTest {
 
     @Test
     fun `https to a plain http server is a TLS problem`() {
-        server.enqueue(reply(400))
-        assertEquals(ConnectionResult.Tls, test("https://127.0.0.1:${server.port}"))
+        // A plain server that answers at once. MockWebServer only answers once it has read a request
+        // line out of the TLS handshake's random bytes, so it sometimes never did and the check timed out.
+        ServerSocket(0).use { plain ->
+            val answer =
+                Thread {
+                    val _ =
+                        runCatching {
+                            plain.accept().use { it.getOutputStream().write("HTTP/1.1 400 Bad Request\r\n\r\n".toByteArray()) }
+                        }
+                }.apply { start() }
+            assertEquals(ConnectionResult.Tls, test("https://127.0.0.1:${plain.localPort}"))
+            answer.join()
+        }
     }
 
     @Test

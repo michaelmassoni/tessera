@@ -22,6 +22,9 @@
     <uses-permission android:name="android.permission.health.READ_BODY_TEMPERATURE" />
     <uses-permission android:name="android.permission.health.WRITE_BODY_TEMPERATURE" />
     <uses-permission android:name="android.permission.health.READ_DISTANCE" />
+    <!-- A walk, run, ride or hike writes its distance and route (docs/health.md, Routes). -->
+    <uses-permission android:name="android.permission.health.WRITE_DISTANCE" />
+    <uses-permission android:name="android.permission.health.WRITE_EXERCISE_ROUTE" />
     <uses-permission android:name="android.permission.health.READ_ACTIVE_CALORIES_BURNED" />
     <uses-permission android:name="android.permission.health.READ_EXERCISE" />
     <uses-permission android:name="android.permission.health.WRITE_EXERCISE" />
@@ -36,6 +39,17 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- The rest timer's short foreground service, only during a rest (docs/health.md). -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <!-- A walk, run, ride or hike's route: GPS while the workout runs, in the foreground and with the
+         screen off through a location foreground service; never in the background otherwise. -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <!-- Only for the workout map's tiles, from OpenFreeMap (docs/health.md, Routes). -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <uses-feature
+        android:name="android.hardware.location.gps"
+        android:required="false" />
     <!-- Sets reminders again and reads the step counter after a restart. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
@@ -135,6 +149,12 @@
             android:name=".workout.RestService"
             android:exported="false"
             android:foregroundServiceType="shortService" />
+
+        <!-- Records a walk, run, ride or hike's route while it runs. -->
+        <service
+            android:name=".workout.TrackService"
+            android:exported="false"
+            android:foregroundServiceType="location" />
 
         <!-- System broadcasts after a restart, a time change or an update; it only sets alarms again. -->
         <receiver

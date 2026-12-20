@@ -35,6 +35,8 @@ internal object NoStrength : StrengthActions {
         routine: Routine?,
     ) = Unit
 
+    override fun delete(session: Session) = Unit
+
     override fun now(): Long = PREVIEW_NOW
 }
 

@@ -72,6 +72,9 @@ interface StrengthActions {
         routine: Routine?,
     )
 
+    /** Takes [session] out of the history, and its session out of Health Connect. */
+    fun delete(session: Session)
+
     fun now(): Long = System.currentTimeMillis()
 }
 
@@ -133,14 +136,16 @@ fun weightText(
     unit: WeightUnit,
 ): String = stringResource(R.string.weight_value, Weights.text(kg, unit), unitName(unit))
 
-/** "1h 14min", "3min 26s", "21s". */
+/** "1 h 14 min", "3 min 26 s", "21 s": spaced as the rest of Health writes durations. */
 @Composable
 fun durationText(millis: Long): String {
     val seconds = (millis / 1000).coerceAtLeast(0)
     val h = seconds / 3600
     val m = seconds / 60 % 60
     return when {
+        h > 0 && m == 0L -> stringResource(R.string.duration_hours, h)
         h > 0 -> stringResource(R.string.duration_h_min, h, m)
+        m > 0 && seconds % 60 == 0L -> stringResource(R.string.duration_minutes, m)
         m > 0 -> stringResource(R.string.duration_min_s, m, seconds % 60)
         else -> stringResource(R.string.duration_s, seconds)
     }

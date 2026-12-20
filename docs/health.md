@@ -7,14 +7,14 @@ later is listed under Roadmap after 0.1.
 
 Replaces Google's health app (Google Health, before it Google Fit and the Fitbit app) as the place
 to see how you're doing: a dashboard of steps, sleep, heart rate, weight and the rest, with charts
-over time, and habits tracked beside them. No account and no cloud. Nothing leaves the phone.
+over time, and habits tracked beside them. No account and no cloud. Nothing leaves the phone; only a walk's map downloads tiles (Routes).
 
 Health data lives in **Health Connect**, Android's on-device health store, so a watch's app, a scale's
 app and Tessera Health all read and write the same records, and none of them needs Google's servers.
 Health also counts steps itself with the phone's step sensor, so a phone without a watch needs no
 other app.
 
-Out of scope for v0.1: workouts with GPS routes, a period tracker (later, see Roadmap), Wear OS,
+Out of scope for v0.1: a period tracker (later, see Roadmap), Wear OS,
 nutrition logging, medications, goals other than steps and habits, sharing with other people,
 any sync off the phone.
 
@@ -156,13 +156,54 @@ The layout lives in Health's own file.
 section lists Walk, Run, Cycle, Hike, Swim, Yoga and Other workout; strength training is logged set
 by set instead. The **timed workout screen** shows the type and the time since it began, large, with Pause
 or Resume, Finish and Discard. The start and the pauses are saved in Health's own file, so the timer
-carries on when the app closes or the phone restarts, with the live notification (below); no
-location. Today shows a card while it runs. **Finish** writes a Health Connect exercise session
+carries on when the app closes or the phone restarts, with the live notification (below). Walk, Run, Cycle and Hike also map their route (Routes, below). Today shows a card while it runs. **Finish** writes a Health Connect exercise session
 (start, end, type, with its pauses as pause segments). Starting asks for Health Connect's exercise
 permission first if it's missing.
 
-**Workouts** is also a metric: minutes a day from any app's exercise sessions, each listed with its
-type. Log > Workout enters one done earlier (type, start and end), like sleep.
+**Exercise** is also a metric (named Workouts before 1.5.0): minutes a day from every exercise
+session, any app's, walks and strength workouts alike, each listed with its type and the type's
+icon. Its tile shows today's minutes, as Steps does (a day's sum, not the latest day with any).
+Strength workouts alone are on the Workout page's History. "Active minutes" was left alone: in
+Google's apps it means any brisk movement, measured, not logged sessions. Log > Workout enters one done earlier (type, start and end), like sleep.
+One recorded with Start reads "Recorded in Health", one typed in "Entered in Health". Editing a
+recorded one keeps its route, pauses and distance. A strength workout is in Health Connect under an
+id of its own, so saving it again replaces it and deleting it in History takes it out of Exercise.
+
+### Routes
+
+Added 2026-12-20 (docs/decisions.md). **Walk, Run, Cycle and Hike** are outdoors: their screen
+follows Google Health's, a map on top and three figures below it.
+
+- **Map**: OpenStreetMap, drawn by MapLibre from OpenFreeMap's vector tiles (no key, no account),
+  in the theme's colours: the background, parks, water, buildings, paths and roads come from the
+  colour scheme, so the map follows the wallpaper and dark mode. Street names only, from zoom 15.
+  The route is a primary-coloured line and a dot marks where you are. The map follows the dot until
+  you move it; then a button ("Back to your location") brings it back. Attribution (OpenFreeMap,
+  OpenMapTiles, OpenStreetMap) is shown on the map as text, in the theme.
+- **Duration, Distance and Pace** below it, as Google's labels: "Distance (km)" or "(mi)" in the
+  primary colour; pace as minutes a kilometre or mile, averaged over the active time; a ride shows
+  **Speed** (km/h or mph) instead. "–" (read "Not yet") until 10 m have been covered. Units follow
+  Settings > Units.
+- **Recording**: a location foreground service from Start to Finish or Discard, so GPS carries on
+  with the screen off; it shows the live notification, which adds the distance ("Walk · 1.24 km",
+  updated every few seconds). Fixes come from the GPS through Android's `LocationManager` (no Play
+  Services), once a second. A fix less accurate than 25 m is left off the route (it still moves the
+  dot), as are fixes under 4 m from the last one (standing still) and jumps faster than 180 km/h. A
+  jump that repeats three times means the earlier fix was the wrong one (a stale first fix), so the
+  route starts again there in a new line, without the jump's distance.
+- **Pauses** break the line: nothing is recorded while paused, and the gap isn't counted.
+- The fixes are appended to a file in no-backup storage (a location history isn't something to copy
+  to a new phone), so the route survives the app closing; the app starts recording again when
+  opened if the system ended it.
+- **Finish** writes the exercise session with its route (Health Connect's exercise route), and the
+  distance as a distance record with its own id. Without those two Health Connect permissions the
+  session is saved without them. Starting an outdoor workout asks for them if missing, after
+  location.
+- **Location refused**: the map card says "Allow location to map your route, distance and pace" with
+  **Allow** (Android's app settings once Android stops asking); the timer works as before, with
+  Duration alone. **Location off**: "Turn on location to map your route" with **Location settings**.
+  Before the first fix: "Finding your location…".
+- Wide screens put the map beside the figures and buttons.
 
 ### Strength workouts
 
@@ -259,7 +300,7 @@ and reps as the plan).
 
 **History**: finished workouts, newest first, each with its title, date, duration, volume and the
 exercises' best sets. A workout's page lists every set; its ⋮ offers Edit (the logging screen,
-without the timer) and Delete.
+without the timer) and Delete. Deleting one also removes its session from Health Connect.
 
 **Exercise page**: the photo, the muscles and equipment, then a chart of each of the type's records
 (one point per workout, over 3 months, a year or all time), the records, the set records, and the
@@ -384,14 +425,25 @@ them itself (Settings > Data sources > Health Connect).
 - `FOREGROUND_SERVICE`: the rest timer's short service (type `shortService`, which needs no other
   permission), only during a rest (Strength workouts).
 - `RECEIVE_BOOT_COMPLETED`, to read the step counter after a reboot and reschedule reminders.
-- **No `INTERNET`.** Nothing in Health uses the network. (WorkManager adds `WAKE_LOCK`,
-  `ACCESS_NETWORK_STATE` and `FOREGROUND_SERVICE` to the merged manifest for its own scheduling.)
+- `ACCESS_FINE_LOCATION` (with `ACCESS_COARSE_LOCATION`, which Android asks alongside it) and
+  `FOREGROUND_SERVICE_LOCATION`, only to map a walk, run, ride or hike (Routes): asked when one
+  starts, used only while it runs, never in the background otherwise. No background location.
+- Health Connect's `WRITE_DISTANCE` and `WRITE_EXERCISE_ROUTE`, so an outdoor workout's distance
+  and route are saved with it. Asked with the others, and when an outdoor workout starts without them.
+- **`INTERNET`, only for the workout map's tiles** (OpenFreeMap, Routes). Nothing else in Health
+  uses the network, and no health data is sent: the tile requests carry only the map area shown.
+  (WorkManager adds `WAKE_LOCK`, `ACCESS_NETWORK_STATE` and `FOREGROUND_SERVICE` to the merged
+  manifest for its own scheduling.)
 
 ## Dependencies
 
 - `androidx.health.connect:connect-client` 1.1.0 (stable; Apache 2.0, part of AndroidX and open
   source, so F-Droid builds it).
 - WorkManager, already in the catalog.
+- `org.maplibre.gl:android-sdk` 13.8.0 (stable; BSD-2-Clause, with okhttp and timber, Apache 2.0),
+  for the workout map. Its native library is about 13 MB for each ABI, so Health ships 64-bit only (arm64-v8a and
+  x86_64; docs/decisions.md 2026-12-21). Tiles from OpenFreeMap
+  (free, no key, OpenStreetMap data under the ODbL, attributed on the map).
 
 ## Edge cases
 
@@ -405,6 +457,11 @@ them itself (Settings > Data sources > Health Connect).
   it again, and nothing else breaks.
 - Units: stored in SI as Health Connect does; shown in the user's units, entered in them too.
 - A habit's schedule changed: past days keep the schedule they had, so old streaks don't change.
+- A walk with GPS that never gets a fix (indoors, location off): the timer and the session are saved
+  as before, without a route or distance.
+- The phone's first fix is stale or wrong: see Routes (a jump that repeats starts a new line).
+- The system ends Health mid-walk: the timer carries on from the file; the route resumes when Health
+  is opened again (a location service can't start itself from the background), with a gap.
 - A workout left running for a day: it stays open (Hevy does the same); Finish lets the date and the
   duration be corrected before saving.
 - An exercise deleted from a routine or replaced mid-workout keeps its earlier history; a custom
@@ -429,7 +486,9 @@ week-based habits, schedule changes, automatic goals); step counter deltas acros
 grouping by time zone and sleep crossing midnight; chart buckets and the usual; unit conversions;
 the CSV export. Strength: the Previous column, each record type (warm-ups left out, a record beaten twice in one
 workout), Epley 1RM, volume, routine updates, unit round trips, the Hevy import (the maintainer's export
-kept out of git, plus written samples) and the workout file round trip. Screenshot tests for each screen, including first run and no Health Connect. Health
+kept out of git, plus written samples) and the workout file round trip. Routes: great-circle distance, the jitter, accuracy and
+jump filters (and a repeated jump starting a new line), pauses splitting the line and leaving out
+their fixes, pace and speed in kilometres and miles, and the route file round trip. Screenshot tests for each screen, including first run and no Health Connect. Health
 Connect itself is tested on the emulator (API 37 has it built in): connecting, writing, reading back
 and deleting a reading.
 

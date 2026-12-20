@@ -98,6 +98,12 @@ class SettingsActivity : TesseraSettingsActivity() {
                 key = "units",
                 title = stringResource(R.string.settings_units),
                 icon = DesignR.drawable.ic_straighten,
+                summary =
+                    listOf(
+                        stringResource(if (units.weight == WeightUnit.Kilograms) R.string.kilograms else R.string.pounds),
+                        stringResource(if (units.distance == DistanceUnit.Kilometres) R.string.kilometres else R.string.miles),
+                        stringResource(if (units.temperature == TemperatureUnit.Celsius) R.string.celsius else R.string.fahrenheit),
+                    ).joinToString(" · "),
             ) {
                 fun set(u: Units) = prefs { it.copy(units = u) }
                 ChoiceSetting(

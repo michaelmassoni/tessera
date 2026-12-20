@@ -70,7 +70,7 @@ fun metricIcon(metric: Metric): Int =
         Metric.BodyTemperature -> R.drawable.ic_thermometer
         Metric.Distance -> DesignR.drawable.ic_location_on
         Metric.ActiveCalories -> DesignR.drawable.ic_flash_on
-        Metric.Exercise -> R.drawable.ic_fitness_center
+        Metric.Exercise -> DesignR.drawable.ic_timer
     }
 
 /** The unit shown after a value ("kg", "mmHg"); empty for steps, whose count reads on its own. */
@@ -197,3 +197,26 @@ fun workoutIcon(type: WorkoutType): Int =
         WorkoutType.Yoga -> DesignR.drawable.ic_favorite
         WorkoutType.Strength, WorkoutType.Other -> R.drawable.ic_fitness_center
     }
+
+/** Distance so far in the user's unit, two places ("1.24"). */
+fun routeDistance(
+    metres: Double,
+    unit: DistanceUnit,
+): String =
+    number(
+        metres /
+            io.github.michaelmassoni.tessera.health.engine.Routes
+                .metresPer(unit),
+        2,
+    )
+
+/** "1.24 km" or "0.77 mi", for the notification. */
+fun distanceWithUnit(
+    context: android.content.Context,
+    metres: Double,
+    unit: DistanceUnit,
+): String =
+    context.getString(
+        if (unit == DistanceUnit.Miles) R.string.route_distance_mi else R.string.route_distance_km,
+        routeDistance(metres, unit),
+    )

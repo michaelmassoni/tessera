@@ -160,6 +160,8 @@ class ReminderReceiver : BroadcastReceiver() {
                     ACTION_DONE -> {
                         store.update { it.checkIn(habitId, LocalDate.now(), 1) }
                         NotificationManagerCompat.from(context).cancel(habitId.hashCode())
+                        // A placed widget shows the tick too.
+                        runBlocking { HealthWidget.refresh(context) }
                     }
                 }
             } finally {

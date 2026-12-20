@@ -224,7 +224,7 @@ internal fun StrengthApp(
                             go(StrengthRoute.EDIT + session.id)
                         },
                         onDelete = {
-                            actions.update { d -> d.copy(sessions = d.sessions.filter { it.id != session.id }) }
+                            actions.delete(session)
                             back()
                         },
                         onOpenExercise = { go(StrengthRoute.EXERCISE + it) },

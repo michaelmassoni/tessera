@@ -17,6 +17,8 @@ import androidx.core.graphics.createBitmap
 import io.github.michaelmassoni.tessera.health.MainActivity
 import io.github.michaelmassoni.tessera.health.R
 import io.github.michaelmassoni.tessera.health.engine.ActiveWorkout
+import io.github.michaelmassoni.tessera.health.engine.Routes
+import io.github.michaelmassoni.tessera.health.engine.Units
 import io.github.michaelmassoni.tessera.health.engine.WeightUnit
 import io.github.michaelmassoni.tessera.health.engine.strength.ActiveSession
 import io.github.michaelmassoni.tessera.health.engine.strength.ExerciseKind
@@ -27,9 +29,11 @@ import io.github.michaelmassoni.tessera.health.engine.strength.Session
 import io.github.michaelmassoni.tessera.health.engine.strength.SetType
 import io.github.michaelmassoni.tessera.health.engine.strength.Weights
 import io.github.michaelmassoni.tessera.health.engine.strength.WorkSet
+import io.github.michaelmassoni.tessera.health.engine.tracksRoute
 import io.github.michaelmassoni.tessera.health.healthStore
 import io.github.michaelmassoni.tessera.health.strengthStore
 import io.github.michaelmassoni.tessera.health.ui.clock
+import io.github.michaelmassoni.tessera.health.ui.distanceWithUnit
 import io.github.michaelmassoni.tessera.health.ui.strength.loadPhoto
 import io.github.michaelmassoni.tessera.health.ui.workoutIcon
 import io.github.michaelmassoni.tessera.health.ui.workoutName
@@ -258,19 +262,47 @@ object WorkoutNotification {
             base(context)
                 .setSmallIcon(workoutIcon(workout.type))
                 .setContentTitle(workoutName(context, workout.type))
+        val distance = distanceText(context, workout)
         if (workout.paused) {
+            val paused = context.getString(R.string.notification_paused, clock(workout.elapsed(now)))
             builder
-                .setContentText(context.getString(R.string.notification_paused, clock(workout.elapsed(now))))
-                .setShowWhen(false)
+                .setContentText(
+                    if (distance ==
+                        null
+                    ) {
+                        paused
+                    } else {
+                        context.getString(R.string.notification_paused_distance, paused, distance)
+                    },
+                ).setShowWhen(false)
                 .addAction(action(context, R.string.resume, WorkoutReceiver.intent(context, WorkoutReceiver.RESUME)))
         } else {
             builder
                 .setWhen(now - workout.elapsed(now))
                 .setShowWhen(true)
                 .setUsesChronometer(true)
+                .setContentText(distance)
                 .addAction(action(context, R.string.pause, WorkoutReceiver.intent(context, WorkoutReceiver.PAUSE)))
         }
         return builder.build()
+    }
+
+    /** "1.24 km" so far on a walk, run, ride or hike, or null for other workouts. */
+    private fun distanceText(
+        context: Context,
+        workout: ActiveWorkout,
+    ): String? {
+        if (!workout.type.tracksRoute) return null
+        val route = RouteRecorder.load(context, workout.start)
+        val metres = Routes.distance(Routes.segments(route.points, workout.pauses))
+        val units =
+            context.healthStore
+                .current()
+                .prefs.units ?: Units.forCountry(
+                context.resources.configuration.locales[0]
+                    .country,
+            )
+        return distanceWithUnit(context, metres, units.distance)
     }
 
     /** The end of a rest: the next set, with the notification sound and vibration. */

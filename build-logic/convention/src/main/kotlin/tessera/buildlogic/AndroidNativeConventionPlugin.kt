@@ -13,11 +13,10 @@ import org.gradle.kotlin.dsl.configure
 class AndroidNativeConventionPlugin : Plugin<Project> {
     override fun apply(target: Project) =
         with(target) {
+            pluginManager.apply("tessera.android.abi64")
             extensions.configure<ApplicationExtension> {
                 ndkVersion = libs.version("ndk")
                 defaultConfig {
-                    // 64-bit ARM phones, and x86_64 for the emulator. Elsewhere the app runs without its native code.
-                    ndk { abiFilters += setOf("arm64-v8a", "x86_64") }
                     externalNativeBuild {
                         cmake {
                             // Several shared libraries use the C++ library, so it's shared too.

@@ -1,0 +1,1 @@
+Maps for walks, runs, rides and hikes: your route on a map, with distance and pace, saved to Health Connect. Workouts is now Exercise and counts every session. Today moves on at midnight. Fixes: the Habits tile, edited walks keeping their route, deleted workouts leaving Health Connect, and the charts in miles and pounds.

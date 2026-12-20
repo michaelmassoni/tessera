@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import io.github.michaelmassoni.tessera.health.data.Entry
 import io.github.michaelmassoni.tessera.health.engine.CustomEntry
 import io.github.michaelmassoni.tessera.health.engine.CustomType
+import io.github.michaelmassoni.tessera.health.engine.Dashboard
 import io.github.michaelmassoni.tessera.health.engine.Habit
 import io.github.michaelmassoni.tessera.health.engine.HealthData
 import io.github.michaelmassoni.tessera.health.engine.Metric
@@ -59,6 +60,8 @@ data class HealthState(
     val offerSteps: Boolean = false,
     /** Strength workouts: routines, history and the one in progress. */
     val strength: StrengthState = StrengthState(),
+    /** The walk, run, ride or hike in progress: its route so far (docs/health.md, Routes). */
+    val route: RouteView = RouteView(),
 ) {
     fun series(metric: Metric): Series = series[metric] ?: Series.Empty
 }
@@ -106,6 +109,12 @@ interface HealthActions {
     fun finishWorkout()
 
     fun discardWorkout()
+
+    /** Asks for location, to map a walk, run, ride or hike. */
+    fun allowLocation()
+
+    /** Opens Android's location settings, when location is off. */
+    fun locationSettings()
 
     /** Changes goals or Today's tiles. */
     fun updatePrefs(transform: (Prefs) -> Prefs)
@@ -198,7 +207,7 @@ fun HealthApp(
                 TodayScreen(
                     state = state,
                     snackbar = snackbar,
-                    onOpen = { key = SERIES + it },
+                    onOpen = { key = if (it == Dashboard.HABITS) HABITS else SERIES + it },
                     onHabits = { key = HABITS },
                     editing = editing,
                     onEditing = { editing = it },
@@ -251,6 +260,9 @@ fun HealthApp(
                     WorkoutScreen(
                         workout = workout,
                         onBack = ::back,
+                        route = state.route,
+                        onAllowLocation = actions::allowLocation,
+                        onLocationSettings = actions::locationSettings,
                         onPause = actions::pauseWorkout,
                         onResume = actions::resumeWorkout,
                         onFinish = {
