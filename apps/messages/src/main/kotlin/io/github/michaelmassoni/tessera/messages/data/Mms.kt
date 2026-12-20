@@ -252,8 +252,8 @@ class Mms(
         return null
     }
 
-    /** Our own numbers, to leave out of group conversations; empty if Android won't say. */
-    private fun ownNumbers(): Set<String> {
+    /** Our own numbers, to leave out of group conversations (and imports); empty if Android won't say. */
+    fun ownNumbers(): Set<String> {
         // The default SMS role usually grants these; nothing asks for them separately.
         val granted =
             listOf(Manifest.permission.READ_PHONE_NUMBERS, Manifest.permission.READ_PHONE_STATE).all {

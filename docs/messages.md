@@ -255,7 +255,8 @@ at seven!”`. Messages shows it the way Google's app does, as an emoji on the m
 Receive-only: reacting from Tessera would only send another text like this one, so it's left out.
 
 - **Recognised** (`Reactions.parse`, unit tested), English only for now: Loved ❤️, Liked 👍,
-  Disliked 👎, Laughed at 😂, Emphasized ‼️, Questioned ❓, `Reacted 😀 to “…”`, each to a quoted
+  Disliked 👎, Laughed at 😂, Emphasized (or Emphasised, as an iPhone in Australian or British
+  English writes it) ‼️, Questioned ❓, `Reacted 😀 to “…”`, each to a quoted
   text or to "an image". Their removals ("Removed a heart from “…”", "Removed 😀 from “…”") take
   the reaction away again. Curly or straight quotes; a quote ending in "…" matches by its start.
 - **Matched** (`Reactions.fold`) to the newest earlier message in the conversation with that text
@@ -297,3 +298,31 @@ Receive-only: reacting from Tessera would only send another text like this one, 
   camera app for a picture (`ACTION_IMAGE_CAPTURE` into a file this app shares through its
   FileProvider), so Messages needs no camera permission. The picture is attached like a chosen
   one.
+
+## Export and import messages (1.5)
+
+Without Google's backup, texts don't move to a new phone on their own. Settings > Backup &
+import > Import & export has **Export messages** and **Import messages**.
+
+- **Format:** the XML of SMS Backup & Restore, the usual way texts move between Android phones,
+  so a backup made with that app imports here and an export from here opens there. One `<sms>`
+  per text and one `<mms>` per picture or group message, its parts (pictures base64 in `data`)
+  and addresses inside it. The conversation's addresses are in `address`, joined by `~`.
+  `SmsBackupXml` writes and reads it, streaming (unit tested under Robolectric with Android's
+  own XML parser: newlines, emoji written as two surrogate references, as that app does, and
+  characters XML can't hold, which are left out).
+- **Export** (`MessageBackup.export`) writes every text and picture message to a file chosen
+  with the system file picker, oldest first. It needs only read access, so it works without
+  being the default SMS app.
+- **Import** (`MessageBackup.import`) adds the messages to Android's message database, so it
+  needs the default SMS app (otherwise it says so). Messages already on the phone are skipped:
+  a text with the same time, box and body, or a picture message with the same time and box. So
+  importing twice, or into a phone that has some of them, adds nothing twice. Imported messages
+  keep their read state and don't notify. Conversations come from `address`; without it, from
+  the message's addresses minus our own numbers.
+- **Progress:** both run in the app's process, not the screen's, so turning the phone or leaving
+  Settings doesn't stop them. Settings shows "Exporting 1,200 of 5,000" with a progress bar
+  while one runs, and a toast says how it went: how many were exported, or imported and skipped.
+  A file that isn't such a backup says "Not a messages backup".
+- Not included: scheduled messages, drafts, pins and archive (the shared Tessera backup has
+  those), and call logs (Phone's).
