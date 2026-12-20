@@ -15,6 +15,7 @@ import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
 import io.github.michaelmassoni.tessera.messages.MainActivity
 import io.github.michaelmassoni.tessera.messages.R
+import io.github.michaelmassoni.tessera.messages.engine.Codes
 import io.github.michaelmassoni.tessera.core.design.R as DesignR
 
 /**
@@ -93,7 +94,20 @@ class Notifier(
                 .setContentIntent(open)
                 .setAutoCancel(true)
                 .setSilent(afterReply)
-                .addAction(replyAction(thread))
+                .apply {
+                    // A one-time code in the newest received text: copy it without opening anything.
+                    shown.lastOrNull { !it.outgoing }?.let { Codes.find(it.body) }?.let { code ->
+                        addAction(
+                            NotificationCompat.Action
+                                .Builder(
+                                    DesignR.drawable.ic_content_copy,
+                                    context.getString(R.string.copy_code_value, code),
+                                    copyAction(thread, code),
+                                ).setShowsUserInterface(false)
+                                .build(),
+                        )
+                    }
+                }.addAction(replyAction(thread))
                 .addAction(
                     NotificationCompat.Action
                         .Builder(
@@ -133,6 +147,21 @@ class Notifier(
             ).setAction(name).putExtra(NotificationActionReceiver.EXTRA_THREAD, thread),
             // The reply action must be mutable so Android can add the typed text.
             (if (mutable) PendingIntent.FLAG_MUTABLE else PendingIntent.FLAG_IMMUTABLE) or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+
+    private fun copyAction(
+        thread: Long,
+        code: String,
+    ): PendingIntent =
+        PendingIntent.getBroadcast(
+            context,
+            // Apart from reply (odd) and mark read (even) for the same thread.
+            -(thread.toInt() + 1),
+            Intent(context, NotificationActionReceiver::class.java)
+                .setAction(NotificationActionReceiver.ACTION_COPY_CODE)
+                .putExtra(NotificationActionReceiver.EXTRA_THREAD, thread)
+                .putExtra(NotificationActionReceiver.EXTRA_CODE, code),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
 
     private fun replyAction(thread: Long) =

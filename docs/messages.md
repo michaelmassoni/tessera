@@ -281,7 +281,8 @@ Receive-only: reacting from Tessera would only send another text like this one, 
 - **One-time codes** (`Codes.find`, unit tested): a received text that reads as a verification
   code ("code", "OTP", "PIN", "verification", "passcode", "security code" and the like, near a
   4 to 10 character code of digits, or digits and capitals with at least one digit) gets a **Copy
-  123456** action on its notification and a **Copy code** chip under its bubble. Copying marks
+  123456** action on its notification (which also marks it read) and a chip with the same label
+  under its bubble. Copying marks
   the clipboard sensitive, so Android hides it from the clipboard preview. Dates, times, amounts
   and phone numbers aren't taken for codes.
 - **Blocked numbers:** the ⋮ menu has Blocked numbers, which opens Android's own list

@@ -190,3 +190,14 @@ private fun MediaPreview() {
         ConversationMedia(OpenThread(1, listOf("+61 412 345 678"), messages, loaded = true), NoActions, onBack = {})
     }
 }
+
+@Preview(widthDp = 411, heightDp = 600)
+@Composable
+private fun CodePreview() {
+    val messages =
+        listOf(
+            Message("1", "Your bill is ready", T - 86_400_000, outgoing = false),
+            Message("2", "Your Telstra verification code is 482913. Don't share it with anyone.", T - 60_000, outgoing = false),
+        )
+    PreviewTheme { MessagesApp(state, OpenThread(4, listOf("Telstra"), messages, loaded = true), NoActions) }
+}
