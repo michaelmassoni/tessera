@@ -57,7 +57,13 @@ object BackupJobs {
                 MessageBackup(app).import(input) { done, total -> running.value = Progress(false, done, total) }
             } ?: throw IOException("Can't read $uri")
         val added = app.resources.getQuantityString(R.plurals.messages_imported, result.added, result.added)
-        if (result.skipped == 0) added else app.getString(R.string.messages_imported_skipped, added, result.skipped)
+        if (result.skipped ==
+            0
+        ) {
+            added
+        } else {
+            app.resources.getQuantityString(R.plurals.messages_imported_skipped, result.skipped, added, result.skipped)
+        }
     }
 
     private fun start(

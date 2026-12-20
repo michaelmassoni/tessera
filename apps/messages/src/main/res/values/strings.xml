@@ -177,7 +177,10 @@
         <item quantity="one">%d message imported</item>
         <item quantity="other">%d messages imported</item>
     </plurals>
-    <string name="messages_imported_skipped">%1$s, %2$d already here</string>
+    <plurals name="messages_imported_skipped">
+        <item quantity="one">%1$s, %2$d already here</item>
+        <item quantity="other">%1$s, %2$d already here</item>
+    </plurals>
     <string name="import_needs_default">Make Messages your default SMS app to import messages</string>
     <string name="not_a_backup">Not a messages backup</string>
     <string name="export_failed">Couldn\'t export messages</string>
