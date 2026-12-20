@@ -16,6 +16,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -36,11 +37,16 @@ import io.github.michaelmassoni.tessera.health.engine.Prefs
 import io.github.michaelmassoni.tessera.health.engine.TemperatureUnit
 import io.github.michaelmassoni.tessera.health.engine.Units
 import io.github.michaelmassoni.tessera.health.engine.WeightUnit
+import io.github.michaelmassoni.tessera.health.engine.strength.HevyImport
+import io.github.michaelmassoni.tessera.health.engine.strength.StrengthSettings
 import io.github.michaelmassoni.tessera.health.ui.formatHours
 import io.github.michaelmassoni.tessera.health.ui.number
+import io.github.michaelmassoni.tessera.health.ui.strength.REST_CHOICES
+import io.github.michaelmassoni.tessera.health.ui.strength.restText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.ZoneId
 import io.github.michaelmassoni.tessera.core.design.R as DesignR
 
 class SettingsActivity : TesseraSettingsActivity() {
@@ -123,8 +129,90 @@ class SettingsActivity : TesseraSettingsActivity() {
                     onSelect = { set(units.copy(distance = it)) },
                 )
             },
+            workoutsCategory(),
             measurementsCategory(loaded),
         )
+    }
+
+    /** Settings > Workouts (docs/health.md, Strength workouts): units, rest, the record sound, Hevy. */
+    @Composable
+    private fun workoutsCategory(): SettingsCategory {
+        val strength by strengthStore.data.collectAsStateWithLifecycle()
+        val data = strength ?: remember { strengthStore.current() }
+        val settings = data.settings
+        var result by rememberSaveable { mutableStateOf<String?>(null) }
+        val failed = stringResource(R.string.hevy_import_failed)
+        val routinesNote = stringResource(R.string.hevy_import_routines)
+        val resources = LocalResources.current
+        val pick =
+            rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+                if (uri == null) return@rememberLauncherForActivityResult
+                Thread {
+                    val text = runCatching { contentResolver.openInputStream(uri)?.use { it.reader().readText() } }.getOrNull()
+                    val store = strengthStore
+                    val current = store.current()
+                    val parsed =
+                        text?.let { csv ->
+                            runCatching {
+                                HevyImport.parse(
+                                    csv,
+                                    store.library(current),
+                                    current.sessions,
+                                    ZoneId.systemDefault(),
+                                )
+                            }.getOrNull()
+                        }
+                    if (parsed == null) {
+                        result = failed
+                    } else {
+                        store.update { d ->
+                            d.copy(
+                                sessions = (d.sessions + parsed.sessions).sortedByDescending { it.start },
+                                custom = d.custom + parsed.exercises,
+                                names = parsed.names + d.names,
+                            )
+                        }
+                        result =
+                            resources.getQuantityString(R.plurals.hevy_imported, parsed.sessions.size, parsed.sessions.size) +
+                            " " + resources.getQuantityString(R.plurals.hevy_new_exercises, parsed.exercises.size, parsed.exercises.size) +
+                            " " + routinesNote
+                    }
+                }.start()
+            }
+
+        fun set(change: (StrengthSettings) -> StrengthSettings) = strengthStore.update { it.copy(settings = change(it.settings)) }
+        return SettingsCategory(
+            key = "workouts",
+            title = stringResource(R.string.settings_workouts),
+            icon = R.drawable.ic_fitness_center,
+            summary = stringResource(if (settings.unit == WeightUnit.Kilograms) R.string.kilograms else R.string.pounds),
+        ) {
+            ChoiceSetting(
+                title = stringResource(R.string.settings_lift_unit),
+                options = WeightUnit.entries,
+                selected = settings.unit,
+                label = { stringResource(if (it == WeightUnit.Kilograms) R.string.kilograms else R.string.pounds) },
+                onSelect = { unit -> set { it.copy(unit = unit) } },
+            )
+            ChoiceSetting(
+                title = stringResource(R.string.settings_default_rest),
+                options = REST_CHOICES,
+                selected = settings.defaultRest,
+                label = { restText(it) },
+                onSelect = { rest -> set { it.copy(defaultRest = rest) } },
+            )
+            SwitchSetting(
+                title = stringResource(R.string.settings_record_sound),
+                summary = stringResource(R.string.settings_record_sound_summary),
+                checked = settings.recordSound,
+                onCheckedChange = { on -> set { it.copy(recordSound = on) } },
+            )
+            InfoSetting(
+                title = stringResource(R.string.settings_hevy_import),
+                summary = result ?: stringResource(R.string.settings_hevy_import_summary),
+                onClick = { pick.launch(arrayOf("text/*", "application/octet-stream")) },
+            )
+        }
     }
 
     @Composable

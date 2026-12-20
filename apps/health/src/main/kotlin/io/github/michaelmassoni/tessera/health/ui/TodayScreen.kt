@@ -74,6 +74,7 @@ internal fun TodayScreen(
     onLog: () -> Unit,
     onStart: () -> Unit,
     onWorkout: () -> Unit,
+    onStrength: () -> Unit,
     onAdd: (AddTarget) -> Unit,
     onCheckIn: (String, Int) -> Unit,
     onConnect: () -> Unit,
@@ -124,7 +125,10 @@ internal fun TodayScreen(
                         item(span = full) { StepsOffer(onCountSteps) }
                     }
                     state.data.workout?.let { workout ->
-                        item(span = full) { WorkoutCard(workout.type, onWorkout) }
+                        item(span = full) { WorkoutCard(workoutName(workout.type), workoutIcon(workout.type), onWorkout) }
+                    }
+                    state.strength.data.active?.let { active ->
+                        item(span = full) { WorkoutCard(active.title, R.drawable.ic_fitness_center, onStrength) }
                     }
                 }
                 item(span = full) {
@@ -188,7 +192,8 @@ internal fun TodayScreen(
 
 @Composable
 private fun WorkoutCard(
-    type: WorkoutType,
+    name: String,
+    icon: Int,
     onOpen: () -> Unit,
 ) {
     Card(
@@ -197,9 +202,9 @@ private fun WorkoutCard(
         shape = MaterialTheme.shapes.extraLarge,
     ) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(painterResource(workoutIcon(type)), null)
+            Icon(painterResource(icon), null)
             Text(
-                stringResource(R.string.workout_running, workoutName(type)),
+                stringResource(R.string.workout_running, name),
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.weight(1f).padding(start = 16.dp),
             )

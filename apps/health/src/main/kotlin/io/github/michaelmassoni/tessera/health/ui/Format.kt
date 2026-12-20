@@ -1,6 +1,7 @@
 package io.github.michaelmassoni.tessera.health.ui
 
 import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.platform.LocalConfiguration
@@ -164,21 +165,27 @@ fun scheduleText(schedule: Schedule): String {
     }
 }
 
+@StringRes
+fun workoutNameRes(type: WorkoutType): Int =
+    when (type) {
+        WorkoutType.Walk -> R.string.workout_walk
+        WorkoutType.Run -> R.string.workout_run
+        WorkoutType.Cycle -> R.string.workout_cycle
+        WorkoutType.Strength -> R.string.workout_strength
+        WorkoutType.Hike -> R.string.workout_hike
+        WorkoutType.Swim -> R.string.workout_swim
+        WorkoutType.Yoga -> R.string.workout_yoga
+        WorkoutType.Other -> R.string.workout_other
+    }
+
 @Composable
 @ReadOnlyComposable
-fun workoutName(type: WorkoutType): String =
-    stringResource(
-        when (type) {
-            WorkoutType.Walk -> R.string.workout_walk
-            WorkoutType.Run -> R.string.workout_run
-            WorkoutType.Cycle -> R.string.workout_cycle
-            WorkoutType.Strength -> R.string.workout_strength
-            WorkoutType.Hike -> R.string.workout_hike
-            WorkoutType.Swim -> R.string.workout_swim
-            WorkoutType.Yoga -> R.string.workout_yoga
-            WorkoutType.Other -> R.string.workout_other
-        },
-    )
+fun workoutName(type: WorkoutType): String = stringResource(workoutNameRes(type))
+
+fun workoutName(
+    context: android.content.Context,
+    type: WorkoutType,
+): String = context.getString(workoutNameRes(type))
 
 @DrawableRes
 fun workoutIcon(type: WorkoutType): Int =

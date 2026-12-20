@@ -48,37 +48,6 @@ import io.github.michaelmassoni.tessera.health.engine.WorkoutType
 import kotlinx.coroutines.delay
 import io.github.michaelmassoni.tessera.core.design.R as DesignR
 
-/** Start: the workout types (docs/health.md, Workouts). */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-internal fun StartSheet(
-    onStart: (WorkoutType) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        StartList(onStart)
-    }
-}
-
-@Composable
-internal fun StartList(onStart: (WorkoutType) -> Unit) {
-    Column(Modifier.padding(bottom = 16.dp)) {
-        Text(
-            stringResource(R.string.start_workout),
-            style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp).semantics { heading() },
-        )
-        val colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
-        WorkoutType.entries.forEach { type ->
-            ListItem(
-                onClick = { onStart(type) },
-                leadingContent = { Icon(painterResource(workoutIcon(type)), null) },
-                colors = colors,
-            ) { Text(workoutName(type)) }
-        }
-    }
-}
-
 /** "12:05" or "1:02:05". */
 fun clock(millis: Long): String {
     val seconds = millis / 1000

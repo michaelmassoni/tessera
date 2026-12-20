@@ -197,6 +197,9 @@ class RestartReceiver : BroadcastReceiver() {
             try {
                 HabitReminders.scheduleAll(context)
                 PhoneSteps.sync(context)
+                // A workout in progress before a restart gets its live notification back.
+                io.github.michaelmassoni.tessera.health.workout.WorkoutNotification
+                    .update(context)
                 // After an update the widget shows its loading layout until redrawn; a clock or zone change moves "today".
                 runBlocking { HealthWidget.refresh(context) }
             } finally {
