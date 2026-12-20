@@ -746,8 +746,30 @@ private fun Composer(
                             },
                         modifier = Modifier.weight(1f).padding(start = 4.dp),
                     )
-                    IconButton(onClick = actions::attach, modifier = Modifier.padding(end = 4.dp)) {
-                        Icon(painterResource(DesignR.drawable.ic_image), contentDescription = stringResource(R.string.attach_picture))
+                    // A picture from Photos, or a new one from the camera.
+                    Box(Modifier.padding(end = 4.dp)) {
+                        var attachMenu by remember { mutableStateOf(false) }
+                        IconButton(onClick = { attachMenu = true }) {
+                            Icon(painterResource(DesignR.drawable.ic_image), contentDescription = stringResource(R.string.attach_picture))
+                        }
+                        DropdownMenu(expanded = attachMenu, onDismissRequest = { attachMenu = false }) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.attach_photos)) },
+                                leadingIcon = { Icon(painterResource(DesignR.drawable.ic_photo_library), contentDescription = null) },
+                                onClick = {
+                                    attachMenu = false
+                                    actions.attach()
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.attach_camera)) },
+                                leadingIcon = { Icon(painterResource(DesignR.drawable.ic_photo_camera), contentDescription = null) },
+                                onClick = {
+                                    attachMenu = false
+                                    actions.takePhoto()
+                                },
+                            )
+                        }
                     }
                 }
             }

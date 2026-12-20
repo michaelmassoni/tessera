@@ -76,6 +76,9 @@ interface MessagesActions {
 
     fun attach()
 
+    /** Takes a picture with the camera app and attaches it. */
+    fun takePhoto()
+
     fun removeAttachment(uri: String)
 
     fun suggestions(query: String): List<Pair<String, String>>

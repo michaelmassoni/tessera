@@ -154,6 +154,9 @@
     <string name="draft_label">Draft:</string>
     <string name="mark_unread">Mark as unread</string>
     <string name="blocked_numbers">Blocked numbers</string>
+    <string name="attach_photos">Photos</string>
+    <string name="attach_camera">Camera</string>
+    <string name="no_camera">No camera app to take a picture</string>
     <string name="code">Code</string>
     <string name="code_copied">Code copied</string>
     <string name="copy_code_value">Copy %1$s</string>

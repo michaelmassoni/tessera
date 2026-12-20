@@ -112,6 +112,17 @@ class MainActivity : ComponentActivity() {
             open = open?.let { it.copy(attachments = (it.attachments + uris.map(Uri::toString)).distinct().take(MAX_PICTURES)) }
         }
 
+    /** Where the camera app is writing the picture it's taking, until it returns. */
+    private var cameraFile: Uri? = null
+    private val camera =
+        registerForActivityResult(ActivityResultContracts.TakePicture()) { taken ->
+            val uri = cameraFile
+            cameraFile = null
+            if (taken && uri != null) {
+                open = open?.let { it.copy(attachments = (it.attachments + uri.toString()).distinct().take(MAX_PICTURES)) }
+            }
+        }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         handleIntent(intent)
@@ -424,6 +435,24 @@ class MainActivity : ComponentActivity() {
         }
 
         override fun attach() = picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+
+        // The camera app takes the picture into a file shared through our FileProvider: no camera permission.
+        override fun takePhoto() {
+            val dir = File(cacheDir, "mms/camera").apply { mkdirs() }
+            val uri =
+                FileProvider.getUriForFile(
+                    this@MainActivity,
+                    "$packageName.mms",
+                    File(dir, "photo-${System.currentTimeMillis()}.jpg"),
+                )
+            cameraFile = uri
+            try {
+                camera.launch(uri)
+            } catch (_: ActivityNotFoundException) {
+                cameraFile = null
+                toast(R.string.no_camera)
+            }
+        }
 
         override fun removeAttachment(uri: String) {
             open = open?.let { it.copy(attachments = it.attachments - uri) }

@@ -40,6 +40,8 @@ private object NoActions : MessagesActions {
 
     override fun attach() = Unit
 
+    override fun takePhoto() = Unit
+
     override fun removeAttachment(uri: String) = Unit
 
     override fun suggestions(query: String) = emptyList<Pair<String, String>>()
