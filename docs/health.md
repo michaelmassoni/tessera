@@ -239,7 +239,8 @@ carries on when the app closes, is killed or the phone restarts.
 sets ticked before it in this one, a banner slides down from the top: the exercise's photo and name
 and "🏆 Heaviest weight · 60 kg" (one line per record broken). It stays 3 s, with a haptic confirm
 and, if Settings allows, a short sound; TalkBack reads it (a polite live region). The set's number
-becomes a trophy. Warm-up sets never set records. Records are worked out from the history each time,
+becomes a trophy. Warm-up sets never set records. An exercise's first workout sets its bests
+quietly: a record needs an earlier best to beat. Records are worked out from the history each time,
 never stored, so editing or deleting a workout keeps them right. Session records (best session
 volume, most reps in a session) are checked when the workout is finished.
 
