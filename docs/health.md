@@ -230,7 +230,9 @@ Ticking a set starts the **rest timer** when the exercise has one and the next s
 A bar above the bottom edge counts down with −15 s, +15 s and Skip. At zero the phone plays the
 notification sound and vibrates, and the bar goes. With the screen off the countdown is a
 notification (`setChronometerCountDown`) from a short foreground service (`shortService`) that lives
-only for the rest, so the sound comes on time without an exact-alarm permission.
+only for the rest, so the sound comes on time without an exact-alarm permission. Android lets a short
+service run for three minutes, so after a longer rest the countdown still ends on screen but no alert
+sounds with the screen off (an exact alarm would fix it, at the cost of that permission).
 
 The workout (start, pauses, every field typed and ticked) is saved to the file on each change, so it
 carries on when the app closes, is killed or the phone restarts.
