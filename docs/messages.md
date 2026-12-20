@@ -283,9 +283,8 @@ Receive-only: reacting from Tessera would only send another text like this one, 
   4 to 10 character code of digits, or digits and capitals with at least one digit) gets a **Copy
   123456** action on its notification (which also marks it read) and a chip with the same label
   under its bubble (Android's own suggested chips are turned off for that notification, so the
-  code isn't offered twice). Copying marks
-  the clipboard sensitive, so Android hides it from the clipboard preview. Dates, times, amounts
-  and phone numbers aren't taken for codes.
+  code isn't offered twice). Copying marks the clipboard sensitive, so Android hides it from the
+  clipboard preview. Dates, times, amounts and phone numbers aren't taken for codes.
 - **Blocked numbers:** the ⋮ menu has Blocked numbers, which opens Android's own list
   (`TelecomManager.createManageBlockedNumbersIntent`) where they can be unblocked or added. Only
   the default SMS (or phone) app can open it, so it's hidden otherwise.
