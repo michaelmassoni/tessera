@@ -1,0 +1,1 @@
+A new look after Google Health: tiles as rings, pills or wide cards that you arrange on Today by dragging. Detail pages with day, week, month, 3 month and year views and earlier periods. Log and Start buttons; Start times a workout and saves it to Health Connect.
