@@ -1,0 +1,1 @@
+Supersets, as in Hevy: add exercises to a superset from their menu, done in rounds with the rest after each round. A denser workout log that fits more sets on screen, and a quieter notification with the exercise's photo and Complete set.
