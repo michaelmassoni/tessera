@@ -1,110 +1,79 @@
 package io.github.michaelmassoni.tessera.health.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
+import androidx.compose.foundation.lazy.staggeredgrid.items
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FloatingActionButtonMenu
-import androidx.compose.material3.FloatingActionButtonMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.ToggleFloatingActionButton
-import androidx.compose.material3.ToggleFloatingActionButtonDefaults.animateIcon
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.semantics.traversalIndex
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import io.github.michaelmassoni.tessera.health.R
-import io.github.michaelmassoni.tessera.health.engine.Compared
-import io.github.michaelmassoni.tessera.health.engine.CustomType
+import io.github.michaelmassoni.tessera.health.engine.Dashboard
 import io.github.michaelmassoni.tessera.health.engine.HabitProgress
-import io.github.michaelmassoni.tessera.health.engine.Kind
 import io.github.michaelmassoni.tessera.health.engine.Metric
-import io.github.michaelmassoni.tessera.health.engine.Series
-import io.github.michaelmassoni.tessera.health.engine.Summaries
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
+import io.github.michaelmassoni.tessera.health.engine.Prefs
+import io.github.michaelmassoni.tessera.health.engine.WorkoutType
+import io.github.michaelmassoni.tessera.health.engine.resetDashboard
 import io.github.michaelmassoni.tessera.core.design.R as DesignR
 
-/** A tile on Today: a metric or a custom measurement. */
-data class Tile(
-    val key: String,
-    val metric: Metric?,
-    val type: CustomType?,
-    val series: Series,
-)
-
-/**
- * Today's tiles: steps whenever Health may read them; other metrics with data in the last 30 days;
- * every custom measurement.
- */
-fun tiles(state: HealthState): List<Tile> {
-    val recent = state.today.minusDays(30)
-    val metrics =
-        Metric.entries.filter { m ->
-            m in state.readable && (
-                m == Metric.Steps ||
-                    state
-                        .series(m)
-                        .days.keys
-                        .any { it >= recent }
-            )
-        }
-    return metrics.map { Tile(it.key, it, null, state.series(it)) } +
-        state.data.customTypes.map { Tile(it.key, null, it, state.data.customSeries(it.id)) }
-}
-
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+/** Today: the tiles, Log and Start, and today's habits (docs/health.md, Today). */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun TodayScreen(
     state: HealthState,
     snackbar: SnackbarHostState,
     onOpen: (String) -> Unit,
     onHabits: () -> Unit,
+    editing: Boolean,
+    onEditing: (Boolean) -> Unit,
+    onPrefs: ((Prefs) -> Prefs) -> Unit,
+    onLog: () -> Unit,
+    onStart: () -> Unit,
+    onWorkout: () -> Unit,
     onAdd: (AddTarget) -> Unit,
     onCheckIn: (String, Int) -> Unit,
     onConnect: () -> Unit,
@@ -112,22 +81,17 @@ internal fun TodayScreen(
     onSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var fabOpen by rememberSaveable { mutableStateOf(false) }
-    val tiles = tiles(state)
+    val tiles = shownTiles(state)
+    val groups = Dashboard.groups(tiles)
+    val editor = remember { TileEditor() }
+    editor.tiles = tiles
+    editor.onChange = onPrefs
+    var origin by remember { mutableStateOf(Offset.Zero) }
     Scaffold(
         modifier = modifier,
         topBar = {
             TopAppBar(
-                title = {
-                    Column {
-                        Text(stringResource(R.string.today))
-                        Text(
-                            state.today.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL)),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                },
+                title = { Text(stringResource(R.string.app_name)) },
                 actions = {
                     IconButton(onClick = onSettings) {
                         Icon(painterResource(DesignR.drawable.ic_settings), stringResource(R.string.settings))
@@ -136,84 +100,162 @@ internal fun TodayScreen(
             )
         },
         snackbarHost = { SnackbarHost(snackbar) },
-        floatingActionButton = {
-            FloatingActionButtonMenu(
-                expanded = fabOpen,
-                button = {
-                    ToggleFloatingActionButton(
-                        checked = fabOpen,
-                        onCheckedChange = { fabOpen = it },
-                        modifier = Modifier.semantics { traversalIndex = -1f },
-                    ) {
-                        Icon(
-                            painter = painterResource(if (checkedProgress > 0.5f) DesignR.drawable.ic_close else DesignR.drawable.ic_add),
-                            contentDescription = stringResource(if (fabOpen) R.string.close_menu else R.string.add),
-                            modifier = Modifier.animateIcon({ checkedProgress }),
-                        )
-                    }
-                },
-            ) {
-                val quick =
-                    if (state.connect == ConnectState.Ready) {
-                        listOf(Metric.Weight, Metric.BloodPressure, Metric.Sleep)
-                    } else {
-                        emptyList()
-                    }
-                quick.forEach { metric ->
-                    FloatingActionButtonMenuItem(
-                        onClick = {
-                            fabOpen = false
-                            onAdd(AddTarget.Series(metric.key))
-                        },
-                        text = { Text(metricName(metric)) },
-                        icon = { Icon(painterResource(metricIcon(metric)), null) },
-                    )
-                }
-                FloatingActionButtonMenuItem(
-                    onClick = {
-                        fabOpen = false
-                        onAdd(AddTarget.More)
-                    },
-                    text = { Text(stringResource(R.string.add_other)) },
-                    icon = { Icon(painterResource(DesignR.drawable.ic_tune), null) },
-                )
-                FloatingActionButtonMenuItem(
-                    onClick = {
-                        fabOpen = false
-                        onAdd(AddTarget.Habit)
-                    },
-                    text = { Text(stringResource(R.string.new_habit)) },
-                    icon = { Icon(painterResource(DesignR.drawable.ic_check_circle), null) },
-                )
-            }
-        },
     ) { padding ->
-        LazyVerticalGrid(
-            columns = GridCells.Adaptive(minSize = 170.dp),
-            contentPadding =
-                PaddingValues(
-                    start = 16.dp,
-                    end = 16.dp,
-                    top = padding.calculateTopPadding() + 8.dp,
-                    bottom = padding.calculateBottomPadding() + 96.dp,
-                ),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.fillMaxSize(),
-        ) {
-            if (state.connect in setOf(ConnectState.NeedsPermission, ConnectState.NeedsInstall, ConnectState.Unavailable)) {
-                item(span = { GridItemSpan(maxLineSpan) }) { ConnectCard(state.connect, onConnect) }
+        Box(Modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInRoot() }) {
+            LazyVerticalStaggeredGrid(
+                columns = StaggeredGridCells.Adaptive(minSize = 340.dp),
+                contentPadding =
+                    PaddingValues(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = padding.calculateTopPadding() + 8.dp,
+                        bottom = padding.calculateBottomPadding() + 24.dp,
+                    ),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalItemSpacing = if (editing) 16.dp else 8.dp,
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                val full = StaggeredGridItemSpan.FullLine
+                if (!editing) {
+                    if (state.connect in setOf(ConnectState.NeedsPermission, ConnectState.NeedsInstall, ConnectState.Unavailable)) {
+                        item(span = full) { ConnectCard(state.connect, onConnect) }
+                    }
+                    if (state.offerSteps && state.connect == ConnectState.Ready) {
+                        item(span = full) { StepsOffer(onCountSteps) }
+                    }
+                    state.data.workout?.let { workout ->
+                        item(span = full) { WorkoutCard(workout.type, onWorkout) }
+                    }
+                }
+                item(span = full) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 4.dp)) {
+                        Text(
+                            stringResource(R.string.today),
+                            style = MaterialTheme.typography.headlineSmall,
+                            modifier = Modifier.weight(1f).semantics { heading() },
+                        )
+                        if (editing) {
+                            TextButton(onClick = { onPrefs { it.resetDashboard() } }) { Text(stringResource(R.string.reset)) }
+                            Button(onClick = { onEditing(false) }) { Text(stringResource(R.string.done)) }
+                        } else {
+                            FilledTonalButton(onClick = { onEditing(true) }, contentPadding = ButtonDefaults.ButtonWithIconContentPadding) {
+                                Icon(painterResource(DesignR.drawable.ic_edit), null, Modifier.size(ButtonDefaults.IconSize))
+                                Text(stringResource(R.string.edit), Modifier.padding(start = ButtonDefaults.IconSpacing))
+                            }
+                        }
+                    }
+                }
+                items(groups) { group ->
+                    TileGroupView(group, tile = { spec, mod ->
+                        if (editing) {
+                            EditableTile(spec, state, editor, mod)
+                        } else {
+                            TileView(spec, state, onClick = { onOpen(spec.key) }, modifier = mod)
+                        }
+                    })
+                }
+                if (editing) {
+                    item(span = full) { AddTiles(state, editor) }
+                } else {
+                    item(span = full) {
+                        Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            FilledTonalButton(onClick = onLog, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) {
+                                Icon(painterResource(DesignR.drawable.ic_add), null, Modifier.size(ButtonDefaults.IconSize))
+                                Text(stringResource(R.string.log), Modifier.padding(start = ButtonDefaults.IconSpacing))
+                            }
+                            FilledTonalButton(onClick = onStart, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) {
+                                Icon(painterResource(R.drawable.ic_directions_run), null, Modifier.size(ButtonDefaults.IconSize))
+                                Text(stringResource(R.string.start), Modifier.padding(start = ButtonDefaults.IconSpacing))
+                            }
+                        }
+                    }
+                    item(span = full) {
+                        Card(
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                            shape = MaterialTheme.shapes.extraLarge,
+                        ) {
+                            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).padding(bottom = 8.dp)) {
+                                HabitsToday(state, onHabits = onHabits, onNew = { onAdd(AddTarget.Habit) }, onCheckIn = onCheckIn)
+                            }
+                        }
+                    }
+                }
             }
-            if (state.offerSteps && state.connect == ConnectState.Ready) {
-                item(span = { GridItemSpan(maxLineSpan) }) { StepsOffer(onCountSteps) }
-            }
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                HabitsToday(state, onHabits = onHabits, onNew = { onAdd(AddTarget.Habit) }, onCheckIn = onCheckIn)
-            }
-            items(tiles, key = { it.key }) { tile ->
-                TileCard(tile, state, onClick = { onOpen(tile.key) })
-            }
+            if (editing) DragGhost(editor, state, origin)
         }
+    }
+}
+
+@Composable
+private fun WorkoutCard(
+    type: WorkoutType,
+    onOpen: () -> Unit,
+) {
+    Card(
+        onClick = onOpen,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+        shape = MaterialTheme.shapes.extraLarge,
+    ) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(painterResource(workoutIcon(type)), null)
+            Text(
+                stringResource(R.string.workout_running, workoutName(type)),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.weight(1f).padding(start = 16.dp),
+            )
+            Button(onClick = onOpen) { Text(stringResource(R.string.workout_open)) }
+        }
+    }
+}
+
+/** Log: what can be entered by hand (docs/health.md, Today). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun LogSheet(
+    state: HealthState,
+    onAdd: (AddTarget) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        LogList(state, onAdd)
+    }
+}
+
+@Composable
+internal fun LogList(
+    state: HealthState,
+    onAdd: (AddTarget) -> Unit,
+) {
+    Column(Modifier.padding(bottom = 16.dp)) {
+        Text(
+            stringResource(R.string.log),
+            style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp).semantics { heading() },
+        )
+        val quick =
+            if (state.connect == ConnectState.Ready) {
+                listOf(Metric.Weight, Metric.BloodPressure, Metric.Sleep, Metric.Exercise)
+            } else {
+                emptyList()
+            }
+        val colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+        quick.forEach { metric ->
+            ListItem(
+                onClick = { onAdd(AddTarget.Series(metric.key)) },
+                leadingContent = { Icon(painterResource(metricIcon(metric)), null) },
+                colors = colors,
+            ) { Text(if (metric == Metric.Exercise) stringResource(R.string.workout_other) else metricName(metric)) }
+        }
+        ListItem(
+            onClick = { onAdd(AddTarget.More) },
+            leadingContent = { Icon(painterResource(DesignR.drawable.ic_tune), null) },
+            colors = colors,
+        ) { Text(stringResource(R.string.add_other)) }
+        ListItem(
+            onClick = { onAdd(AddTarget.Habit) },
+            leadingContent = { Icon(painterResource(DesignR.drawable.ic_check_circle), null) },
+            colors = colors,
+        ) { Text(stringResource(R.string.new_habit)) }
     }
 }
 
@@ -339,158 +381,6 @@ private fun HabitsToday(
                             },
                     )
                 }
-            }
-        }
-    }
-}
-
-@Composable
-private fun TileCard(
-    tile: Tile,
-    state: HealthState,
-    onClick: () -> Unit,
-) {
-    val name = tile.metric?.let { metricName(it) } ?: tile.type?.name.orEmpty()
-    val latest = tile.series.latest(state.today)
-    val isToday = latest?.first == state.today
-    // Totals are today's; readings the latest, with its date when not today.
-    val value =
-        when {
-            tile.metric?.kind == Kind.Total -> tile.series.days[state.today]?.value ?: 0.0
-            else -> latest?.second?.value
-        }
-    val valueText =
-        when {
-            value == null -> stringResource(R.string.no_data)
-            tile.metric != null -> formatValue(tile.metric, state.units, value, if (tile.metric.paired) latest?.second?.second else null)
-            tile.type != null -> formatCustom(tile.type, value)
-            else -> ""
-        }
-    // The unit smaller than the number, so "119/79 mmHg" and "6,240 steps" fit a tile.
-    val unit =
-        when {
-            value == null -> ""
-            tile.metric == Metric.Steps -> valueText.substringAfterLast(' ', "")
-            tile.metric != null && tile.metric != Metric.Sleep -> unitLabel(tile.metric, state.units)
-            tile.type?.scale == false -> tile.type.unit
-            else -> ""
-        }
-    val unitSize = MaterialTheme.typography.titleSmall.fontSize
-    val styled =
-        buildAnnotatedString {
-            if (unit.isNotEmpty() && valueText.endsWith(unit) && valueText.length > unit.length) {
-                append(valueText.dropLast(unit.length))
-                withStyle(SpanStyle(fontSize = unitSize)) { append(unit) }
-            } else {
-                append(valueText)
-            }
-        }
-    val usual = Summaries.usual(tile.series.days, state.today)
-    val compared =
-        if (value != null && usual != null &&
-            (isToday || tile.metric?.kind == Kind.Total)
-        ) {
-            Summaries.compare(value, usual)
-        } else {
-            null
-        }
-    val comparison =
-        when (compared) {
-            Compared.Above -> stringResource(R.string.above_usual)
-            Compared.Below -> stringResource(R.string.below_usual)
-            Compared.Usual -> stringResource(R.string.as_usual)
-            null -> latest?.takeIf { !isToday && tile.metric?.kind != Kind.Total }?.first?.format(shortDate)
-        }
-    val goal = state.data.prefs.stepGoal
-    val goalText = stringResource(R.string.of_goal, number(goal.toDouble(), 0))
-    val description =
-        if (tile.metric == Metric.Steps) {
-            listOfNotNull(name, number(value ?: 0.0, 0), goalText, comparison)
-        } else {
-            listOfNotNull(name, valueText, comparison)
-        }.joinToString(", ")
-    // surfaceContainerHigh stands off the background in dark theme, where Low all but vanishes.
-    Card(
-        onClick = onClick,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .height(188.dp)
-                .clearAndSetSemantics {
-                    contentDescription = description
-                    role = Role.Button
-                },
-    ) {
-        // Fixed height, so a tile with no trend yet lines up with its neighbour; its reading sits in the middle.
-        val trend = (13L downTo 0).map { tile.series.days[state.today.minusDays(it)]?.value }
-        val hasTrend = comparison != null || trend.count { it != null } >= 2
-        Column(Modifier.weight(1f).padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    painterResource(tile.metric?.let { metricIcon(it) } ?: DesignR.drawable.ic_tune),
-                    null,
-                    Modifier.size(20.dp),
-                    tint = MaterialTheme.colorScheme.primary,
-                )
-                Text(
-                    name,
-                    style = MaterialTheme.typography.titleSmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(start = 8.dp),
-                )
-            }
-            Spacer(Modifier.weight(1f))
-            if (tile.metric == Metric.Steps) {
-                // The ring fills toward the goal; the count needs no "steps", the title says it.
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator(
-                        progress = { ((value ?: 0.0) / goal).toFloat().coerceIn(0f, 1f) },
-                        modifier = Modifier.size(44.dp),
-                        strokeWidth = 5.dp,
-                        trackColor = MaterialTheme.colorScheme.outlineVariant,
-                    )
-                    Spacer(Modifier.size(12.dp))
-                    Column {
-                        Text(
-                            number(value ?: 0.0, 0),
-                            style = MaterialTheme.typography.headlineSmall,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            goalText,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                        )
-                    }
-                }
-            } else {
-                Text(styled, style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            if (!hasTrend) Spacer(Modifier.weight(1f))
-        }
-        // How it's trending, in a tonal band of its own under the reading; none until there is a trend.
-        if (hasTrend) {
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.surfaceContainerHighest)
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-            ) {
-                Text(
-                    comparison.orEmpty(),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Sparkline(
-                    values = trend,
-                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp).height(24.dp),
-                )
             }
         }
     }

@@ -28,8 +28,8 @@ data class Series(
     }
 }
 
-/** A chart's span. */
-enum class Span { Week, Month, Year }
+/** A chart's span: D, W, M, 3M, Y. */
+enum class Span { Day, Week, Month, Quarter, Year }
 
 /** One bar or point of a chart: a day, or (for a year) a month's average. */
 data class Bucket(
@@ -49,7 +49,7 @@ object Summaries {
         reading: Reading,
         kind: Kind,
     ): LocalDate {
-        val at = if (kind == Kind.Sleep) reading.end else reading.start
+        val at = if (kind == Kind.Duration) reading.end else reading.start
         return Instant.ofEpochMilli(at).atOffset(ZoneOffset.ofTotalSeconds(reading.offset)).toLocalDate()
     }
 
@@ -64,7 +64,7 @@ object Summaries {
                     Day(day.sumOf { it.value })
                 }
 
-                Kind.Sleep -> {
+                Kind.Duration -> {
                     Day(day.sumOf { it.value })
                 }
 
@@ -87,50 +87,96 @@ object Summaries {
     ): Double = (end - start).coerceAtLeast(0) / 3_600_000.0
 
     /**
-     * The chart for [span] ending [today]: a bucket per day for a week or a month, per month for a
-     * year (the average of the month's days, so a year of steps reads as steps a day).
+     * The chart for [period]: a bucket per day for a week or a month, per week for 3 months (the
+     * average of its days), per month for a year (likewise, so a year of steps reads as steps a day).
+     * A day has none here: its hours come from [hourly] and [hours].
      */
     fun buckets(
         days: Map<LocalDate, Day>,
-        span: Span,
-        today: LocalDate,
+        period: Period,
     ): List<Bucket> =
-        when (span) {
+        when (period.span) {
+            Span.Day -> {
+                emptyList()
+            }
+
             Span.Week, Span.Month -> {
-                val count = if (span == Span.Week) 7L else 30L
-                (count - 1 downTo 0).map { back ->
-                    val date = today.minusDays(back)
+                period.dates().map { date ->
                     val day = days[date]
                     Bucket(date, day?.value, day?.min, day?.max, day?.second)
                 }
             }
 
+            Span.Quarter -> {
+                generateSequence(period.start) { it.plusWeeks(1) }
+                    .takeWhile { it <= period.end }
+                    .map { week -> average(week, days.filterKeys { it >= week && it < week.plusWeeks(1) }.values) }
+                    .toList()
+            }
+
             Span.Year -> {
-                val last = YearMonth.from(today)
-                (11L downTo 0).map { back ->
-                    val month = last.minusMonths(back)
-                    val inMonth = days.filterKeys { YearMonth.from(it) == month && it <= today }.values
-                    if (inMonth.isEmpty()) {
-                        Bucket(month.atDay(1), null)
-                    } else {
-                        val seconds = inMonth.mapNotNull { it.second }
-                        Bucket(
-                            start = month.atDay(1),
-                            value = inMonth.map { it.value }.average(),
-                            min = inMonth.minOf { it.min },
-                            max = inMonth.maxOf { it.max },
-                            second = seconds.takeIf { it.isNotEmpty() }?.average(),
-                        )
-                    }
+                (1..12).map { m ->
+                    val month = YearMonth.of(period.start.year, m)
+                    average(month.atDay(1), days.filterKeys { YearMonth.from(it) == month }.values)
                 }
             }
         }
 
-    /** The period's average, lowest and highest over buckets that have a value; null when none has. */
-    fun stats(buckets: List<Bucket>): Triple<Double, Double, Double>? {
-        val with = buckets.filter { it.value != null }
+    private fun average(
+        start: LocalDate,
+        days: Collection<Day>,
+    ): Bucket {
+        if (days.isEmpty()) return Bucket(start, null)
+        val seconds = days.mapNotNull { it.second }
+        return Bucket(
+            start = start,
+            value = days.map { it.value }.average(),
+            min = days.minOf { it.min },
+            max = days.maxOf { it.max },
+            second = seconds.takeIf { it.isNotEmpty() }?.average(),
+        )
+    }
+
+    /** A day of totals as 24 hourly bars, from Health Connect's hourly sums (missing hours empty). */
+    fun hourly(
+        date: LocalDate,
+        sums: Map<Int, Double>,
+    ): List<Bucket> = (0 until 24).map { Bucket(date, sums[it]) }
+
+    /** A day of readings as 24 hours, each the average of the readings taken in it. */
+    fun hours(
+        records: List<Reading>,
+        date: LocalDate,
+    ): List<Bucket> {
+        val byHour =
+            records
+                .filter { dayOf(it, Kind.Reading) == date }
+                .groupBy { Instant.ofEpochMilli(it.start).atOffset(ZoneOffset.ofTotalSeconds(it.offset)).hour }
+        return (0 until 24).map { h ->
+            val list = byHour[h].orEmpty()
+            if (list.isEmpty()) {
+                Bucket(date, null)
+            } else {
+                val seconds = list.mapNotNull { it.second }
+                Bucket(
+                    date,
+                    list.map { it.value }.average(),
+                    list.minOf { it.value },
+                    list.maxOf { it.value },
+                    seconds.takeIf { it.isNotEmpty() }?.average(),
+                )
+            }
+        }
+    }
+
+    /** The average, lowest and highest of the period's days that have a value; null when none has. */
+    fun stats(
+        days: Map<LocalDate, Day>,
+        period: Period,
+    ): Triple<Double, Double, Double>? {
+        val with = days.filterKeys { it >= period.start && it <= period.end }.values
         if (with.isEmpty()) return null
-        return Triple(with.map { it.value!! }.average(), with.minOf { it.min ?: it.value!! }, with.maxOf { it.max ?: it.value!! })
+        return Triple(with.map { it.value }.average(), with.minOf { it.min }, with.maxOf { it.max })
     }
 
     /** The user's usual: the median of the 30 days before [today] that have a value; null with fewer than 3. */

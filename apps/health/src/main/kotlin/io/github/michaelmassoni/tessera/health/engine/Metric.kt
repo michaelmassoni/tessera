@@ -10,8 +10,8 @@ enum class Kind {
     /** Measured now and then (weight): the day's value is the average, with its range. */
     Reading,
 
-    /** Sleep sessions: hours, counted on the day the sleep ends. */
-    Sleep,
+    /** Sessions (sleep, workouts): hours, counted on the day the session ends. */
+    Duration,
 }
 
 /**
@@ -26,7 +26,7 @@ enum class Metric(
     val paired: Boolean = false,
 ) {
     Steps(Kind.Total, writable = true),
-    Sleep(Kind.Sleep, writable = true),
+    Sleep(Kind.Duration, writable = true),
     RestingHeartRate(Kind.Reading, writable = true),
     Weight(Kind.Reading, writable = true),
     BloodPressure(Kind.Reading, writable = true, paired = true),
@@ -36,6 +36,7 @@ enum class Metric(
     BodyTemperature(Kind.Reading, writable = true),
     Distance(Kind.Total, writable = false),
     ActiveCalories(Kind.Total, writable = false),
+    Exercise(Kind.Duration, writable = true),
     ;
 
     /** The key a series is stored under, shared with custom measurements' "custom:<id>". */
@@ -45,7 +46,8 @@ enum class Metric(
         fun ofKey(key: String): Metric? = entries.firstOrNull { it.name == key }
 
         /** What the Add menu offers, in order. */
-        val enterable = listOf(Weight, BloodPressure, Sleep, RestingHeartRate, BodyFat, BloodGlucose, OxygenSaturation, BodyTemperature)
+        val enterable =
+            listOf(Weight, BloodPressure, Sleep, Exercise, RestingHeartRate, BodyFat, BloodGlucose, OxygenSaturation, BodyTemperature)
     }
 }
 
@@ -97,4 +99,6 @@ data class Reading(
     val ours: Boolean = true,
     /** Health's own id for it (Health Connect's client record id), when [ours]. */
     val clientId: String? = null,
+    /** A workout's type (exercise sessions only). */
+    val workout: WorkoutType? = null,
 )

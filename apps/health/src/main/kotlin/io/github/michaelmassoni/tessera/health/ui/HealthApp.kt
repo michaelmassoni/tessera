@@ -17,9 +17,11 @@ import io.github.michaelmassoni.tessera.health.engine.CustomType
 import io.github.michaelmassoni.tessera.health.engine.Habit
 import io.github.michaelmassoni.tessera.health.engine.HealthData
 import io.github.michaelmassoni.tessera.health.engine.Metric
+import io.github.michaelmassoni.tessera.health.engine.Prefs
 import io.github.michaelmassoni.tessera.health.engine.Reading
 import io.github.michaelmassoni.tessera.health.engine.Series
 import io.github.michaelmassoni.tessera.health.engine.Units
+import io.github.michaelmassoni.tessera.health.engine.WorkoutType
 import java.time.LocalDate
 
 /** Health Connect, as far as Today is concerned. */
@@ -87,6 +89,26 @@ interface HealthActions {
     fun countSteps(on: Boolean)
 
     fun openSettings()
+
+    fun startWorkout(type: WorkoutType)
+
+    fun pauseWorkout()
+
+    fun resumeWorkout()
+
+    /** Writes the workout to Health Connect and clears it (kept if it can't be written). */
+    fun finishWorkout()
+
+    fun discardWorkout()
+
+    /** Changes goals or Today's tiles. */
+    fun updatePrefs(transform: (Prefs) -> Prefs)
+
+    /** A day of a total as hourly sums (the Day span), read when shown. */
+    suspend fun hourly(
+        metric: Metric,
+        date: LocalDate,
+    ): Map<Int, Double>
 }
 
 /** What the entry sheet adds or edits: a metric's record or a custom measurement's entry. */
@@ -101,6 +123,7 @@ internal const val NEW_HABIT = "new-habit"
 internal const val SERIES = "series:"
 internal const val HABIT = "habit:"
 internal const val EDIT_HABIT = "edit:"
+internal const val WORKOUT = "workout"
 
 /**
  * The app: Today, a metric or measurement over time, the habits, a habit and its editor; and the
@@ -116,11 +139,15 @@ fun HealthApp(
     onOpenHabitSeen: () -> Unit = {},
     initialKey: String = TODAY,
     initialEntry: EntryTarget? = null,
+    initialEditing: Boolean = false,
 ) {
     var key by rememberSaveable { mutableStateOf(initialKey) }
     var entry by rememberSaveable(stateSaver = EntryTargetSaver) { mutableStateOf(initialEntry) }
     var newType by rememberSaveable { mutableStateOf(false) }
     var choosing by rememberSaveable { mutableStateOf(false) }
+    var editing by rememberSaveable { mutableStateOf(initialEditing) }
+    var logging by rememberSaveable { mutableStateOf(false) }
+    var starting by rememberSaveable { mutableStateOf(false) }
     // A habit just saved, shown until the saved data arrives (the store writes off the main thread).
     var justSaved by remember { mutableStateOf<Habit?>(null) }
 
@@ -140,6 +167,8 @@ fun HealthApp(
             }
     }
     if (key != TODAY) BackHandler(onBack = ::back)
+    // Back leaves editing Today before it leaves the app.
+    if (key == TODAY && editing) BackHandler { editing = false }
 
     fun add(target: AddTarget) =
         when (target) {
@@ -156,6 +185,12 @@ fun HealthApp(
                     snackbar = snackbar,
                     onOpen = { key = SERIES + it },
                     onHabits = { key = HABITS },
+                    editing = editing,
+                    onEditing = { editing = it },
+                    onPrefs = actions::updatePrefs,
+                    onLog = { logging = true },
+                    onStart = { if (state.data.workout != null) key = WORKOUT else starting = true },
+                    onWorkout = { key = WORKOUT },
                     onAdd = ::add,
                     onCheckIn = { id, delta -> actions.checkIn(id, state.today, delta) },
                     onConnect = actions::connect,
@@ -171,7 +206,34 @@ fun HealthApp(
                     onBack = ::back,
                     onAdd = { entry = EntryTarget(it) },
                     onEdit = { k, r -> entry = EntryTarget(k, r) },
+                    hourly = actions::hourly,
                 )
+            }
+
+            current == WORKOUT -> {
+                val workout = state.data.workout
+                if (workout == null) {
+                    // Not saved yet just after Start: wait for it; gone after Finish or Discard.
+                    LaunchedEffect(Unit) {
+                        kotlinx.coroutines.delay(1500)
+                        if (key == WORKOUT) key = TODAY
+                    }
+                } else {
+                    WorkoutScreen(
+                        workout = workout,
+                        onBack = ::back,
+                        onPause = actions::pauseWorkout,
+                        onResume = actions::resumeWorkout,
+                        onFinish = {
+                            actions.finishWorkout()
+                            key = TODAY
+                        },
+                        onDiscard = {
+                            actions.discardWorkout()
+                            key = TODAY
+                        },
+                    )
+                }
             }
 
             current == HABITS -> {
@@ -221,6 +283,26 @@ fun HealthApp(
         }
     }
 
+    if (logging) {
+        LogSheet(
+            state = state,
+            onAdd = {
+                logging = false
+                add(it)
+            },
+            onDismiss = { logging = false },
+        )
+    }
+    if (starting) {
+        StartSheet(
+            onStart = {
+                starting = false
+                actions.startWorkout(it)
+                key = WORKOUT
+            },
+            onDismiss = { starting = false },
+        )
+    }
     if (choosing) {
         AddMoreDialog(
             state = state,
@@ -270,7 +352,7 @@ fun HealthApp(
     }
 }
 
-/** What the Add menu adds. */
+/** What Log adds. */
 sealed interface AddTarget {
     data class Series(
         val key: String,
@@ -302,6 +384,7 @@ private val EntryTargetSaver =
                     it.existing?.value,
                     it.existing?.second,
                     it.existing?.clientId,
+                    it.existing?.workout?.name,
                 )
             }
         },
@@ -319,6 +402,7 @@ private val EntryTargetSaver =
                         value = l[5] as Double,
                         second = l[6] as Double?,
                         clientId = l[7] as String?,
+                        workout = (l[8] as String?)?.let { w -> WorkoutType.valueOf(w) },
                     )
                 },
             )

@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -18,6 +19,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SegmentedButton
@@ -40,6 +42,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import io.github.michaelmassoni.tessera.core.design.TesseraTextField
@@ -47,7 +51,9 @@ import io.github.michaelmassoni.tessera.health.R
 import io.github.michaelmassoni.tessera.health.data.Entry
 import io.github.michaelmassoni.tessera.health.engine.CustomEntry
 import io.github.michaelmassoni.tessera.health.engine.CustomType
+import io.github.michaelmassoni.tessera.health.engine.Kind
 import io.github.michaelmassoni.tessera.health.engine.Metric
+import io.github.michaelmassoni.tessera.health.engine.WorkoutType
 import java.text.NumberFormat
 import java.text.ParsePosition
 import java.time.Instant
@@ -138,16 +144,23 @@ internal fun EntryForm(
             .toInstant()
             .toEpochMilli()
     var time by rememberSaveable {
-        mutableLongStateOf(existing?.start ?: if (metric == Metric.Sleep) defaultWake - 8 * 3_600_000L else now)
+        mutableLongStateOf(
+            existing?.start ?: when (metric) {
+                Metric.Sleep -> defaultWake - 8 * 3_600_000L
+                Metric.Exercise -> now - 3_600_000L
+                else -> now
+            },
+        )
     }
-    var end by rememberSaveable { mutableLongStateOf(existing?.end ?: defaultWake) }
+    var end by rememberSaveable { mutableLongStateOf(existing?.end ?: if (metric == Metric.Exercise) now else defaultWake) }
+    var workout by rememberSaveable { mutableStateOf(existing?.workout ?: WorkoutType.Walk) }
     var tried by rememberSaveable { mutableStateOf(false) }
 
     val parsed = parseNumber(value)
     val parsedSecond = parseNumber(second)
     val valid =
         when {
-            metric == Metric.Sleep -> {
+            metric?.kind == Kind.Duration -> {
                 end > time
             }
 
@@ -185,6 +198,12 @@ internal fun EntryForm(
                 onSave(Entry(metric, Instant.ofEpochMilli(time), Instant.ofEpochMilli(end), clientId = existing?.clientId))
             }
 
+            metric == Metric.Exercise -> {
+                onSave(
+                    Entry(metric, Instant.ofEpochMilli(time), Instant.ofEpochMilli(end), clientId = existing?.clientId, workout = workout),
+                )
+            }
+
             metric != null -> {
                 onSave(
                     Entry(
@@ -199,7 +218,12 @@ internal fun EntryForm(
         }
     }
 
-    val name = metric?.let { metricName(it) } ?: type?.name.orEmpty()
+    val name =
+        when {
+            metric == Metric.Exercise -> stringResource(R.string.workout_other)
+            metric != null -> metricName(metric)
+            else -> type?.name.orEmpty()
+        }
     Column(
         modifier
             .fillMaxWidth()
@@ -229,6 +253,17 @@ internal fun EntryForm(
                 DateTimeRow(stringResource(R.string.went_to_bed), time) { time = it }
                 DateTimeRow(stringResource(R.string.woke_up), end) { end = it }
                 if (tried && !valid) Text(stringResource(R.string.sleep_order), color = MaterialTheme.colorScheme.error)
+            }
+
+            metric == Metric.Exercise -> {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    WorkoutType.entries.forEach { t ->
+                        FilterChip(selected = workout == t, onClick = { workout = t }, label = { Text(workoutName(t)) })
+                    }
+                }
+                DateTimeRow(stringResource(R.string.started), time) { time = it }
+                DateTimeRow(stringResource(R.string.ended), end) { end = it }
+                if (tried && !valid) Text(stringResource(R.string.workout_order), color = MaterialTheme.colorScheme.error)
             }
 
             else -> {
@@ -261,7 +296,7 @@ internal fun EntryForm(
                 if (error) Text(stringResource(R.string.value_invalid), color = MaterialTheme.colorScheme.error)
             }
         }
-        if (metric != Metric.Sleep) DateTimeRow(stringResource(R.string.measured), time) { time = it }
+        if (metric?.kind != Kind.Duration) DateTimeRow(stringResource(R.string.measured), time) { time = it }
         Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
             val id = existing?.clientId
             if (id != null) {
@@ -295,12 +330,17 @@ private fun DateTimeRow(
     Column {
         Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Named with the row's label, so a start and an end on the same day read apart.
+            val date = at.toLocalDate().format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
+            val clock = at.toLocalTime().format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
             TextButton(
                 onClick = { pickingDate = true },
-            ) { Text(at.toLocalDate().format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))) }
+                modifier = Modifier.semantics { contentDescription = "$label, $date" },
+            ) { Text(date) }
             TextButton(
                 onClick = { pickingTime = true },
-            ) { Text(at.toLocalTime().format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))) }
+                modifier = Modifier.semantics { contentDescription = "$label, $clock" },
+            ) { Text(clock) }
         }
     }
 

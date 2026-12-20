@@ -23,14 +23,17 @@ import io.github.michaelmassoni.tessera.health.data.Availability
 import io.github.michaelmassoni.tessera.health.data.Connect
 import io.github.michaelmassoni.tessera.health.data.Entry
 import io.github.michaelmassoni.tessera.health.data.PhoneSteps
+import io.github.michaelmassoni.tessera.health.engine.ActiveWorkout
 import io.github.michaelmassoni.tessera.health.engine.CustomEntry
 import io.github.michaelmassoni.tessera.health.engine.CustomType
 import io.github.michaelmassoni.tessera.health.engine.Habit
 import io.github.michaelmassoni.tessera.health.engine.HealthData
 import io.github.michaelmassoni.tessera.health.engine.Metric
+import io.github.michaelmassoni.tessera.health.engine.Prefs
 import io.github.michaelmassoni.tessera.health.engine.Series
 import io.github.michaelmassoni.tessera.health.engine.StepsSeen
 import io.github.michaelmassoni.tessera.health.engine.Units
+import io.github.michaelmassoni.tessera.health.engine.WorkoutType
 import io.github.michaelmassoni.tessera.health.reminders.HabitReminders
 import io.github.michaelmassoni.tessera.health.ui.ConnectState
 import io.github.michaelmassoni.tessera.health.ui.HealthActions
@@ -40,6 +43,7 @@ import io.github.michaelmassoni.tessera.health.widget.HealthWidget
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.Instant
 import java.time.LocalDate
 
 class MainActivity : ComponentActivity() {
@@ -289,6 +293,64 @@ class MainActivity : ComponentActivity() {
         override fun openSettings() {
             startActivity(Intent(this@MainActivity, SettingsActivity::class.java))
         }
+
+        override fun startWorkout(type: WorkoutType) {
+            val now = System.currentTimeMillis()
+            change { it.copy(workout = ActiveWorkout(type, now)) }
+            // Ask now for what Finish will need, so the workout isn't stuck at the end.
+            lifecycleScope.launch {
+                if (connect.availability() == Availability.Available &&
+                    !withContext(Dispatchers.IO) { connect.canWrite(Metric.Exercise) }
+                ) {
+                    askHealthConnect.launch(withContext(Dispatchers.IO) { connect.permissions() })
+                }
+            }
+        }
+
+        override fun pauseWorkout() {
+            val now = System.currentTimeMillis()
+            change { d -> d.copy(workout = d.workout?.pause(now)) }
+        }
+
+        override fun resumeWorkout() {
+            val now = System.currentTimeMillis()
+            change { d -> d.copy(workout = d.workout?.resume(now)) }
+        }
+
+        override fun finishWorkout() {
+            val now = System.currentTimeMillis()
+            lifecycleScope.launch {
+                val workout = withContext(Dispatchers.IO) { healthStore.current().workout } ?: return@launch
+                val done = workout.finish(now)
+                val entry =
+                    Entry(
+                        metric = Metric.Exercise,
+                        time = Instant.ofEpochMilli(done.start),
+                        end = Instant.ofEpochMilli(done.end),
+                        workout = done.type,
+                        pauses = done.pauses,
+                        timed = true,
+                    )
+                if (withContext(Dispatchers.IO) { connect.save(entry) }) {
+                    change { it.copy(workout = null) }
+                    refresh()
+                    snackbar.showSnackbar(getString(R.string.workout_saved))
+                } else {
+                    // Kept, paused, so it can be saved once Health may write exercise.
+                    change { d -> d.copy(workout = d.workout?.pause(now)) }
+                    snackbar.showSnackbar(getString(R.string.workout_permission))
+                }
+            }
+        }
+
+        override fun discardWorkout() = change { it.copy(workout = null) }
+
+        override fun updatePrefs(transform: (Prefs) -> Prefs) = change { it.copy(prefs = transform(it.prefs)) }
+
+        override suspend fun hourly(
+            metric: Metric,
+            date: LocalDate,
+        ): Map<Int, Double> = withContext(Dispatchers.IO) { connect.hourly(metric, date) }
     }
 
     companion object {

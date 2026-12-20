@@ -32,8 +32,9 @@ this plainly and shows which apps write what.
 Two stores:
 
 - **Health Connect** holds the standard health records. Read and written: steps, sleep sessions,
-  resting heart rate, weight, body fat, blood pressure, blood glucose, oxygen saturation and body
-  temperature. Read only: distance and active calories. Every record Health writes carries a
+  resting heart rate, weight, body fat, blood pressure, blood glucose, oxygen saturation, body
+  temperature and exercise sessions (workouts). Read only: distance and active calories. Every
+  record Health writes carries a
   `clientRecordId`, so editing or deleting it changes the same record. Records other apps wrote are
   shown with their app's name and can't be changed here.
 - **Health's own file** holds what Health Connect has no type for: habits and their check-ins,
@@ -67,23 +68,48 @@ counting the same steps twice.
 
 ## Screens
 
-- **Today** (the dashboard): a top bar with today's date and Settings. Then:
+- **Today** (the dashboard; redesigned 2026-12-20 after Google Health's current look): a top bar
+  titled **Health**, with Settings. No date: the detail pages say which day they show. Then:
   - A card to **connect Health Connect** while Health may read nothing (or to install it on Android
     12 and 13), and a card offering to **count steps with this phone** while that's undecided, the
     phone has a step counter and no other app writes steps.
-  - **Habits for today**, as chips to tick off (a tap adds a check-in; a habit done once a day is
-    unticked by a second tap), so the daily action is one tap. "All habits" opens the list.
-  - **Tiles**: steps (a ring against the goal), then each metric with data in the last 30 days, then
-    each custom measurement. A tile shows the value (today's total, or the latest reading with its
-    date when not today), how it compares with the user's usual (the median of the 30 days before)
-    and a sparkline of the last 14 days.
-  - **Add** (an Expressive `FloatingActionButtonMenu`): Weight, Blood pressure, Sleep, Other
-    measurement (the other metrics, custom measurements and a new one), New habit.
-- **Metric**: one metric or custom measurement over **Week, Month, Year** (segmented buttons): the
-  average (a day, for totals), lowest and highest for the period, a chart (bars for totals and sleep,
-  with the goal dashed; a line with points for readings, a band for each day's range and a second
-  line for diastolic pressure), then the days (for totals) or the records with time and source app.
-  Records Health wrote open the entry sheet to edit or delete.
+  - A **workout in progress** card while one runs (see Workouts), to go back to it.
+  - A **Today** heading with an **Edit** tonal button (Editing Today, below).
+  - **Tiles**, in the order and sizes the user chose (see Tiles).
+  - **Log** and **Start**, two wide tonal buttons. Log opens a sheet: Weight, Blood pressure, Sleep,
+    Workout (one done earlier), Other measurement (the other metrics, custom measurements and a new
+    one), New habit. Start opens the workout picker. No floating Add button: Log replaces it.
+  - **Habits for today**, on a raised surface below, as chips to tick off (a tap adds a check-in; a
+    habit done once a day is unticked by a second tap), so the daily action is one tap. "All habits"
+    opens the list.
+- **Editing Today** (changed 2026-12-20 at the maintainer's request: in place, by dragging, not a
+  list): Edit turns Today into its edit mode, with **Done** and **Reset** (the default back) in the
+  heading; Log, Start and the habits step aside. Each tile:
+  - **press and hold, then drag** to move it: the tile under the finger is outlined, and on release
+    the dragged tile takes its place;
+  - a **resize handle** in its corner: drag outward to make it bigger, inward to make it smaller, or
+    tap to go through its sizes (Small, Ring where there's a goal, Wide);
+  - a **remove** badge in the other corner.
+  Under the tiles, **Add tiles**: a chip for each tile not shown. Back or Done leaves edit mode.
+  With TalkBack each tile offers the same as actions (move earlier or later, each size, remove).
+- **Metric**: one metric or custom measurement, laid out like Google Health's detail page.
+  - Connected buttons for **D, W, M, 3M, Y**. Day shows hourly bars for totals (steps, distance,
+    calories; read from Health Connect when shown) and the day's readings as points (readings open
+    on Week, totals on Day); sleep and
+    workouts start at W. Week is the locale's calendar week, Month the calendar month (a bar a day),
+    3M the 13 weeks to the current one (a bar or point a week: its days' average) and Year the
+    calendar year (a month each, as before).
+  - The period's name ("Today", "Yesterday", "This week", "14 – 20 Dec", "December 2026", "2026")
+    with previous and next, and **back to today** once moved away. Next stops at the current period.
+  - A **headline**: the day's total or latest reading, or the period's average ("6,855 a day").
+    With a goal (steps, sleep): "6,240 of 8,000 steps" and how far is left ("1,760 to go", "Goal
+    reached"), with a progress arc beside it.
+  - The **chart**: value labels on the right, hour or date labels underneath, the goal dashed (bars
+    for totals, sleep and workouts; a line with points for readings, a band for each day's range and
+    a second line for diastolic pressure). Average, lowest and highest under it, except on Day.
+  - Then the days (for totals) or the records with time and source app, newest first. The overflow
+    menu has **Add entry** for metrics Health writes. Records Health wrote open the entry sheet to
+    edit or delete.
 - **Entry sheet**: a value in the user's units (systolic and diastolic for blood pressure; 1 to 5
   for a scale) and when it was measured, or for sleep when it started and ended. Values outside a
   plausible range aren't saved.
@@ -99,7 +125,46 @@ counting the same steps twice.
   country), Measurements (the custom ones, to delete), then the shared Appearance, Backup & import
   and About.
 
-Wider screens get more tile columns (adaptive, 170 dp each).
+### Tiles
+
+Three sizes, after Google Health's dashboard:
+
+- **Ring**: a large ring filling toward a goal, half the width and as tall as three small tiles,
+  which stack beside it. Only for what has a goal: **steps** (today against the step goal), **sleep**
+  (last night against the sleep goal) and **habits** (today's habits done, "3 of 5"; a tile of its
+  own that opens the habit list).
+- **Small**: a pill with the icon in a circle, the name and the value. With a goal it fills from the
+  left toward it.
+- **Wide**: the full width, with the value, how it compares with the user's usual (the median of
+  the 30 days before) and a sparkline of the last 14 days. Suits weight and blood pressure, whose
+  trend says more than one reading.
+
+Colours come from the theme by kind, never hard-coded: activity (steps, distance, calories,
+workouts, habits) the primary container, sleep and custom measurements the tertiary, body and vitals
+the secondary. The chart on the metric's page uses the same colour. A tile with no data is grey
+(the surface container).
+
+The default: steps as a ring, then each metric with data in the last 30 days and each custom
+measurement as small tiles. A metric that gets data later joins the end as a small tile unless the
+user removed it. Phones lay tiles out in two columns; wider screens place each group (a ring and the
+small tiles beside it, a pair of small tiles, a wide tile) in adaptive columns of at least 340 dp.
+The layout lives in Health's own file.
+
+### Workouts
+
+**Start** on Today opens a sheet of types: Walk, Run, Cycle, Strength training, Hike, Swim, Yoga,
+Other workout. The **workout screen** shows the type and the time since it began, large, with Pause
+or Resume, Finish and Discard. The start and the pauses are saved in Health's own file, so the timer
+carries on when the app closes or the phone restarts: no foreground service, notification or
+location. Today shows a card while it runs. **Finish** writes a Health Connect exercise session
+(start, end, type, with its pauses as pause segments). Starting asks for Health Connect's exercise
+permission first if it's missing.
+
+**Workouts** is also a metric: minutes a day from any app's exercise sessions, each listed with its
+type. Log > Workout enters one done earlier (type, start and end), like sleep.
+
+Later, not in this round: strength workouts after Hevy (exercises, sets, reps and weight, routines,
+a rest timer, personal bests), with an import from Hevy's CSV export.
 
 Charts are drawn with Compose `Canvas`, as Weather's are. They don't move into a shared `core:chart`
 in 0.1: Weather's charts (temperature curves, rain bars by hour) share no code with these yet.
@@ -210,13 +275,13 @@ hand (no watch or scale), they track nothing else in Google's app today, and the
 export to test an import with. So 0.1 leaves out what only a watch would fill, and the rest waits:
 
 - ~~A **widget**~~ Built 2026-12-19, see Widget above.
-- Earlier days on Today; a Day span on Metric; touching a chart to read a value.
+- ~~Earlier days and a Day span on Metric~~ (2026-12-20); touching a chart to read a value.
 - Heart rate through the day, sleep stages, respiratory rate, exercise sessions: worth showing once a
   watch writes them.
-- Choosing and ordering Today's tiles.
+- ~~Choosing and ordering Today's tiles~~ (2026-12-20, Editing Today).
 - Imports: Loop Habit Tracker's CSV; Google Fit / Fitbit data from Takeout, once a sample is in hand.
 - Long press on a habit chip for a count or a note.
 - **Cycle tracking:** periods and symptoms, written to Health Connect's menstruation records; its own
   lock (the device credential) and left out of the dashboard unless turned on.
-- Workouts: start one, time it, write an exercise session.
+- ~~Workouts: start one, time it, write an exercise session~~ (2026-12-20). Next: strength tracking after Hevy.
 - Wear OS tile for habits.
