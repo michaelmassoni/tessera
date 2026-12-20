@@ -27,6 +27,8 @@ object Reactions {
             "Disliked" to "👎",
             "Laughed at" to "😂",
             "Emphasized" to "‼️",
+            // British spelling, as an iPhone set to Australian or British English writes it.
+            "Emphasised" to "‼️",
             "Questioned" to "❓",
         )
 

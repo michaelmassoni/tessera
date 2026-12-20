@@ -13,6 +13,7 @@ class ReactionsTest {
         assertEquals(Reactions.Parsed("👎", "ok"), Reactions.parse("Disliked “ok”"))
         assertEquals(Reactions.Parsed("😂", "ok"), Reactions.parse("Laughed at “ok”"))
         assertEquals(Reactions.Parsed("‼️", "ok"), Reactions.parse("Emphasized “ok”"))
+        assertEquals(Reactions.Parsed("‼️", "ok"), Reactions.parse("Emphasised “ok”"))
         assertEquals(Reactions.Parsed("❓", "ok"), Reactions.parse("Questioned “ok”"))
         assertEquals(Reactions.Parsed("❤️", "ok"), Reactions.parse("Loved \"ok\""))
         assertEquals(Reactions.Parsed("❤️", null), Reactions.parse("Loved an image"))
