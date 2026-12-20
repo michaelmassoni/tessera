@@ -182,6 +182,11 @@
         <item quantity="other">%1$s, %2$d already here</item>
     </plurals>
     <string name="import_needs_default">Make Messages your default SMS app to import messages</string>
+    <!-- An iPhone reaction in the list and notifications: "Reacted ❤️ to “Test”". -->
+    <string name="reaction_added">Reacted %1$s to %2$s</string>
+    <string name="reaction_removed">Removed %1$s from %2$s</string>
+    <string name="reaction_quote">“%1$s”</string>
+    <string name="reaction_picture">a picture</string>
     <string name="not_a_backup">Not a messages backup</string>
     <string name="export_failed">Couldn\'t export messages</string>
     <string name="import_failed">Couldn\'t import messages</string>

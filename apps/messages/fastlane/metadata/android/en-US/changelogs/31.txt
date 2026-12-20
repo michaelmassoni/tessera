@@ -1,0 +1,1 @@
+A reaction from an iPhone now reads "Reacted ❤️ to …" in the conversation list and notifications, instead of "Loved …".
