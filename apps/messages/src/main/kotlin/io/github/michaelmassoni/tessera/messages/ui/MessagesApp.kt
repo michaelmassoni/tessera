@@ -37,6 +37,8 @@ data class MessagesState(
     val isDefault: Boolean = false,
     val pinned: Set<Long> = emptySet(),
     val archived: Set<Long> = emptySet(),
+    /** Unsent text by conversation, shown as "Draft: …" in the list. */
+    val drafts: Map<Long, String> = emptyMap(),
     /** The new-message screen is showing (from the button, Forward, or a share from another app). */
     val composing: Boolean = false,
 )

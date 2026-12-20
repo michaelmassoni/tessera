@@ -52,10 +52,14 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.michaelmassoni.tessera.core.design.TesseraSearchTopBar
@@ -286,6 +290,7 @@ internal fun ConversationList(
                         title = c.title(state.names, unknown),
                         photo = c.addresses.singleOrNull()?.let { state.photos[it] },
                         snippet = if (query.isNotBlank()) hits[c.threadId] ?: c.snippet else c.snippet,
+                        draft = state.drafts[c.threadId].takeIf { query.isBlank() },
                         name = c.addresses.singleOrNull()?.let { state.names[it] },
                         time = listTime(context, c.date, now, locale),
                         pinned = c.threadId in state.pinned,
@@ -362,6 +367,8 @@ private fun ConversationRow(
     name: String?,
     photo: String?,
     snippet: String,
+    // Unsent text: shown instead of the latest message, after "Draft:".
+    draft: String?,
     time: String,
     pinned: Boolean,
     highlighted: Boolean,
@@ -419,8 +426,17 @@ private fun ConversationRow(
                     )
                 }
                 Row(Modifier.padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    val draftLabel = stringResource(R.string.draft_label)
                     Text(
-                        snippet,
+                        if (draft == null) {
+                            AnnotatedString(snippet)
+                        } else {
+                            buildAnnotatedString {
+                                withStyle(SpanStyle(color = scheme.primary)) { append(draftLabel) }
+                                append(" ")
+                                append(draft.replace('\n', ' '))
+                            }
+                        },
                         // A step below the name, as the latest text is secondary to who it is from.
                         style = MaterialTheme.typography.bodyMedium.copy(letterSpacing = 0.sp),
                         color = quiet,

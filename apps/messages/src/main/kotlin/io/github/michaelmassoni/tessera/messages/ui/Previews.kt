@@ -96,7 +96,8 @@ private object NoActions : MessagesActions {
     override fun allowExactSchedule() = Unit
 }
 
-private val state = MessagesState(true, conversations, names, isDefault = true, pinned = setOf(2L))
+private val state =
+    MessagesState(true, conversations, names, isDefault = true, pinned = setOf(2L), drafts = mapOf(2L to "Can you send me the address?"))
 
 /** Previews and their screenshots see the same "now": a little after the newest message. */
 @Composable

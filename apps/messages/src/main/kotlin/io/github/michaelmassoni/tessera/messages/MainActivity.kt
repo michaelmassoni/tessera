@@ -240,7 +240,11 @@ class MainActivity : ComponentActivity() {
             val thread =
                 withContext(Dispatchers.IO) { if (granted(Manifest.permission.READ_SMS)) repository.threadFor(addresses) else null }
             if (open?.addresses == addresses) {
-                open = open?.copy(threadId = thread)
+                // A conversation that already exists brings back its draft; shared text is kept as one.
+                val typed = open?.draft.orEmpty()
+                val saved = if (thread == null) "" else withContext(Dispatchers.IO) { local.draft(thread) }
+                open = open?.copy(threadId = thread, draft = typed.ifEmpty { saved })
+                if (typed.isNotEmpty() && thread != null) saveDraft(thread, typed)
                 loadOpen()
                 markOpenRead()
             }
@@ -300,6 +304,7 @@ class MainActivity : ComponentActivity() {
                     isDefault = isDefaultSmsApp(),
                     pinned = local.pinned,
                     archived = local.archived,
+                    drafts = local.drafts,
                 )
             loadOpen()
         }
@@ -343,6 +348,23 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** Keeps [text] as [thread]'s draft, on disk and in the list. */
+    private fun saveDraft(
+        thread: Long,
+        text: String,
+    ) {
+        if (state.drafts[thread].orEmpty() == text.takeIf { it.isNotBlank() }.orEmpty()) return
+        local.saveDraft(thread, text)
+        state = state.copy(drafts = if (text.isBlank()) state.drafts - thread else state.drafts + (thread to text))
+    }
+
+    /** Changes the open conversation's draft, and keeps it. */
+    private fun setOpenDraft(text: String) {
+        val current = open ?: return
+        open = current.copy(draft = text)
+        current.threadId?.let { saveDraft(it, text) }
+    }
+
     /** Runs [block] off the main thread, then reloads. */
     private fun write(block: () -> Unit) {
         lifecycleScope.launch {
@@ -354,7 +376,8 @@ class MainActivity : ComponentActivity() {
     private fun toast(text: Int) = Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
 
     private inner class Actions : MessagesActions {
-        override fun open(conversation: Conversation) = showThread(OpenThread(conversation.threadId, conversation.addresses))
+        override fun open(conversation: Conversation) =
+            showThread(OpenThread(conversation.threadId, conversation.addresses, draft = state.drafts[conversation.threadId].orEmpty()))
 
         override fun startNew(addresses: List<String>) = startThread(addresses)
 
@@ -376,9 +399,7 @@ class MainActivity : ComponentActivity() {
             state = state.copy(composing = false)
         }
 
-        override fun setDraft(text: String) {
-            open = open?.copy(draft = text)
-        }
+        override fun setDraft(text: String) = setOpenDraft(text)
 
         override fun send() {
             val current = open ?: return
@@ -386,7 +407,8 @@ class MainActivity : ComponentActivity() {
             if ((text.isEmpty() && current.attachments.isEmpty()) || !granted(Manifest.permission.SEND_SMS)) return
             // Show it straight away; the stored copy replaces it on the next reload.
             val shown = Sending.message(text, current.attachments.map { Attachment(it, "image/jpeg") }, System.currentTimeMillis())
-            open = current.copy(draft = "", attachments = emptyList(), messages = current.messages + shown)
+            setOpenDraft("")
+            open = open?.copy(attachments = emptyList(), messages = current.messages + shown)
             lifecycleScope.launch {
                 val result =
                     withContext(
@@ -514,7 +536,8 @@ class MainActivity : ComponentActivity() {
             val current = open ?: return
             val text = current.draft.trim()
             if (text.isEmpty() && current.attachments.isEmpty()) return
-            open = current.copy(draft = "", attachments = emptyList())
+            setOpenDraft("")
+            open = open?.copy(attachments = emptyList())
             lifecycleScope.launch {
                 withContext(Dispatchers.IO) { scheduled.schedule(current.addresses, text, current.attachments.map(String::toUri), at) }
                 refreshScheduled()

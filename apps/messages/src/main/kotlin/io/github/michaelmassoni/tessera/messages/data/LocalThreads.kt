@@ -14,13 +14,29 @@ fun Context.isDefaultSmsApp(): Boolean =
         Telephony.Sms.getDefaultSmsPackage(this) == packageName
 
 /**
- * Pinned and archived conversations. Android's message database has no place for these, so
- * they're kept by the app (on this device only).
+ * Pinned and archived conversations, and unsent drafts. Android's message database has no place
+ * for these, so they're kept by the app (on this device only).
  */
 class LocalThreads(
     context: Context,
 ) {
     private val prefs = context.getSharedPreferences("threads", Context.MODE_PRIVATE)
+    private val draftPrefs = context.getSharedPreferences("drafts", Context.MODE_PRIVATE)
+
+    /** Text typed but not sent, by conversation (docs/messages.md, Drafts). */
+    val drafts: Map<Long, String>
+        get() =
+            draftPrefs.all
+                .mapNotNull { (k, v) -> k.toLongOrNull()?.let { id -> (v as? String)?.takeIf { it.isNotBlank() }?.let { id to it } } }
+                .toMap()
+
+    fun draft(thread: Long): String = draftPrefs.getString(thread.toString(), null).orEmpty()
+
+    /** Keeps [text] as [thread]'s draft; blank text clears it. */
+    fun saveDraft(
+        thread: Long,
+        text: String,
+    ) = draftPrefs.edit { if (text.isBlank()) remove(thread.toString()) else putString(thread.toString(), text) }
 
     val pinned: Set<Long> get() = read(PINNED)
     val archived: Set<Long> get() = read(ARCHIVED)
@@ -35,10 +51,11 @@ class LocalThreads(
         on: Boolean,
     ) = write(ARCHIVED, ids, on)
 
-    /** Deleted conversations drop out of both lists. */
+    /** Deleted conversations drop out of both lists and lose their drafts. */
     fun forget(ids: Collection<Long>) {
         write(PINNED, ids, false)
         write(ARCHIVED, ids, false)
+        draftPrefs.edit { ids.forEach { remove(it.toString()) } }
     }
 
     private fun read(key: String) =
