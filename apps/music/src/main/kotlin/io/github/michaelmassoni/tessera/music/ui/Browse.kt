@@ -17,7 +17,6 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -36,7 +35,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -228,7 +226,7 @@ internal fun ArtistList(
                 leadingContent = {
                     AlbumArt(
                         artist.albums.firstOrNull()?.id ?: 0,
-                        modifier = Modifier.clip(CircleShape).sharedArt("artist-${artist.id}"),
+                        modifier = Modifier.sharedArt("artist-${artist.id}"),
                     )
                 },
                 supportingContent = { Text(artistSummary(artist)) },
@@ -259,7 +257,6 @@ internal fun ArtistGrid(
                             Modifier
                                 .fillMaxWidth()
                                 .aspectRatio(1f)
-                                .clip(CircleShape)
                                 .sharedArt("artist-${artist.id}"),
                     )
                     Text(
