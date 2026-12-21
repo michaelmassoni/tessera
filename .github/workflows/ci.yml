@@ -18,9 +18,12 @@ jobs:
     timeout-minutes: 45
     steps:
       # Recorder builds whisper.cpp from a submodule (docs/decisions.md, 2026-12-16).
+      # A pull request is checked against main (scripts/check-changed.sh), so it needs main's history.
       - uses: actions/checkout@v7
         with:
           submodules: true
+          fetch-depth: ${{ github.event_name == 'pull_request' && '0' || '1' }}
+          filter: ${{ github.event_name == 'pull_request' && 'blob:none' || '' }}
 
       - uses: actions/setup-java@v6
         with:
@@ -33,9 +36,16 @@ jobs:
       - name: Install Android SDK packages
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "platforms;android-37.1" "build-tools;37.0.0" "ndk;30.0.16248370" "cmake;4.1.2" > /dev/null
 
-      - name: Build and check
-        # compileReleaseKotlin too: a dependency that only debug builds get by accident (through
-        # tooling) broke every release on 2026-11-22 while debug CI stayed green.
+      # compileReleaseKotlin too: a dependency that only debug builds get by accident (through
+      # tooling) broke every release on 2026-11-22 while debug CI stayed green.
+      # A pull request checks what it changes (everything when the build setup or a shared core
+      # module changed); main checks everything after each merge (docs/decisions.md, 2026-12-21).
+      - name: Build and check what the pull request changes
+        if: github.event_name == 'pull_request'
+        run: scripts/check-changed.sh --console=plain
+
+      - name: Build and check everything
+        if: github.event_name != 'pull_request'
         run: ./gradlew assembleDebug check compileReleaseKotlin --console=plain
 
       - name: Upload reports

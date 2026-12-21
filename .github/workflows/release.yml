@@ -59,7 +59,9 @@ jobs:
           TESSERA_KEYSTORE_PASSWORD: ${{ secrets.TESSERA_KEYSTORE_PASSWORD }}
           TESSERA_KEY_ALIAS: ${{ secrets.TESSERA_KEY_ALIAS }}
           TESSERA_KEY_PASSWORD: ${{ secrets.TESSERA_KEY_PASSWORD }}
-        run: ./gradlew :apps:${{ steps.tag.outputs.app }}:check :apps:${{ steps.tag.outputs.app }}:assembleRelease --console=plain
+        # No check: the tag is on main, which CI checked in full after the merge (docs/decisions.md,
+        # 2026-12-21). assembleRelease still runs lintVitalRelease.
+        run: ./gradlew :apps:${{ steps.tag.outputs.app }}:assembleRelease --console=plain
 
       - name: Publish GitHub release
         env:

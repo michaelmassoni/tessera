@@ -25,6 +25,7 @@ the reason.
 build-logic/      convention plugins: tessera.android.application, .library, .compose
 core/design       TesseraTheme (MaterialExpressiveTheme + dynamic color), shared components
 core/settings     settings screen, theme and icon settings, theme sync between apps
+core/dav          CalDAV/CardDAV client, accounts, sign-in and sync schedule (Calendar, Contacts, Tasks, Feeds)
 core/cast         casting to Chromecasts and TVs without Play Services (Music, Podcasts)
 core/player       the player UI Music and Podcasts share: full-player sheet, output row, smooth progress
 core/barcode      scanning and drawing barcodes (CameraX + ZXing): Authenticator, Wallet, Contacts
@@ -74,6 +75,10 @@ docs/decisions.md dated decision log
   `apps/<app>/fastlane/metadata/android/en-US/changelogs/<versionCode>.txt` first (F-Droid's
   "What's new"), and push one tag per push. Releases must be reproducible (docs/fdroid.md); the
   workflow's second job checks it.
+- **Release in batches** (docs/decisions.md, 2026-12-21): each PR that changes an app runs
+  `scripts/release.sh bump`; while that version is untagged, further bumps add to its changelog
+  instead of making a new version. Tag what's pending (`scripts/release.sh tag`) at the end of a
+  working day, not after every merge. Tag at once only for a fix users are waiting for.
 
 ## Design rules
 
@@ -129,11 +134,16 @@ docs/decisions.md dated decision log
 
 ## Workflow
 
-- One branch per app (`calculator`, `clock`, ...) with small, focused commits.
-- `scripts/check-changed.sh` must pass before every commit: `assembleDebug` and `check` for the apps
-  and modules the branch changes (and the apps using a changed `core:*`), or everything when the
-  build setup, `core:design`, `core:settings` or `core:testing` changed. CI runs the full
-  `./gradlew assembleDebug check` on every PR.
+- One branch and one PR per change, with small, focused commits. A fix unrelated to the change
+  (another app's flaky test, say) gets its own PR, so it shows up in history and changelogs.
+- Several sessions share the main checkout: work in a worktree
+  (`git worktree add ../tessera-<branch> -b <branch> origin/main`), and remove it
+  (`git worktree remove ../tessera-<branch>`) once the PR is merged. GitHub deletes the merged
+  branch itself.
+- `scripts/check-changed.sh` must pass before every commit: `assembleDebug`, `check` and
+  `compileReleaseKotlin` for the apps and modules the branch changes (and the apps using a changed
+  `core:*`), or everything when the build setup, `core:design`, `core:settings` or `core:testing`
+  changed. CI runs the same script on every PR and the full check on main after each merge.
 - Write `docs/<app>.md` (features, screens, edge cases, accessibility, permissions) before
   writing app code.
 - Fossify is a checklist of behaviour users expect. Use it for ideas only: never copy its code
@@ -149,10 +159,11 @@ Cost is (number of calls) × (conversation size). Keep both small.
   starts from this file, docs/roadmap.md, the app's spec and memory; don't carry finished work along.
 - **Batch.** Put independent commands in one call (chain with `&&`); don't spend a call on a single
   tap, `ls` or `grep` that could ride along with the next step.
-- **Releases:** `scripts/release.sh bump <app> "<what's new>" [minor]` for each app, then the PR;
-  `scripts/wait-ci.sh pr <n>` before merging (it exits 0 only on a pass: never merge on a timeout
-  or an API error); then `scripts/release.sh tag <app>…` on main (20 s apart) and
-  `scripts/wait-ci.sh run <id>` for the release runs.
+- **Releases:** `scripts/release.sh bump <app> "<what's new>" [minor]` in the PR (rebase on main
+  first, so it sees what's already pending); `scripts/wait-ci.sh pr <n>` before merging (it exits 0
+  only on a pass: never merge on a timeout or an API error). For a release round,
+  `scripts/release.sh pending` lists what's waiting and `scripts/release.sh tag` on main tags it
+  all (20 s apart); then `scripts/wait-ci.sh run <id>` for the release runs.
 - **Emulator:** drive it with `scripts/emu.sh`, several steps per call
   (`start … wait 2 tap 540 1200 key BACK shot name`); `shot` saves a 540 px wide screenshot. Use
   `dump` (the screen's text) instead of a screenshot when only text matters. Test the new behaviour
@@ -172,23 +183,15 @@ Cost is (number of calls) × (conversation size). Keep both small.
 `nix develop` provides JDK 21 and the Android SDK. It also overrides aapt2 through
 `GRADLE_OPTS`, because the Maven aapt2 can't run on NixOS. `nix develop .#emulator` adds the
 emulator and an API 37 AOSP (no Google APIs) x86_64 image; `nix develop .#emulator-minsdk` adds an
-API 31 (Android 12, our minSdk) image for testing older code paths. AVDs live in `./.android`, which is
-gitignored. It also provides ccache: Recorder's debug C++ (whisper.cpp) compiles through it, with one
-cache shared by every worktree, so only the first build anywhere takes 10+ minutes. Release builds
-never use it.
+API 31 (Android 12, our minSdk) image for testing older code paths. AVDs and the debug keystore live
+in the main checkout's `.android` (gitignored), which every worktree shares, so a worktree's debug
+build installs over the emulator's apps. It also provides ccache: Recorder's debug C++ (whisper.cpp)
+compiles through it, with one cache shared by every worktree, so only the first build anywhere takes
+10+ minutes. Release builds never use it.
 
-## App order
+## Apps
 
-1. Calculator, Clock, Files
-2. Contacts, Notes
-3. Gallery, Calendar, Music
-4. Phone, Messages (need a real device for testing)
-5. Weather, Sports (added 2026-11-21 at the maintainer's request)
-6. Tasks (added 2026-11-22 at the maintainer's request)
-7. Recorder (added 2026-11-23 at the maintainer's request)
-8. Feeds (added 2026-11-26 at the maintainer's request)
-9. Podcasts (added 2026-11-25 at the maintainer's request)
-10. Authenticator, then Wallet (added 2026-11-29 at the maintainer's request)
-11. Health (added 2026-12-01 at the maintainer's request)
-
-Out of scope: Keyboard, Launcher and Camera (dropped 2026-11-19, see docs/decisions.md), Maps, cloud Photos and Gmail-style services (no offline equivalent).
+The 19 apps are listed in `settings.gradle.kts`; docs/roadmap.md has the order they were built in
+and what's next. Phone and Messages need a real device for testing. Out of scope: Keyboard, Launcher
+and Camera (dropped 2026-11-19, see docs/decisions.md), Maps, cloud Photos and Gmail-style services
+(no offline equivalent).

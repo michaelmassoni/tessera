@@ -48,9 +48,10 @@ rule) and release again.
 
 ## Releasing (each version)
 
-1. Bump `versionCode` and `versionName` as usual, and add
-   `apps/<app>/fastlane/metadata/android/en-US/changelogs/<versionCode>.txt` (a line or two; F-Droid
-   shows it as "What's new").
+1. `scripts/release.sh bump <app> "<what's new>"` bumps `versionCode` and `versionName` and writes
+   `apps/<app>/fastlane/metadata/android/en-US/changelogs/<versionCode>.txt` (F-Droid shows it as
+   "What's new", at most 500 characters). Until the version is tagged, later bumps add to that
+   changelog, so several changes ship as one release (docs/decisions.md, 2026-12-21).
 2. Tag `<app>-v<version>` (one tag per push: GitHub ignores pushes of more than three tags). The
    release workflow publishes on GitHub, then checks reproducibility.
 3. Nothing to do on F-Droid: its bot sees the new tag (`UpdateCheckMode: Tags`), adds a build to the

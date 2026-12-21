@@ -4,6 +4,35 @@ Newest first. Each entry records the date, the decision, the reason and its stat
 entries wait for the maintainer's sign-off. Agreed changes to the founding decisions are recorded
 here.
 
+## 2026-12-21: Release in batches; PR CI checks what changed; worktrees share .android (Accepted)
+
+An audit on 2026-12-21 found Health released five versions (1.2.0 to 1.6.0) and Messages six (1.1.0
+to 1.5.1) in two days. Each was its own PR, changelog, tag, release run, reproducibility rebuild and
+update notice for Obtainium users, and F-Droid's bot will skip most of a burst like that anyway.
+CI ran the full check twice per change (on the PR and again on main), and each release ran the
+app's `check` a third time. A new worktree got its own `.android`, so a new debug key (installs over
+the emulator's apps failed) and no AVDs. Six finished worktrees (about 9 GB) and 20 merged branches
+were left behind.
+
+**Decision:**
+
+- **Releases in batches.** Each PR that changes an app still runs `scripts/release.sh bump`. While the
+  app's version is untagged, a bump adds its note to that version's changelog (and turns a pending
+  patch into a minor when asked) instead of making a new version. `scripts/release.sh pending` lists
+  untagged apps and `scripts/release.sh tag` with no apps tags them all. Tag once at the end of a
+  working day; tag at once only for a fix users are waiting for.
+- **PR CI runs `scripts/check-changed.sh`**, which now includes `compileReleaseKotlin`, for the apps
+  and modules the PR changes; a push to main runs the full `assembleDebug check compileReleaseKotlin`.
+  This replaces "CI still runs the full check on every PR" in the entry below. A clash between two
+  PRs that each pass shows up on main, before anything is tagged.
+- **The release workflow only builds** (`assembleRelease`, which runs `lintVitalRelease`): the tagged
+  commit already passed the full check on main. Tag only after main's CI is green.
+- **One PR per change:** an unrelated fix (Music's flaky TLS test, fixed inside Health 1.5.0's PR)
+  gets its own PR.
+- **`nix develop` points `ANDROID_USER_HOME` at the main checkout's `.android`**, so every worktree
+  shares the debug key and AVDs. GitHub deletes merged branches (repository setting), and a session
+  removes its worktree once its PR is merged.
+
 ## 2026-12-21: Check what a branch changes before a PR; ccache for local native builds (Accepted)
 
 The full `./gradlew assembleDebug check` before each PR built and tested all 20 apps: 21 minutes
