@@ -59,6 +59,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import io.github.michaelmassoni.tessera.core.design.TesseraPageTransition
 import io.github.michaelmassoni.tessera.core.design.TesseraSearchBar
 import io.github.michaelmassoni.tessera.core.design.TesseraSearchTopBar
 import io.github.michaelmassoni.tessera.core.design.TesseraTheme
@@ -173,7 +174,6 @@ fun GalleryApp(
     }
 
     BackHandler(viewing == null && state.selection.isNotEmpty()) { gridActions.clearSelection() }
-    BackHandler(viewing == null && state.selection.isEmpty() && album != null) { closeAlbum() }
     // Back clears the Photos search (not while the keyboard is up: Back closes it first).
     BackHandler(
         viewing == null && state.selection.isEmpty() && album == null && tab == 0 && photosQuery.isNotEmpty() && !keyboardVisible(),
@@ -205,41 +205,51 @@ fun GalleryApp(
                 }
             },
         ) {
-            val current = album
-            saveable.SaveableStateProvider(current?.stateKey() ?: "tab:$tab") {
-                when {
-                    current != null -> {
-                        CollectionScreen(
-                            state,
-                            current,
-                            itemsOf(current),
-                            gridActions,
-                            ::closeAlbum,
-                            { open(current, it) },
-                            now,
-                            pickMode,
-                            onQuery = if (current is Collection.Search) ({ q -> album = Collection.Search(q) }) else null,
-                        )
-                    }
+            // An album slides in over its tab; another tab fades through, even from inside an album.
+            TesseraPageTransition(
+                tab to album,
+                depth = { (_, a) -> if (a != null) 1 else 0 },
+                onBack = if (viewing == null && state.selection.isEmpty() && album != null) ::closeAlbum else null,
+                across = { a, b -> a.first != b.first },
+                contentKey = ::pageKey,
+                label = "page",
+            ) { page ->
+                val (shownTab, current) = page
+                saveable.SaveableStateProvider(pageKey(page)) {
+                    when {
+                        current != null -> {
+                            CollectionScreen(
+                                state,
+                                current,
+                                itemsOf(current),
+                                gridActions,
+                                ::closeAlbum,
+                                { open(current, it) },
+                                now,
+                                pickMode,
+                                onQuery = if (current is Collection.Search) ({ q -> album = Collection.Search(q) }) else null,
+                            )
+                        }
 
-                    tab == 0 -> {
-                        // The search bar is the top bar: typing shows matches here, clearing it the timeline.
-                        val shown = if (photosQuery.isBlank()) Collection.All else Collection.Search(photosQuery)
-                        CollectionScreen(
-                            state,
-                            shown,
-                            if (shown == Collection.All) state.items else itemsOf(shown),
-                            gridActions,
-                            null,
-                            { open(shown, it) },
-                            now,
-                            pickMode,
-                            onQuery = if (pickMode) null else ({ photosQuery = it }),
-                        )
-                    }
+                        shownTab == 0 -> {
+                            // The search bar is the top bar: typing shows matches here, clearing it the timeline.
+                            val shown = if (photosQuery.isBlank()) Collection.All else Collection.Search(photosQuery)
+                            CollectionScreen(
+                                state,
+                                shown,
+                                if (shown == Collection.All) state.items else itemsOf(shown),
+                                gridActions,
+                                null,
+                                { open(shown, it) },
+                                now,
+                                pickMode,
+                                onQuery = if (pickMode) null else ({ photosQuery = it }),
+                            )
+                        }
 
-                    else -> {
-                        AlbumsScreen(state, itemsOf, { album = it }, gridActions)
+                        else -> {
+                            AlbumsScreen(state, itemsOf, { album = it }, gridActions)
+                        }
                     }
                 }
             }
@@ -656,6 +666,9 @@ private fun Collection.encode(): List<Any> =
 
 /** The saved-state key of an album's grid (one for search, whatever is typed). */
 private fun Collection.stateKey(): String = if (this is Collection.Search) "album:search" else "album:" + encode().joinToString("/")
+
+// The saved-state key of a tab or the album open over it.
+private fun pageKey(page: Pair<Int, Collection?>): String = page.second?.stateKey() ?: "tab:${page.first}"
 
 private fun decodeCollection(v: List<Any>): Collection =
     when (v[0]) {
