@@ -4,6 +4,19 @@ Newest first. Each entry records the date, the decision, the reason and its stat
 entries wait for the maintainer's sign-off. Agreed changes to the founding decisions are recorded
 here.
 
+## 2026-12-21: Visible changes release at once, invisible ones wait (Accepted)
+
+Amends the batching in the next entry, the same day. The maintainer tests each visible change on
+their phone as soon as Obtainium picks up the release, so batching those by the day only delays
+that. Invisible changes don't need testing on the phone, so they can wait.
+
+**Decision:** a change you can see or use in the app is tagged right after its PR merges. A change
+you can't see (refactors, tests, dependency and build updates, internal fixes) is bumped but left
+untagged and ships with that app's next visible change; `release.sh bump` already adds it to the
+pending version's changelog. To keep the time to the phone short, `release.sh tag` no longer waits
+for main's full CI run: it refuses only when that run has failed. The PR's CI has already checked
+the changed apps on the merged tree, and main's run still catches a clash between PRs.
+
 ## 2026-12-21: Release in batches; PR CI checks what changed; worktrees share .android (Accepted)
 
 An audit on 2026-12-21 found Health released five versions (1.2.0 to 1.6.0) and Messages six (1.1.0
@@ -20,13 +33,15 @@ were left behind.
   app's version is untagged, a bump adds its note to that version's changelog (and turns a pending
   patch into a minor when asked) instead of making a new version. `scripts/release.sh pending` lists
   untagged apps and `scripts/release.sh tag` with no apps tags them all. Tag once at the end of a
-  working day; tag at once only for a fix users are waiting for.
+  working day; tag at once only for a fix users are waiting for. (Amended the same day, above:
+  visible changes are tagged at once.)
 - **PR CI runs `scripts/check-changed.sh`**, which now includes `compileReleaseKotlin`, for the apps
   and modules the PR changes; a push to main runs the full `assembleDebug check compileReleaseKotlin`.
   This replaces "CI still runs the full check on every PR" in the entry below. A clash between two
   PRs that each pass shows up on main, before anything is tagged.
 - **The release workflow only builds** (`assembleRelease`, which runs `lintVitalRelease`): the tagged
-  commit already passed the full check on main. Tag only after main's CI is green.
+  commit already passed its PR's check, and main's full run catches a clash between PRs. Don't tag
+  a commit whose main run failed.
 - **One PR per change:** an unrelated fix (Music's flaky TLS test, fixed inside Health 1.5.0's PR)
   gets its own PR.
 - **`nix develop` points `ANDROID_USER_HOME` at the main checkout's `.android`**, so every worktree

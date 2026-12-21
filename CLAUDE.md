@@ -75,10 +75,12 @@ docs/decisions.md dated decision log
   `apps/<app>/fastlane/metadata/android/en-US/changelogs/<versionCode>.txt` first (F-Droid's
   "What's new"), and push one tag per push. Releases must be reproducible (docs/fdroid.md); the
   workflow's second job checks it.
-- **Release in batches** (docs/decisions.md, 2026-12-21): each PR that changes an app runs
-  `scripts/release.sh bump`; while that version is untagged, further bumps add to its changelog
-  instead of making a new version. Tag what's pending (`scripts/release.sh tag`) at the end of a
-  working day, not after every merge. Tag at once only for a fix users are waiting for.
+- **When to tag** (docs/decisions.md, 2026-12-21): a change you can see or use in the app is tagged
+  right after its PR merges, so the maintainer can try it on their phone as soon as Obtainium picks
+  it up. A change you can't see (refactors, tests, dependency and build updates, internal fixes) is
+  bumped but left untagged: while a version is untagged, later bumps add to its changelog instead
+  of making a new version, and it ships with the app's next visible change. `scripts/release.sh
+  pending` lists what's waiting.
 
 ## Design rules
 
@@ -161,9 +163,9 @@ Cost is (number of calls) × (conversation size). Keep both small.
   tap, `ls` or `grep` that could ride along with the next step.
 - **Releases:** `scripts/release.sh bump <app> "<what's new>" [minor]` in the PR (rebase on main
   first, so it sees what's already pending); `scripts/wait-ci.sh pr <n>` before merging (it exits 0
-  only on a pass: never merge on a timeout or an API error). For a release round,
-  `scripts/release.sh pending` lists what's waiting and `scripts/release.sh tag` on main tags it
-  all (20 s apart); then `scripts/wait-ci.sh run <id>` for the release runs.
+  only on a pass: never merge on a timeout or an API error). For a visible change, then
+  `scripts/release.sh tag <app>` on main (with no apps it tags everything pending, 20 s apart) and
+  `scripts/wait-ci.sh run <id>` for the release run.
 - **Emulator:** drive it with `scripts/emu.sh`, several steps per call
   (`start … wait 2 tap 540 1200 key BACK shot name`); `shot` saves a 540 px wide screenshot. Use
   `dump` (the screen's text) instead of a screenshot when only text matters. Test the new behaviour
