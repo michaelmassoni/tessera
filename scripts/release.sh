@@ -1,15 +1,16 @@
 #!/usr/bin/env bash
-# Releases, in batches (CLAUDE.md, Releases; docs/decisions.md, 2026-12-21):
+# Releases (CLAUDE.md, Releases; docs/decisions.md, 2026-12-21):
 #
 #   scripts/release.sh bump <app> "<what's new>" [patch|minor]   # in each PR that changes an app
 #   scripts/release.sh pending                                   # apps bumped but not yet tagged
 #   scripts/release.sh tag [<app>…]                              # on main; no apps: every pending one
 #
-# bump edits apps/<app>/build.gradle.kts and writes fastlane's changelogs/<versionCode>.txt. If the
-# app's current version hasn't been tagged yet, it adds the note to that version's changelog instead
-# of bumping again (and turns a pending patch into a minor when asked), so several PRs ship as one
-# release. tag pushes <app>-v<versionName> for each app, 20 s apart (GitHub ignores a push of more
-# than three tags), then lists the release runs.
+# Tag a visible change right after its merge; leave an invisible one untagged until the app's next
+# visible change. bump edits apps/<app>/build.gradle.kts and writes fastlane's
+# changelogs/<versionCode>.txt. If the app's current version hasn't been tagged yet, it adds the note
+# to that version's changelog instead of bumping again (and turns a pending patch into a minor when
+# asked), so the waiting changes ship in the same release. tag pushes <app>-v<versionName> for each
+# app, 20 s apart (GitHub ignores a push of more than three tags), then lists the release runs.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -66,11 +67,15 @@ pending() {
 tag() {
   [ "$(git rev-parse --abbrev-ref HEAD)" = main ] || { echo "tag from main" >&2; exit 1; }
   git pull -q
-  # release.yml only builds: the full check is main's CI run on this commit, so it must have passed.
+  # release.yml only builds. The PR's CI checked the changed apps; main's full run on this commit may
+  # still be going (don't wait for it), but a failed one means a clash between PRs: fix that first.
   local ci
   ci=$(gh run list --workflow ci.yml --branch main --commit "$(git rev-parse HEAD)" --event push \
-    --json conclusion -q '.[0].conclusion // "none"')
-  [ "$ci" = success ] || { echo "main's CI on $(git rev-parse --short HEAD) is $ci, not success: wait for it (scripts/wait-ci.sh)" >&2; exit 1; }
+    --json status,conclusion -q '.[0] | if . == null then "none" elif .status != "completed" then "running" else .conclusion end')
+  case $ci in
+    success | running | none) ;;
+    *) echo "main's CI on $(git rev-parse --short HEAD) is $ci: fix main before releasing" >&2; exit 1 ;;
+  esac
   local apps=("$@")
   [ ${#apps[@]} -gt 0 ] || mapfile -t apps < <(pending)
   [ ${#apps[@]} -gt 0 ] || { echo "nothing to release"; exit 0; }
@@ -92,5 +97,5 @@ case ${1:-} in
   bump) shift; bump "$@" ;;
   pending) pending ;;
   tag) shift; tag "$@" ;;
-  *) sed -n '2,12p' "$0"; exit 1 ;;
+  *) sed -n '2,13p' "$0"; exit 1 ;;
 esac
