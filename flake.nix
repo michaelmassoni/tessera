@@ -31,7 +31,9 @@
           android = mkSdk imageApi;
           sdk = "${android.androidsdk}/libexec/android-sdk";
         in pkgs.mkShell {
-          packages = [ pkgs.jdk21 pkgs.android-tools android.androidsdk ];
+          packages = [ pkgs.jdk21 pkgs.android-tools pkgs.ccache android.androidsdk ];
+          # Recorder's debug C++ (whisper.cpp) compiles through ccache (AndroidNativeConventionPlugin).
+          TESSERA_CCACHE = "${pkgs.ccache}/bin/ccache";
           ANDROID_HOME = sdk;
           ANDROID_SDK_ROOT = sdk;
           JAVA_HOME = "${pkgs.jdk21}";
@@ -40,6 +42,10 @@
           shellHook = ''
             export ANDROID_USER_HOME="$PWD/.android"
             export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+            # Paths under the main checkout (worktrees included) are hashed relative to it, so
+            # every worktree shares one cache.
+            export CCACHE_BASEDIR="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null || echo "$PWD/.git")")"
+            export CCACHE_NOHASHDIR=true
           '';
         };
     in {

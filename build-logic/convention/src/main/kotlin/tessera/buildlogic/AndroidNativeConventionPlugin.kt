@@ -24,6 +24,16 @@ class AndroidNativeConventionPlugin : Plugin<Project> {
                         }
                     }
                 }
+                // Local debug builds go through ccache when `nix develop` provides it, so a new
+                // worktree reuses the C++ another one compiled instead of spending 10+ minutes on it.
+                // Never release builds: those stay exactly what CI and F-Droid build.
+                providers.environmentVariable("TESSERA_CCACHE").orNull?.takeIf { it.isNotBlank() }?.let { ccache ->
+                    buildTypes.getByName("debug").externalNativeBuild {
+                        cmake {
+                            arguments += listOf("-DCMAKE_C_COMPILER_LAUNCHER=$ccache", "-DCMAKE_CXX_COMPILER_LAUNCHER=$ccache")
+                        }
+                    }
+                }
                 // whisper.cpp also builds Parakeet, a speech model Recorder doesn't use.
                 packaging { jniLibs { excludes += "**/libparakeet.so" } }
                 externalNativeBuild {

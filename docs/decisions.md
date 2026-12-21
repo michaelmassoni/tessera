@@ -4,6 +4,22 @@ Newest first. Each entry records the date, the decision, the reason and its stat
 entries wait for the maintainer's sign-off. Agreed changes to the founding decisions are recorded
 here.
 
+## 2026-12-21: Check what a branch changes before a PR; ccache for local native builds (Accepted)
+
+The full `./gradlew assembleDebug check` before each PR built and tested all 20 apps: 21 minutes
+for a Sports-only fix, most of it Recorder's whisper.cpp, which Gradle's build cache doesn't
+cover and which each new worktree compiled from scratch. Sports' own check took about 3 minutes.
+CI runs the full check on every PR anyway.
+
+**Decision:** before a commit or PR, run `scripts/check-changed.sh`. It checks the apps and modules
+the branch changes, plus the apps using a changed `core:*`, and runs everything when the build
+setup, `core:design`, `core:settings` or `core:testing` changed. CI still runs the full check on
+every PR. `nix develop` also provides ccache, and Recorder's debug C++ compiles through it, with
+one cache for every worktree. Release builds never use it, so CI's and F-Droid's reproducible
+builds are unchanged. We considered building only x86_64, without ggml's CPU variants, for local
+debug builds and rejected it: debug would then differ from release, and ccache already saves most
+of the time. Agreed by the maintainer on 2026-12-21.
+
 ## 2026-12-21: Health ships for 64-bit devices only (Accepted)
 
 MapLibre's native library made Health's APK about 60 MB, half of it the 32-bit copies. Health now
