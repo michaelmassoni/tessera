@@ -91,6 +91,10 @@ docs/decisions.md dated decision log
   text; docs/decisions.md) and Gallery's markup ink (part of the saved picture); the monochrome
   layer covers themed icons.
 - Don't build a custom widget that duplicates a Material component.
+- **Page changes** go through `TesseraPageTransition` (`core:design`), never a bare `AnimatedContent`
+  or an `if` that swaps screens: deeper and back slide, tabs fade through, and its `onBack`
+  previews the back gesture (docs/decisions.md, 2026-12-21). Give it each page's depth, and show a
+  snapshot of the state, so a page sliding away still shows itself.
 - Required in every app: dynamic color, dark mode, edge-to-edge (`enableEdgeToEdge()` with
   insets handled by Scaffold or `WindowInsets`), predictive back (don't intercept back without
   `PredictiveBackHandler`/`BackHandler`), and adaptive layouts for compact, medium and expanded
