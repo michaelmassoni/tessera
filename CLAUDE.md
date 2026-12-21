@@ -130,7 +130,10 @@ docs/decisions.md dated decision log
 ## Workflow
 
 - One branch per app (`calculator`, `clock`, ...) with small, focused commits.
-- `./gradlew check` must pass before every commit. CI runs `./gradlew assembleDebug check`.
+- `scripts/check-changed.sh` must pass before every commit: `assembleDebug` and `check` for the apps
+  and modules the branch changes (and the apps using a changed `core:*`), or everything when the
+  build setup, `core:design`, `core:settings` or `core:testing` changed. CI runs the full
+  `./gradlew assembleDebug check` on every PR.
 - Write `docs/<app>.md` (features, screens, edge cases, accessibility, permissions) before
   writing app code.
 - Fossify is a checklist of behaviour users expect. Use it for ideas only: never copy its code
@@ -161,7 +164,8 @@ Cost is (number of calls) × (conversation size). Keep both small.
 - **Edits:** use the Edit tool for multi-line changes; scripted perl/sed edits only for simple,
   single-line substitutions (they fail silently on a quote or newline mismatch).
 - **Gradle:** `-q` and filter the output (`grep -E "^e:|FAIL|BUILD"`). Run one module's tasks while
-  iterating; run the full `check` once, before the PR.
+  iterating; run `scripts/check-changed.sh -q` once, before the PR (not the full `check`: CI runs
+  that, and locally it builds every app, Recorder's C++ included).
 
 ## Local tooling (NixOS)
 
@@ -169,7 +173,9 @@ Cost is (number of calls) × (conversation size). Keep both small.
 `GRADLE_OPTS`, because the Maven aapt2 can't run on NixOS. `nix develop .#emulator` adds the
 emulator and an API 37 AOSP (no Google APIs) x86_64 image; `nix develop .#emulator-minsdk` adds an
 API 31 (Android 12, our minSdk) image for testing older code paths. AVDs live in `./.android`, which is
-gitignored.
+gitignored. It also provides ccache: Recorder's debug C++ (whisper.cpp) compiles through it, with one
+cache shared by every worktree, so only the first build anywhere takes 10+ minutes. Release builds
+never use it.
 
 ## App order
 
