@@ -1,0 +1,1 @@
+Live scores keep up during the whole game: while your team plays, Sports watches the score in the background (allow it to run in the background when asked, or tap Refresh on the score).

@@ -20,6 +20,25 @@ builds are unchanged. We considered building only x86_64, without ggml's CPU var
 debug builds and rejected it: debug would then differ from release, and ccache already saves most
 of the time. Agreed by the maintainer on 2026-12-21.
 
+## 2026-12-21: Sports watches a live game in a foreground service (Accepted)
+
+Reverses the "not a foreground service" call in docs/sports.md (0.7). The maintainer saw a Kings
+vs Heat score stuck at 9:26 in the 2nd while about 2 minutes were left; locking, unlocking and
+expanding didn't help. Two causes: back-to-back 9-minute WorkManager runs use up JobScheduler's
+quota for any app not in the "active" bucket, and once no job runs Android freezes the cached
+process, so the screen-on receiver that was meant to bring the score back never hears the screen
+come on (Android 14+ queues a frozen app's runtime broadcasts).
+
+**Decision:** while a followed game is live, `LiveService`, a `specialUse` foreground service
+whose notification is the live score itself, checks every 15 s with the screen on, every minute
+with it off and straight away when the phone wakes. It stops when no followed game is live.
+Android lets it start from the background only when the app's battery use is Unrestricted, so the
+app asks for that once (`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`), when live scores are turned on,
+and Settings offers it again. Without it the service still starts from the app, or from a Refresh
+button on the live score (a notification tap may start one), and otherwise WorkManager watches as
+before. `specialUse`, not `dataSync`: polling a score isn't a data transfer, and `dataSync` has a
+6-hour daily limit that a long day of games would hit. Agreed by the maintainer on 2026-12-21.
+
 ## 2026-12-21: Health ships for 64-bit devices only (Accepted)
 
 MapLibre's native library made Health's APK about 60 MB, half of it the 32-bit copies. Health now
