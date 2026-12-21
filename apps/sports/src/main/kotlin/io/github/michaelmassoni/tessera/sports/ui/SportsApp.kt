@@ -83,6 +83,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.github.michaelmassoni.tessera.core.design.TesseraPageTransition
 import io.github.michaelmassoni.tessera.sports.Load
 import io.github.michaelmassoni.tessera.sports.R
 import io.github.michaelmassoni.tessera.sports.SportsState
@@ -160,46 +161,57 @@ fun SportsApp(
     var editing by rememberSaveable(state.loaded) { mutableStateOf(state.loaded && state.follows.leagues.isEmpty()) }
     // Each screen leaves composition while another is shown: this keeps its scroll (and tab) for the way back.
     val saveable = rememberSaveableStateHolder()
-    when {
-        !state.loaded -> {
-            Box(
-                modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface),
-                contentAlignment = Alignment.Center,
-            ) { LoadingIndicator() }
+    if (!state.loaded) {
+        Box(
+            modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface),
+            contentAlignment = Alignment.Center,
+        ) { LoadingIndicator() }
+    } else {
+        val doneFollowing = {
+            saveable.removeState(FOLLOW_KEY)
+            editing = false
+            actions.doneFollowing()
         }
+        val shown = sportsPage(state, editing)
+        // Each page keeps the state it was shown with while it slides away; the shown one stays live.
+        TesseraPageTransition(
+            state to editing,
+            depth = { (s, e) -> sportsPageDepth(sportsPage(s, e)) },
+            modifier = modifier,
+            onBack =
+                when (shown) {
+                    FOLLOW_KEY -> doneFollowing.takeIf { state.follows.leagues.isNotEmpty() }
+                    BOX_SCORE_KEY -> actions::closeBoxScore
+                    MAIN_KEY -> null
+                    else -> actions::closeTeam
+                },
+            contentKey = { (s, e) -> sportsPage(s, e) },
+            label = "page",
+        ) { (s, e) ->
+            when (val key = sportsPage(s, e)) {
+                FOLLOW_KEY -> {
+                    saveable.SaveableStateProvider(FOLLOW_KEY) {
+                        FollowScreen(state = s, actions = actions, onDone = doneFollowing, canGoBack = s.follows.leagues.isNotEmpty())
+                    }
+                }
 
-        editing || state.follows.leagues.isEmpty() -> {
-            saveable.SaveableStateProvider(FOLLOW_KEY) {
-                FollowScreen(
-                    state = state,
-                    actions = actions,
-                    onDone = {
-                        saveable.removeState(FOLLOW_KEY)
-                        editing = false
-                        actions.doneFollowing()
-                    },
-                    canGoBack = state.follows.leagues.isNotEmpty(),
-                    modifier = modifier,
-                )
-            }
-        }
+                BOX_SCORE_KEY -> {
+                    (s.detail as? Load.Ready)?.let { BoxScoreScreen(it.value, actions) }
+                }
 
-        state.boxScore && state.detail is Load.Ready -> {
-            BackHandler(onBack = actions::closeBoxScore)
-            BoxScoreScreen(state.detail.value, actions, modifier)
-        }
+                MAIN_KEY -> {
+                    saveable.SaveableStateProvider(MAIN_KEY) {
+                        MainScreen(s, actions, now, zone, snackbar, onEdit = { editing = true })
+                    }
+                }
 
-        state.teamOpen != null -> {
-            BackHandler(onBack = actions::closeTeam)
-            val key = teamPageKey(state.teamOpen)
-            // Closed (back, or another team opened from a game): reopening it starts at the top.
-            DisposableEffect(key) { onDispose { saveable.removeState(key) } }
-            saveable.SaveableStateProvider(key) { TeamScreen(state.teamOpen, state.team, state, actions, now, zone, modifier) }
-        }
-
-        else -> {
-            saveable.SaveableStateProvider(MAIN_KEY) {
-                MainScreen(state, actions, now, zone, snackbar, onEdit = { editing = true }, modifier = modifier)
+                else -> {
+                    // Closed (back, or another team opened from a game): reopening it starts at the top.
+                    DisposableEffect(key) { onDispose { saveable.removeState(key) } }
+                    s.teamOpen?.let { team ->
+                        saveable.SaveableStateProvider(key) { TeamScreen(team, s.team, s, actions, now, zone) }
+                    }
+                }
             }
         }
     }
@@ -232,24 +244,24 @@ private fun MainScreen(
     var leagues by rememberSaveable { mutableStateOf(false) }
     // The scores leave composition while the leagues are shown: this keeps their tab and scroll.
     val saveable = rememberSaveableStateHolder()
-    if (leagues) {
-        saveable.SaveableStateProvider(LEAGUES_KEY) {
-            LeaguesScreen(
-                state,
-                actions,
-                now,
-                zone,
-                onBack = {
-                    saveable.removeState(LEAGUES_KEY)
-                    leagues = false
-                },
-                modifier = modifier,
-            )
-        }
-        return
+    val closeLeagues = {
+        saveable.removeState(LEAGUES_KEY)
+        leagues = false
     }
-    saveable.SaveableStateProvider(SCORES_KEY) {
-        Scores(state, actions, now, zone, snackbar, onEdit, onLeagues = { leagues = true }, modifier = modifier)
+    TesseraPageTransition(
+        leagues,
+        depth = { if (it) 1 else 0 },
+        modifier = modifier,
+        onBack = if (leagues) closeLeagues else null,
+        label = "leagues",
+    ) { shown ->
+        if (shown) {
+            saveable.SaveableStateProvider(LEAGUES_KEY) { LeaguesScreen(state, actions, now, zone, onBack = closeLeagues) }
+        } else {
+            saveable.SaveableStateProvider(SCORES_KEY) {
+                Scores(state, actions, now, zone, snackbar, onEdit, onLeagues = { leagues = true })
+            }
+        }
     }
 }
 
@@ -394,7 +406,6 @@ private fun LeaguesScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    BackHandler(onBack = onBack)
     val leagues = state.follows.leagues()
     val saveable = rememberSaveableStateHolder()
     var tab by rememberSaveable { mutableIntStateOf(0) }
@@ -626,7 +637,6 @@ private fun FollowScreen(
     canGoBack: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    if (canGoBack) BackHandler(onBack = onDone)
     val follows = state.follows
     Scaffold(
         modifier = modifier,
@@ -901,6 +911,27 @@ private const val FOLLOW_KEY = "follow"
 private const val MAIN_KEY = "main"
 private const val LEAGUES_KEY = "leagues"
 private const val SCORES_KEY = "scores"
+private const val BOX_SCORE_KEY = "box-score"
+
+// Which page the app shows: following leagues, a box score, a team or the scores.
+private fun sportsPage(
+    state: SportsState,
+    editing: Boolean,
+): String =
+    when {
+        editing || state.follows.leagues.isEmpty() -> FOLLOW_KEY
+        state.boxScore && state.detail is Load.Ready -> BOX_SCORE_KEY
+        state.teamOpen != null -> teamPageKey(state.teamOpen)
+        else -> MAIN_KEY
+    }
+
+// How deep a page is, for which way it slides: a box score opens from a game on the scores or a team.
+private fun sportsPageDepth(page: String): Int =
+    when (page) {
+        MAIN_KEY -> 0
+        BOX_SCORE_KEY -> 2
+        else -> 1
+    }
 
 /** The saved-state key of a team's page: one per team, so another team starts at the top. */
 internal fun teamPageKey(team: Team): String = "team:${team.key}"
