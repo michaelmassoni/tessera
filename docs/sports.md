@@ -98,45 +98,60 @@ does on the lock screen (0.5; before, an Android Live Update with a progress bar
   chip, the pinned place on the lock screen). The maintainer chose the Apple Sports layout over
   those (2026-11-23).
 
-### Refreshing (0.7)
+### Refreshing (1.1)
 
 A score is worth checking when someone can see it, so the live score follows the screen
-(`LiveSchedule`, unit tested):
+(`LiveSchedule`, unit tested).
 
-- **Screen on, a game live:** a WorkManager run checks every 15 s, asking ESPN's current
-  scoreboard for the live games' leagues only (one small request each; ESPN caches scoreboards
-  for up to about 10 s, so faster wouldn't be fresher). A run watches for up to 9 minutes
-  (WorkManager stops one at 10) and hands over to the next straight away, and ends as soon as the
-  screen goes off.
-- **Screen off, a game live:** one quick check every 2 minutes, a short run each (a watch, a car or
-  the always-on display may still show the notification).
-- **Waking the phone:** while a game is live the app listens for the screen coming on and the
-  phone being unlocked (`ACTION_SCREEN_ON`, `ACTION_USER_PRESENT`; Android only delivers these to
-  a receiver registered at run time, so it's registered when a game goes live and unregistered
-  when none is). Either starts a check right away, as expedited work, at most once every 20 s
-  (the two arrive together, and the screen often goes on and off). If Android has frozen the app
-  in between, the overdue 2-minute check runs as soon as the phone wakes from Doze instead.
-- **No game live:** it sleeps until a minute before the next followed game, then checks every
-  minute until that game starts (ESPN's games often start late, and the game stays "scheduled"
-  until then), up to 3 hours after its scheduled time. With nothing coming, it looks again in 6
-  hours. A full fetch (every followed league and team) happens between games and every 10
-  minutes during them, to catch another followed game starting.
-- **The widget** is redrawn from the scores the check just fetched, and only when they changed:
-  it doesn't fetch them again.
+**While a followed game is live, a foreground service watches it** (`LiveService`, type
+`specialUse`; docs/decisions.md, 2026-12-21). Its notification is the live score itself, so
+nothing extra appears in the shade.
 
-Why stale scores happened before 0.7: the screen-on receiver lived inside the 9-minute run, and
-back-to-back 9-minute runs use up the time Android's JobScheduler gives an app that isn't in its
+- **Screen on:** a check every 15 s, asking ESPN's current scoreboard for the live games' leagues
+  only (one small request each; ESPN caches scoreboards for up to about 10 s, so faster wouldn't
+  be fresher). Every 10 minutes it fetches everything followed instead, to catch another followed
+  game starting.
+- **Screen off:** a check every minute (a watch, a car or the always-on display may still show the
+  notification). It holds no wake lock, so a phone in deep sleep may stretch this.
+- **Waking the phone:** the service listens for the screen coming on and the phone being unlocked
+  (`ACTION_SCREEN_ON`, `ACTION_USER_PRESENT`, registered at run time) and checks straight away, at
+  most once every 20 s. A foreground service's process isn't frozen, so these arrive.
+- **The game ends:** the final score stays (dismissible, for up to 3 hours), the service stops
+  and WorkManager looks for the next game a minute later. With two games live, the service keeps
+  whichever one it showed first in the foreground until that one ends.
+- **A backstop:** WorkManager still runs every 15 minutes while the service watches. A run that
+  finds it watching only books the next one; one that doesn't (Android stopped it) starts it again.
+
+**Starting it.** Android lets an app start a foreground service from the background only in some
+cases. Two of them apply here: the app's battery use is Unrestricted, or the user tapped one of
+its notifications.
+
+- When live scores are turned on (picking teams in the first run, or the switch in Settings), the
+  app asks once to let Sports run in the background (the system's "Let app always run in
+  background?" dialog). Settings → Scores → **Keep up in the background** shows whether it's
+  allowed and asks again when tapped.
+- Opening Sports during a game starts the service too.
+- Otherwise the live score has a **Refresh** button. Tapping it starts the service, which then
+  keeps the score current until the game ends.
+
+**When it can't start** (battery optimised, the app closed, Refresh not tapped), WorkManager
+watches as it did in 0.7: a run checks every 15 s with the screen on for up to 9 minutes, and
+with the screen off one quick check every 2 minutes. JobScheduler's quota and Doze may hold these
+back, so the score can fall minutes behind until Refresh is tapped or the app is opened.
+
+**No game live:** it sleeps until a minute before the next followed game, then checks every
+minute until that game starts (ESPN's games often start late, and the game stays "scheduled" until
+then), up to 3 hours after its scheduled time. With nothing coming, it looks again in 6 hours.
+
+**The widget** is redrawn from the scores the check just fetched, and only when they changed: it
+doesn't fetch them again.
+
+Why the score went stale in 0.7 (a Kings vs Heat game stuck at 9:26 in the 2nd with 2 minutes
+left): back-to-back 9-minute runs use up the time JobScheduler gives an app that isn't in its
 "active" standby bucket (about 10 minutes per 2 hours for "working set", per 8 hours for
-"frequent"), so after the first run the next waited, sometimes for hours, with nothing listening
-for the screen. A game that started after its scheduled time also sent the job to sleep for 6
-hours, and the widget refetched everything (a second job) on every check.
-
-It's not a foreground service: Android doesn't let an app start one from the background for
-this (only from a visible activity, a notification tap or an exact alarm, which needs a
-permission the user grants), and a 3-hour game would outlast the `dataSync` type's daily limit.
-So with the screen off and the phone idle Android may still hold checks back; waking the phone
-brings them back within a few seconds. While the app is open, live games refresh every 15 s too.
-No permission is added. The notification permission is asked when teams are picked.
+"frequent"), so the next run waited. And once no job ran, Android froze the cached app, which
+queues runtime broadcasts until it thaws, so waking the phone never reached the screen-on receiver.
+While the app is open, live games refresh every 15 s on its own screens too.
 
 ## Engine (pure Kotlin, unit tested)
 
@@ -152,6 +167,8 @@ No permission is added. The notification permission is asked when teams are pick
 |------------|-----|
 | `INTERNET` | Scores, fixtures, standings and logos. |
 | `POST_NOTIFICATIONS` | Live scores for followed teams' games. Asked when teams are picked. |
+| `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE` | The live score's foreground service while a followed game is live (Refreshing). |
+| `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | Asks once to make battery use Unrestricted, the only way Android lets that service start from the background. Optional: without it, Refresh on the live score starts it. |
 
 ## Out of scope for v0.1
 

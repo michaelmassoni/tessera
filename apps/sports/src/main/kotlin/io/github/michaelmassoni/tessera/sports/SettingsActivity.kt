@@ -6,11 +6,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import io.github.michaelmassoni.tessera.core.settings.InfoSetting
 import io.github.michaelmassoni.tessera.core.settings.LauncherIcon
 import io.github.michaelmassoni.tessera.core.settings.SettingsCategory
 import io.github.michaelmassoni.tessera.core.settings.SwitchSetting
 import io.github.michaelmassoni.tessera.core.settings.TesseraSettingsActivity
 import io.github.michaelmassoni.tessera.sports.data.sportsSettings
+import io.github.michaelmassoni.tessera.sports.live.LiveBattery
 import io.github.michaelmassoni.tessera.sports.live.LiveGames
 import io.github.michaelmassoni.tessera.core.design.R as DesignR
 
@@ -42,8 +45,23 @@ class SettingsActivity : TesseraSettingsActivity() {
                         live = it
                         settings.liveUpdates = it
                         if (it) LiveGames.kick(applicationContext) else LiveGames.stop(applicationContext)
+                        if (it) LiveBattery.askOnce(this@SettingsActivity)
                     },
                 )
+                if (live) {
+                    // Android lets the live score's service start from the background only when
+                    // battery use is Unrestricted; read again on return from the system dialog.
+                    var unrestricted by remember { mutableStateOf(LiveBattery.unrestricted(this@SettingsActivity)) }
+                    LifecycleResumeEffect(Unit) {
+                        unrestricted = LiveBattery.unrestricted(this@SettingsActivity)
+                        onPauseOrDispose { }
+                    }
+                    InfoSetting(
+                        title = stringResource(R.string.settings_background),
+                        summary = stringResource(if (unrestricted) R.string.settings_background_on else R.string.settings_background_off),
+                        onClick = if (unrestricted) null else ({ LiveBattery.ask(this@SettingsActivity) }),
+                    )
+                }
                 SwitchSetting(
                     title = stringResource(R.string.settings_hide_scores),
                     summary = stringResource(R.string.settings_hide_scores_summary),

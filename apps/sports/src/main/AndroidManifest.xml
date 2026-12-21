@@ -5,6 +5,11 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Live scores: a followed team's live score in a notification. Asked when teams are picked. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Live scores: a foreground service watches a followed game while it's live (docs/sports.md, Refreshing). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <!-- Asks once to make battery use Unrestricted, the only way Android lets that service start from the background. -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
     <application
         android:dataExtractionRules="@xml/data_extraction_rules"
@@ -64,6 +69,16 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+
+        <!-- Watches a followed game while it's live; its notification is the live score. -->
+        <service
+            android:name=".live.LiveService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Live sports score: keeps a followed team's score in its notification current while the game is being played" />
+        </service>
 
         <!-- My team widget (Glance): fetched every 30 minutes, and by Live scores during a game. -->
         <receiver

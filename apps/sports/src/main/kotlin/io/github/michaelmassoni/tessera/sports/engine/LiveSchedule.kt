@@ -2,9 +2,10 @@ package io.github.michaelmassoni.tessera.sports.engine
 
 /**
  * When the live score checks ESPN (docs/sports.md, Refreshing). A score is worth checking when
- * someone can see it: every [LIVE_INTERVAL_MS] while the screen is on, every
- * [SCREEN_OFF_INTERVAL_MS] while it's off, and right away when the phone wakes ([RefreshGate]).
- * Between games: a minute before the next one, then every minute until it has started.
+ * someone can see it: every [LIVE_INTERVAL_MS] while the screen is on and right away when the
+ * phone wakes ([RefreshGate]). With the screen off: every [SERVICE_SCREEN_OFF_MS] from the
+ * foreground service, or every [SCREEN_OFF_INTERVAL_MS] from WorkManager when Android won't let
+ * the service start. Between games: a minute before the next one, then every minute until it has started.
  */
 object LiveSchedule {
     /**
@@ -15,6 +16,15 @@ object LiveSchedule {
 
     /** How often a live game is checked while the screen is off: a short run each time. */
     const val SCREEN_OFF_INTERVAL_MS = 2 * 60_000L
+
+    /** How often the foreground service checks a live game while the screen is off. */
+    const val SERVICE_SCREEN_OFF_MS = 60_000L
+
+    /**
+     * While the service watches, WorkManager still runs this often: it restarts the watch if
+     * Android stopped the service (a run that finds it running only books the next one).
+     */
+    const val BACKSTOP_MS = 15 * 60_000L
 
     /** How long one run keeps watching (WorkManager stops a run after 10 minutes). */
     const val RUN_MS = 9 * 60_000L
@@ -64,6 +74,18 @@ object LiveSchedule {
         val next = waiting.filter { it.start > now }.minOfOrNull { it.start } ?: return IDLE_MS
         return (next - now - STARTING_INTERVAL_MS).coerceIn(STARTING_INTERVAL_MS, IDLE_MS)
     }
+
+    /** The foreground service's wait before its next check. */
+    fun serviceInterval(screenOn: Boolean): Long = if (screenOn) LIVE_INTERVAL_MS else SERVICE_SCREEN_OFF_MS
+
+    /**
+     * Which live game's notification the service keeps in the foreground: the one it has while
+     * that game is still live (so it doesn't jump around), else the first; null once none is live.
+     */
+    fun <T> foreground(
+        current: T?,
+        live: List<T>,
+    ): T? = current?.takeIf { it in live } ?: live.firstOrNull()
 
     /** Whether this check fetches everything followed, or only the live games' scoreboards. */
     fun fullFetch(
