@@ -137,9 +137,9 @@ docs/decisions.md dated decision log
 - One branch and one PR per change, with small, focused commits. A fix unrelated to the change
   (another app's flaky test, say) gets its own PR, so it shows up in history and changelogs.
 - Several sessions share the main checkout: work in a worktree
-  (`git worktree add ../tessera-<branch> -b <branch> origin/main`), and remove it
-  (`git worktree remove ../tessera-<branch>`) once the PR is merged. GitHub deletes the merged
-  branch itself.
+  (`git worktree add ../tessera-<branch> -b <branch> origin/main`) and remove it once the PR is
+  merged (`git worktree remove --force ../tessera-<branch>`: it holds the whisper.cpp submodule).
+  GitHub deletes the merged branch itself.
 - `scripts/check-changed.sh` must pass before every commit: `assembleDebug`, `check` and
   `compileReleaseKotlin` for the apps and modules the branch changes (and the apps using a changed
   `core:*`), or everything when the build setup, `core:design`, `core:settings` or `core:testing`
