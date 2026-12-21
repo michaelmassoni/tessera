@@ -18,6 +18,8 @@ data class WidgetHabit(
     val count: Int,
     val target: Int,
     val done: Boolean,
+    /** A weekly habit's days done this week and its target. */
+    val week: Pair<Int, Int>? = null,
 ) {
     /** What ticking does: the same as Today's chip (adds one, or takes back a done once-a-day habit). */
     val tickDelta: Int get() = if (done && target == 1 && count > 0) -1 else 1
@@ -64,8 +66,8 @@ object Widget {
                 .mapNotNull { habit ->
                     val progress = HabitProgress(habit, data.checkIns)
                     val done = progress.done(today)
-                    if (!progress.scheduled(today) && !done) return@mapNotNull null
-                    WidgetHabit(habit.id, habit.name, progress.count(today), habit.target, done)
+                    if (!progress.onToday(today)) return@mapNotNull null
+                    WidgetHabit(habit.id, habit.name, progress.count(today), habit.target, done, progress.week(today))
                 }
         return WidgetModel(steps, habits)
     }

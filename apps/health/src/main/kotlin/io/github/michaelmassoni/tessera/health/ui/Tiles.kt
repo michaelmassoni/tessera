@@ -115,7 +115,7 @@ internal fun habitsToday(state: HealthState): Pair<Int, Int> {
             .filterNot { it.archived }
             .map {
                 HabitProgress(it, state.data.checkIns, it.auto?.let { a -> state.series(a.metric).days }.orEmpty())
-            }.filter { it.scheduled(state.today) || it.done(state.today) }
+            }.filter { it.onToday(state.today) }
     return today.count { it.done(state.today) } to today.size
 }
 

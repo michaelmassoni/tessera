@@ -15,6 +15,7 @@ import androidx.health.connect.client.records.ExerciseRoute
 import androidx.health.connect.client.records.ExerciseRouteResult
 import androidx.health.connect.client.records.ExerciseSegment
 import androidx.health.connect.client.records.ExerciseSessionRecord
+import androidx.health.connect.client.records.HeartRateRecord
 import androidx.health.connect.client.records.OxygenSaturationRecord
 import androidx.health.connect.client.records.Record
 import androidx.health.connect.client.records.RestingHeartRateRecord
@@ -35,14 +36,17 @@ import androidx.health.connect.client.units.Percentage
 import androidx.health.connect.client.units.Pressure
 import androidx.health.connect.client.units.Temperature
 import io.github.michaelmassoni.tessera.health.engine.Day
+import io.github.michaelmassoni.tessera.health.engine.HeartSample
 import io.github.michaelmassoni.tessera.health.engine.Kind
 import io.github.michaelmassoni.tessera.health.engine.Metric
 import io.github.michaelmassoni.tessera.health.engine.Pause
 import io.github.michaelmassoni.tessera.health.engine.Reading
 import io.github.michaelmassoni.tessera.health.engine.RoutePoint
+import io.github.michaelmassoni.tessera.health.engine.RouteState
 import io.github.michaelmassoni.tessera.health.engine.Series
 import io.github.michaelmassoni.tessera.health.engine.StepInterval
 import io.github.michaelmassoni.tessera.health.engine.Summaries
+import io.github.michaelmassoni.tessera.health.engine.WorkoutDetail
 import io.github.michaelmassoni.tessera.health.engine.WorkoutType
 import java.time.Duration
 import java.time.Instant
@@ -105,7 +109,11 @@ class Connect(
         val background = offers(HealthConnectFeatures.FEATURE_READ_HEALTH_DATA_IN_BACKGROUND)
         // A walk, run, ride or hike also writes its route and distance (docs/health.md, Routes).
         val routes = listOf(HealthPermission.PERMISSION_WRITE_EXERCISE_ROUTE, HealthPermission.getWritePermission(DistanceRecord::class))
-        return (base + routes + listOfNotNull(if (history) READ_HISTORY else null, if (background) READ_IN_BACKGROUND else null)).toSet()
+        // A workout's page shows the heart rate a watch recorded during it.
+        return (
+            base + routes + READ_HEART_RATE +
+                listOfNotNull(if (history) READ_HISTORY else null, if (background) READ_IN_BACKGROUND else null)
+        ).toSet()
     }
 
     private fun offers(feature: Int): Boolean =
@@ -338,15 +346,7 @@ class Connect(
                 }
             val keptRoute =
                 route.ifEmpty {
-                    (previous?.exerciseRouteResult as? ExerciseRouteResult.Data)?.exerciseRoute?.route.orEmpty().map {
-                        RoutePoint(
-                            it.time.toEpochMilli(),
-                            it.latitude,
-                            it.longitude,
-                            it.horizontalAccuracy?.inMeters?.toFloat(),
-                            it.altitude?.inMeters,
-                        )
-                    }
+                    (previous?.exerciseRouteResult as? ExerciseRouteResult.Data)?.exerciseRoute?.let(::routePoints).orEmpty()
                 }
             val granted = if (keptRoute.isEmpty()) emptySet() else granted()
             val timed = entry.timed || previous?.metadata?.recordingMethod == Metadata.RECORDING_METHOD_ACTIVELY_RECORDED
@@ -577,6 +577,73 @@ class Connect(
                 }.toMap()
         }.getOrDefault(emptyMap())
 
+    /**
+     * A workout's page (docs/health.md, Workout page): the session, its route (or that another app's
+     * route needs Health Connect's consent), and the distance, calories and heart rate recorded
+     * while it ran. Null if it can't be read.
+     */
+    suspend fun workoutDetail(id: String): WorkoutDetail? =
+        runCatching {
+            val c = client ?: return null
+            val response = c.readRecord(ExerciseSessionRecord::class, id)
+            val record = response.record
+            val meta = record.metadata
+            val range = TimeRangeFilter.between(record.startTime, record.endTime)
+            val granted = granted()
+            val route = record.exerciseRouteResult
+            val heartAllowed = READ_HEART_RATE in granted
+            val heart =
+                if (heartAllowed) {
+                    c
+                        .readRecords(ReadRecordsRequest(HeartRateRecord::class, range, pageSize = 1000))
+                        .records
+                        .flatMap { r -> r.samples.map { HeartSample(it.time.toEpochMilli(), it.beatsPerMinute) } }
+                        .sortedBy { it.time }
+                } else {
+                    emptyList()
+                }
+
+            // Each total only where Health may read it: one missing permission fails the whole aggregate.
+            suspend fun <T : Any> total(
+                metric: Metric,
+                aggregate: androidx.health.connect.client.aggregate.AggregateMetric<T>,
+            ): T? =
+                if (HealthPermission.getReadPermission(type(metric)) in granted) {
+                    runCatching { c.aggregate(AggregateRequest(setOf(aggregate), range))[aggregate] }.getOrNull()
+                } else {
+                    null
+                }
+            WorkoutDetail(
+                id = meta.id,
+                type = workoutType(record.exerciseType),
+                start = record.startTime.toEpochMilli(),
+                end = record.endTime.toEpochMilli(),
+                offset = (record.endZoneOffset ?: ZoneId.systemDefault().rules.getOffset(record.endTime)).totalSeconds,
+                pauses =
+                    record.segments
+                        .filter {
+                            it.segmentType == ExerciseSegment.EXERCISE_SEGMENT_TYPE_PAUSE ||
+                                it.segmentType == ExerciseSegment.EXERCISE_SEGMENT_TYPE_REST
+                        }.map { Pause(it.startTime.toEpochMilli(), it.endTime.toEpochMilli()) },
+                title = record.title,
+                source = meta.dataOrigin.packageName,
+                ours = meta.dataOrigin.packageName == context.packageName,
+                clientId = meta.clientRecordId,
+                recorded = meta.recordingMethod == Metadata.RECORDING_METHOD_ACTIVELY_RECORDED,
+                route = (route as? ExerciseRouteResult.Data)?.exerciseRoute?.let(::routePoints).orEmpty(),
+                routeState =
+                    when (route) {
+                        is ExerciseRouteResult.Data -> RouteState.Shown
+                        is ExerciseRouteResult.ConsentRequired -> RouteState.NeedsConsent
+                        else -> RouteState.None
+                    },
+                recordedMetres = total(Metric.Distance, DistanceRecord.DISTANCE_TOTAL)?.inMeters,
+                calories = total(Metric.ActiveCalories, ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL)?.inKilocalories,
+                heart = heart,
+                heartAllowed = heartAllowed,
+            )
+        }.getOrNull()
+
     /** Hours a session spent paused, so a workout counts the time moving. */
     private fun paused(record: ExerciseSessionRecord): Double =
         record.segments
@@ -594,6 +661,21 @@ class Connect(
 
         /** A year of readings is far below this; it stops a runaway source filling memory. */
         private const val MAX_RECORDS = 20_000
+
+        /** Health Connect's route as Health's points. */
+        fun routePoints(route: ExerciseRoute): List<RoutePoint> =
+            route.route.map {
+                RoutePoint(
+                    it.time.toEpochMilli(),
+                    it.latitude,
+                    it.longitude,
+                    it.horizontalAccuracy?.inMeters?.toFloat(),
+                    it.altitude?.inMeters,
+                )
+            }
+
+        /** Reading heart rate, for a workout's page. */
+        val READ_HEART_RATE: String = HealthPermission.getReadPermission(HeartRateRecord::class)
 
         fun exerciseType(type: WorkoutType): Int =
             when (type) {

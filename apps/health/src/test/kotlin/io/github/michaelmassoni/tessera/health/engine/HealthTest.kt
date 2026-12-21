@@ -277,6 +277,29 @@ class HabitsTest {
     }
 
     @Test
+    fun weeklyHabitShowsItsWeek() {
+        val h = habit(Schedule.PerWeek(3), created = monday.minusWeeks(6))
+        val lastWeek = monday.minusWeeks(1)
+        // Twice on Tuesday counts as one day.
+        val checkIns = done(monday, monday.plusDays(1), monday.plusDays(1)) + done(lastWeek, lastWeek.plusDays(2), lastWeek.plusDays(4))
+        val p = HabitProgress(h, checkIns)
+        val wednesday = monday.plusDays(2)
+        assertEquals(2 to 3, p.week(wednesday))
+        assertTrue(p.onToday(wednesday))
+        // Last week met, this one not yet: the window is the four weeks to last week.
+        assertEquals(1 to 4, p.weeksMet(wednesday))
+        val met = HabitProgress(h, checkIns + done(wednesday))
+        assertEquals(2 to 4, met.weeksMet(wednesday))
+        // Met and not done that day: off Today until next week.
+        assertFalse(met.onToday(wednesday.plusDays(1)))
+        assertTrue(met.onToday(monday.plusWeeks(1)))
+        // A habit with days has no week.
+        assertEquals(null, HabitProgress(habit(Schedule.Daily), checkIns).week(wednesday))
+        // Added this week: no full week to count yet.
+        assertEquals(0 to 0, HabitProgress(habit(Schedule.PerWeek(3), created = monday), emptyList()).weeksMet(wednesday))
+    }
+
+    @Test
     fun targetCountsCheckIns() {
         val h = habit(Schedule.Daily, target = 3)
         val two = HabitProgress(h, listOf(CheckIn("h", monday.toEpochDay(), 2)))

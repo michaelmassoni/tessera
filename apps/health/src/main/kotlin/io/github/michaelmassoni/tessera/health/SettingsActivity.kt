@@ -39,6 +39,7 @@ import io.github.michaelmassoni.tessera.health.engine.Units
 import io.github.michaelmassoni.tessera.health.engine.WeightUnit
 import io.github.michaelmassoni.tessera.health.engine.strength.HevyImport
 import io.github.michaelmassoni.tessera.health.engine.strength.StrengthSettings
+import io.github.michaelmassoni.tessera.health.reminders.WeeklySummary
 import io.github.michaelmassoni.tessera.health.ui.formatHours
 import io.github.michaelmassoni.tessera.health.ui.number
 import io.github.michaelmassoni.tessera.health.ui.strength.REST_CHOICES
@@ -136,6 +137,27 @@ class SettingsActivity : TesseraSettingsActivity() {
                 )
             },
             workoutsCategory(),
+            SettingsCategory(
+                key = "notifications",
+                title = stringResource(R.string.settings_notifications),
+                icon = DesignR.drawable.ic_notifications,
+                summary =
+                    stringResource(
+                        if (prefs.weeklySummary) R.string.settings_weekly_summary_on else R.string.settings_weekly_summary_off,
+                    ),
+            ) {
+                SwitchSetting(
+                    title = stringResource(R.string.settings_weekly_summary),
+                    summary = stringResource(R.string.settings_weekly_summary_summary),
+                    checked = prefs.weeklySummary,
+                    onCheckedChange = { on ->
+                        Thread {
+                            healthStore.update { it.copy(prefs = it.prefs.copy(weeklySummary = on)) }
+                            WeeklySummary.schedule(this@SettingsActivity)
+                        }.start()
+                    },
+                )
+            },
             measurementsCategory(loaded),
         )
     }

@@ -135,12 +135,14 @@ class HabitProgress(
 
     private fun weekStart(date: LocalDate) = date.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
 
-    private fun doneInWeek(date: LocalDate): Int {
+    /** Days done in [date]'s week (Monday to Sunday). */
+    fun doneInWeek(date: LocalDate): Int {
         val start = weekStart(date)
         return (0L..6).count { done(start.plusDays(it)) }
     }
 
-    private fun weekMet(date: LocalDate): Boolean {
+    /** Whether [date]'s week met a weekly target. */
+    fun weekMet(date: LocalDate): Boolean {
         val s = habit.scheduleOn(date) as? Schedule.PerWeek ?: return false
         return doneInWeek(date) >= s.times
     }
@@ -232,6 +234,36 @@ class HabitProgress(
         }
         return if (scheduled == 0) null else done.toDouble() / scheduled
     }
+
+    /**
+     * A weekly habit's week so far: days done and the target, or null for a habit with days.
+     * Done days count once however many check-ins they had.
+     */
+    fun week(today: LocalDate): Pair<Int, Int>? {
+        val s = habit.scheduleOn(today) as? Schedule.PerWeek ?: return null
+        return doneInWeek(today) to s.times
+    }
+
+    /**
+     * Of the last [weeks] weeks, how many met a weekly target, and how many there were. This week
+     * counts once it has met the target (until then the window ends last week); weeks before the
+     * habit was added don't count.
+     */
+    fun weeksMet(
+        today: LocalDate,
+        weeks: Int = 4,
+    ): Pair<Int, Int> {
+        val current = weekStart(today)
+        val last = if (weekMet(current)) current else current.minusWeeks(1)
+        val counted =
+            (0 until weeks)
+                .map { last.minusWeeks(it.toLong()) }
+                .filter { !it.plusDays(6).isBefore(created) }
+        return counted.count { weekMet(it) } to counted.size
+    }
+
+    /** On Today: due, or done today. A weekly habit whose week is met drops off until next week. */
+    fun onToday(today: LocalDate): Boolean = done(today) || due(today)
 
     /** [weeks] columns of Monday-to-Sunday days, the last holding [today]. */
     fun grid(

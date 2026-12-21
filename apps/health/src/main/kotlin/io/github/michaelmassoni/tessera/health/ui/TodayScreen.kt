@@ -42,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.res.painterResource
@@ -56,6 +57,7 @@ import io.github.michaelmassoni.tessera.health.engine.Dashboard
 import io.github.michaelmassoni.tessera.health.engine.HabitProgress
 import io.github.michaelmassoni.tessera.health.engine.Metric
 import io.github.michaelmassoni.tessera.health.engine.Prefs
+import io.github.michaelmassoni.tessera.health.engine.Recaps
 import io.github.michaelmassoni.tessera.health.engine.WorkoutType
 import io.github.michaelmassoni.tessera.health.engine.resetDashboard
 import io.github.michaelmassoni.tessera.core.design.R as DesignR
@@ -81,6 +83,7 @@ internal fun TodayScreen(
     onCountSteps: (Boolean) -> Unit,
     onSettings: () -> Unit,
     modifier: Modifier = Modifier,
+    onRecap: () -> Unit = {},
 ) {
     val tiles = shownTiles(state)
     val groups = Dashboard.groups(tiles)
@@ -181,6 +184,25 @@ internal fun TodayScreen(
                             Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).padding(bottom = 8.dp)) {
                                 HabitsToday(state, onHabits = onHabits, onNew = { onAdd(AddTarget.Habit) }, onCheckIn = onCheckIn)
                             }
+                        }
+                    }
+                    item(span = full) {
+                        // Last week's summary (docs/health.md, Weekly summary).
+                        Card(
+                            onClick = onRecap,
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                            shape = MaterialTheme.shapes.extraLarge,
+                        ) {
+                            ListItem(
+                                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                                leadingContent = {
+                                    Icon(painterResource(DesignR.drawable.ic_view_week), null, tint = MaterialTheme.colorScheme.primary)
+                                },
+                                supportingContent = {
+                                    Text(stringResource(R.string.recap_card_text, weekRange(Recaps.lastWeek(state.today))))
+                                },
+                                trailingContent = { Icon(painterResource(DesignR.drawable.ic_chevron_right), null) },
+                            ) { Text(stringResource(R.string.recap_title)) }
                         }
                     }
                 }
@@ -340,7 +362,7 @@ private fun HabitsToday(
             val today =
                 habits.filter {
                     val p = HabitProgress(it, state.data.checkIns, metricDays(it))
-                    p.scheduled(state.today) || p.done(state.today)
+                    p.onToday(state.today)
                 }
             if (today.isEmpty()) {
                 Text(
@@ -356,11 +378,12 @@ private fun HabitsToday(
                     val count = progress.count(state.today)
                     val doneText = stringResource(R.string.done_today)
                     val notDoneText = stringResource(R.string.not_done_today)
+                    val week = progress.week(state.today)
                     val label =
-                        if (habit.target > 1) {
-                            stringResource(R.string.habit_count, habit.name, count, habit.target)
-                        } else {
-                            habit.name
+                        when {
+                            habit.target > 1 -> stringResource(R.string.habit_count, habit.name, count, habit.target)
+                            week != null -> stringResource(R.string.habit_count, habit.name, week.first, week.second)
+                            else -> habit.name
                         }
                     FilterChip(
                         selected = done,

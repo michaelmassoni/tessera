@@ -220,3 +220,24 @@ fun distanceWithUnit(
         if (unit == DistanceUnit.Miles) R.string.route_distance_mi else R.string.route_distance_km,
         routeDistance(metres, unit),
     )
+
+/** An app's name from its package, for where a record came from; the package if it isn't installed. */
+fun appLabel(
+    context: android.content.Context,
+    pkg: String,
+): String =
+    runCatching {
+        val pm = context.packageManager
+        val info =
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                pm.getApplicationInfo(
+                    pkg,
+                    android.content.pm.PackageManager.ApplicationInfoFlags
+                        .of(0),
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                pm.getApplicationInfo(pkg, 0)
+            }
+        pm.getApplicationLabel(info).toString()
+    }.getOrDefault(pkg)

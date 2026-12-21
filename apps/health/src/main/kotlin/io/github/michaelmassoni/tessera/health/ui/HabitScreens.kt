@@ -1,22 +1,28 @@
 package io.github.michaelmassoni.tessera.health.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -26,6 +32,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilledTonalIconToggleButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
@@ -52,7 +59,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -155,10 +164,18 @@ private fun HabitRow(
     ListItem(
         onClick = { onOpen(habit.id) },
         supportingContent = {
-            Text(scheduleText(habit.schedule) + " · " + pluralStringResource(R.plurals.streak, streak, streak))
+            val week = progress.week(state.today)
+            Text(
+                scheduleText(habit.schedule) + " · " +
+                    if (week != null) {
+                        pluralStringResource(R.plurals.week_progress, week.second, week.first, week.second)
+                    } else {
+                        pluralStringResource(R.plurals.streak, streak, streak)
+                    },
+            )
         },
         trailingContent =
-            if (onCheckIn != null && (progress.scheduled(state.today) || done)) {
+            if (onCheckIn != null && progress.onToday(state.today)) {
                 {
                     IconToggleButton(
                         checked = done,
@@ -191,7 +208,6 @@ internal fun HabitScreen(
     var menu by remember { mutableStateOf(false) }
     var deleting by rememberSaveable { mutableStateOf(false) }
     val progress = state.progress(habit)
-    val count = progress.count(state.today)
     Scaffold(
         modifier = modifier,
         topBar = {
@@ -244,35 +260,7 @@ internal fun HabitScreen(
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Card(Modifier.fillMaxWidth()) {
-                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(stringResource(R.string.today), style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            if (progress.done(
-                                    state.today,
-                                )
-                            ) {
-                                stringResource(R.string.done_today)
-                            } else {
-                                stringResource(R.string.not_done_today)
-                            },
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                    }
-                    OutlinedIconButton(onClick = { onCheckIn(-1) }, enabled = count > 0) {
-                        Icon(painterResource(R.drawable.ic_remove), stringResource(R.string.check_in_less))
-                    }
-                    Text(
-                        if (habit.target > 1) "$count / ${habit.target}" else count.toString(),
-                        style = MaterialTheme.typography.titleLarge,
-                        modifier = Modifier.padding(horizontal = 12.dp),
-                    )
-                    FilledIconButton(onClick = { onCheckIn(1) }) {
-                        Icon(painterResource(DesignR.drawable.ic_add), stringResource(R.string.check_in))
-                    }
-                }
-            }
+            CheckInCard(habit, progress, state.today, onCheckIn)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 val weekly = habit.schedule is Schedule.PerWeek
                 val streak = progress.streak(state.today)
@@ -295,14 +283,24 @@ internal fun HabitScreen(
                     if (weekly) pluralStringResource(R.plurals.weeks, best, best) else pluralStringResource(R.plurals.days, best, best),
                     Modifier.weight(1f),
                 )
-                StatCard(
-                    stringResource(R.string.last_30_days),
-                    progress.completion(state.today)?.let { "${(it * 100).roundToInt()}%" } ?: "–",
-                    Modifier.weight(1f),
-                )
+                if (weekly) {
+                    // Weeks that met the target: a share of days means little against "3 days a week".
+                    val (met, of) = progress.weeksMet(state.today)
+                    StatCard(
+                        stringResource(R.string.last_4_weeks),
+                        if (of == 0) "–" else pluralStringResource(R.plurals.weeks_met, of, met, of),
+                        Modifier.weight(1f),
+                    )
+                } else {
+                    StatCard(
+                        stringResource(R.string.last_30_days),
+                        progress.completion(state.today)?.let { "${(it * 100).roundToInt()}%" } ?: "–",
+                        Modifier.weight(1f),
+                    )
+                }
             }
             Text(stringResource(R.string.history), style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
-            HabitGrid(progress, state.today)
+            HabitGrid(progress, habit.schedule is Schedule.PerWeek, state.today)
             habit.reminder?.let {
                 val time = LocalTime.of(it / 60, it % 60).format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
                 Text(stringResource(R.string.reminder_at, time), style = MaterialTheme.typography.bodyMedium)
@@ -339,26 +337,86 @@ private fun StatCard(
     }
 }
 
-/** 13 weeks of days, a column per week, Monday at the top. Decorative for TalkBack: the stats say the same. */
+/**
+ * As many weeks of days as fit the width, a column per week with Monday at the top, months along
+ * the top and Mon, Wed and Fri down the side, as on a contribution graph. Decorative for TalkBack:
+ * the stats say the same.
+ */
 @Composable
 private fun HabitGrid(
     progress: HabitProgress,
+    weekly: Boolean,
     today: LocalDate,
 ) {
-    val done = MaterialTheme.colorScheme.primary
-    val missed = MaterialTheme.colorScheme.surfaceContainerHighest
-    val off = MaterialTheme.colorScheme.surfaceContainerLow
-    Row(Modifier.clearAndSetSemantics { }, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        progress.grid(today).forEach { week ->
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                week.forEach { (_, cell) ->
-                    val color =
-                        when (cell) {
-                            Cell.Done -> done
-                            Cell.Missed -> missed
-                            else -> off
+    val colors = MaterialTheme.colorScheme
+    val labelStyle = MaterialTheme.typography.labelSmall.copy(color = colors.onSurfaceVariant)
+    val gap = 4.dp
+    val labelWidth = 32.dp
+    BoxWithConstraints(Modifier.fillMaxWidth().clearAndSetSemantics { }) {
+        val space = maxWidth - labelWidth
+        // Cells of about 16 dp, stretched so the weeks fill the width; at most a year.
+        val weeks = ((space + gap) / (16.dp + gap)).toInt().coerceIn(1, 53)
+        // Whole pixels, so rounding never pushes the last week past the edge.
+        val density = LocalDensity.current
+        val cell = with(density) { ((space - gap * (weeks - 1)).toPx() / weeks).toInt().toDp() }
+        val grid = progress.grid(today, weeks)
+        val locale = LocalConfiguration.current.locales[0]
+        Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+            // A month's name over the first week that starts in it, kept apart from the next one.
+            val starts = grid.indices.filter { w -> w > 0 && grid[w][0].first.month != grid[w - 1][0].first.month }
+            Box(Modifier.fillMaxWidth().height(16.dp)) {
+                val shown = (listOf(0).filter { first -> starts.none { it < first + 3 } } + starts)
+                shown.forEach { w ->
+                    Text(
+                        grid[w][0].first.month.getDisplayName(TextStyle.SHORT, locale),
+                        style = labelStyle,
+                        maxLines = 1,
+                        modifier = Modifier.offset(x = labelWidth + (cell + gap) * w),
+                    )
+                }
+            }
+            (0 until 7).forEach { day ->
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap)) {
+                    Box(Modifier.width(labelWidth - gap)) {
+                        if (day % 2 == 0 && day < 6) {
+                            Text(DayOfWeek.of(day + 1).getDisplayName(TextStyle.SHORT, locale), style = labelStyle, maxLines = 1)
                         }
-                    Box(Modifier.size(16.dp).background(color, RoundedCornerShape(4.dp)))
+                    }
+                    grid.forEach { week ->
+                        val (date, state) = week[day]
+                        val count = progress.count(date)
+                        val color =
+                            when {
+                                state == Cell.Done -> colors.primary
+
+                                // Some of a day's check-ins: the done colour, faded.
+                                count > 0 && state != Cell.Before && state != Cell.Future -> colors.primary.copy(alpha = 0.45f)
+
+                                state == Cell.Missed || (state == Cell.Off && weekly) -> colors.outlineVariant
+
+                                // Not one of the habit's days, or before it was added.
+                                state == Cell.Off || state == Cell.Before -> colors.surfaceContainerHighest
+
+                                else -> Color.Transparent
+                            }
+                        val shape = RoundedCornerShape(4.dp)
+                        Box(
+                            Modifier
+                                .size(cell)
+                                .background(color, shape)
+                                .then(if (date == today && state != Cell.Done) Modifier.border(2.dp, colors.primary, shape) else Modifier),
+                        )
+                    }
+                }
+            }
+            if (weekly) {
+                // A bar under each week that met the target.
+                Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                    Box(Modifier.width(labelWidth - gap))
+                    grid.forEach { week ->
+                        val met = progress.weekMet(week[0].first)
+                        Box(Modifier.size(cell, 4.dp).background(if (met) colors.primary else Color.Transparent, CircleShape))
+                    }
                 }
             }
         }
@@ -647,6 +705,120 @@ private fun Stepper(
         Text(value.toString(), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 16.dp))
         OutlinedIconButton(onClick = { onChange(value + 1) }, enabled = value < range.last) {
             Icon(painterResource(DesignR.drawable.ic_add), stringResource(R.string.increase, label))
+        }
+    }
+}
+
+/**
+ * Checking in. A habit done once a day gets a tick; one with a number a day, a counter. A weekly
+ * habit shows its week: days done of the target, and Monday to Sunday with the days done.
+ */
+@Composable
+private fun CheckInCard(
+    habit: Habit,
+    progress: HabitProgress,
+    today: LocalDate,
+    onCheckIn: (Int) -> Unit,
+) {
+    val count = progress.count(today)
+    val done = progress.done(today)
+    val week = progress.week(today)
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        stringResource(if (week != null) R.string.this_week else R.string.today),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Text(
+                        when {
+                            week != null && week.first >= week.second -> stringResource(R.string.week_met)
+                            week != null -> pluralStringResource(R.plurals.week_progress, week.second, week.first, week.second)
+                            done -> stringResource(R.string.done_today)
+                            !progress.scheduled(today) -> stringResource(R.string.not_due_today)
+                            else -> stringResource(R.string.not_done_today)
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+                if (habit.target > 1) {
+                    OutlinedIconButton(onClick = { onCheckIn(-1) }, enabled = count > 0) {
+                        Icon(painterResource(R.drawable.ic_remove), stringResource(R.string.check_in_less))
+                    }
+                    Text(
+                        "$count / ${habit.target}",
+                        style = MaterialTheme.typography.titleLarge,
+                        modifier = Modifier.padding(horizontal = 12.dp),
+                    )
+                    FilledIconButton(onClick = { onCheckIn(1) }) {
+                        Icon(painterResource(DesignR.drawable.ic_add), stringResource(R.string.check_in))
+                    }
+                } else {
+                    // Once a day: a tick, which a second tap takes back.
+                    FilledTonalIconToggleButton(
+                        checked = done,
+                        onCheckedChange = { onCheckIn(if (it) 1 else -count) },
+                        modifier = Modifier.size(56.dp),
+                    ) {
+                        Icon(
+                            painterResource(DesignR.drawable.ic_check),
+                            stringResource(if (done) R.string.mark_not_done_named else R.string.mark_done_named, habit.name),
+                        )
+                    }
+                }
+            }
+            if (week != null) WeekDays(progress, today)
+        }
+    }
+}
+
+/** This week, Monday to Sunday: the days done filled, today ringed. TalkBack reads the count above instead. */
+@Composable
+private fun WeekDays(
+    progress: HabitProgress,
+    today: LocalDate,
+) {
+    val colors = MaterialTheme.colorScheme
+    val locale = LocalConfiguration.current.locales[0]
+    val monday =
+        today.with(
+            java.time.temporal.TemporalAdjusters
+                .previousOrSame(DayOfWeek.MONDAY),
+        )
+    Row(Modifier.fillMaxWidth().clearAndSetSemantics { }, horizontalArrangement = Arrangement.SpaceBetween) {
+        (0L..6).forEach { d ->
+            val date = monday.plusDays(d)
+            val done = progress.done(date)
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    date.dayOfWeek.getDisplayName(TextStyle.NARROW, locale),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = colors.onSurfaceVariant,
+                )
+                Box(
+                    Modifier
+                        .size(32.dp)
+                        .background(
+                            when {
+                                done -> colors.primary
+                                date.isAfter(today) -> Color.Transparent
+                                else -> colors.outlineVariant
+                            },
+                            CircleShape,
+                        ).then(
+                            when {
+                                done -> Modifier
+                                date == today -> Modifier.border(2.dp, colors.primary, CircleShape)
+                                date.isAfter(today) -> Modifier.border(1.dp, colors.outlineVariant, CircleShape)
+                                else -> Modifier
+                            },
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (done) Icon(painterResource(DesignR.drawable.ic_check), null, Modifier.size(18.dp), tint = colors.onPrimary)
+                }
+            }
         }
     }
 }

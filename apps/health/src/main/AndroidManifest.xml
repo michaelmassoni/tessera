@@ -27,6 +27,8 @@
     <uses-permission android:name="android.permission.health.WRITE_EXERCISE_ROUTE" />
     <uses-permission android:name="android.permission.health.READ_ACTIVE_CALORIES_BURNED" />
     <uses-permission android:name="android.permission.health.READ_EXERCISE" />
+    <!-- A workout's page shows the heart rate a watch recorded during it (docs/health.md, Workout page). -->
+    <uses-permission android:name="android.permission.health.READ_HEART_RATE" />
     <uses-permission android:name="android.permission.health.WRITE_EXERCISE" />
     <!-- Records from before Health was installed (Health Connect otherwise gives 30 days). -->
     <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_HISTORY" />
@@ -138,6 +140,11 @@
 
         <receiver
             android:name=".reminders.ReminderReceiver"
+            android:exported="false" />
+
+        <!-- Monday's weekly summary (docs/health.md, Weekly summary). -->
+        <receiver
+            android:name=".reminders.WeeklySummaryReceiver"
             android:exported="false" />
 
         <!-- The live workout notification's buttons. -->

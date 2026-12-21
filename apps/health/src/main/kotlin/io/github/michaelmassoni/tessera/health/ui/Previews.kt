@@ -19,11 +19,14 @@ import io.github.michaelmassoni.tessera.health.engine.Day
 import io.github.michaelmassoni.tessera.health.engine.DistanceUnit
 import io.github.michaelmassoni.tessera.health.engine.Habit
 import io.github.michaelmassoni.tessera.health.engine.HealthData
+import io.github.michaelmassoni.tessera.health.engine.HeartSample
 import io.github.michaelmassoni.tessera.health.engine.Kind
 import io.github.michaelmassoni.tessera.health.engine.Metric
 import io.github.michaelmassoni.tessera.health.engine.Prefs
 import io.github.michaelmassoni.tessera.health.engine.Reading
+import io.github.michaelmassoni.tessera.health.engine.Recaps
 import io.github.michaelmassoni.tessera.health.engine.RoutePoint
+import io.github.michaelmassoni.tessera.health.engine.RouteState
 import io.github.michaelmassoni.tessera.health.engine.Schedule
 import io.github.michaelmassoni.tessera.health.engine.Series
 import io.github.michaelmassoni.tessera.health.engine.Span
@@ -31,6 +34,7 @@ import io.github.michaelmassoni.tessera.health.engine.Summaries
 import io.github.michaelmassoni.tessera.health.engine.TileSize
 import io.github.michaelmassoni.tessera.health.engine.TileSpec
 import io.github.michaelmassoni.tessera.health.engine.Units
+import io.github.michaelmassoni.tessera.health.engine.WorkoutDetail
 import io.github.michaelmassoni.tessera.health.engine.WorkoutType
 import io.github.michaelmassoni.tessera.health.ui.strength.NoStrength
 import java.time.LocalDate
@@ -175,6 +179,12 @@ private object NoActions : HealthActions {
         metric: Metric,
         date: LocalDate,
     ): Map<Int, Double> = mapOf(7 to 420.0, 8 to 1850.0, 9 to 310.0, 12 to 760.0, 13 to 540.0, 15 to 980.0, 17 to 1380.0)
+
+    override suspend fun workout(id: String): WorkoutDetail? = null
+
+    override suspend fun routeConsent(id: String): List<RoutePoint>? = null
+
+    override suspend fun allowHeartRate() = false
 }
 
 @Composable
@@ -242,6 +252,16 @@ private fun HabitsPreview() = App(key = HABITS)
 @TesseraPreviews
 @Composable
 private fun HabitPreview() = App(key = HABIT + "read")
+
+// A weekly target: done days only, no missed ones.
+@TesseraPreviews
+@Composable
+private fun HabitWeeklyPreview() = App(key = HABIT + "run")
+
+// Eight a day, three so far: today is part done and ringed.
+@TesseraPreviews
+@Composable
+private fun HabitPartPreview() = App(key = HABIT + "water")
 
 @TesseraPreviews
 @Composable
@@ -416,3 +436,39 @@ private fun EntryWorkoutPreview() {
         Surface { EntryForm(EntryTarget(Metric.Exercise.key, workoutReadings[1]), sample, {}, {}, { _, _ -> }, {}, now = millis(today, 9)) }
     }
 }
+
+// A run recorded with Start: its map, figures, a watch's heart rate and each kilometre.
+@TesseraPreviews
+@Composable
+private fun WorkoutDetailPreview() {
+    TesseraTheme(dynamicColor = false) {
+        val start = millis(today.minusDays(1), 7)
+        val route = sampleRoute(start).mapIndexed { i, p -> p.copy(altitude = 20.0 + 12 * kotlin.math.sin(i / 6.0)) }
+        val end = route.last().time + 30_000
+        WorkoutDetailScreen(
+            id = "run",
+            unit = DistanceUnit.Kilometres,
+            source = NoActions,
+            onBack = {},
+            onEdit = {},
+            detail =
+                WorkoutDetail(
+                    id = "run",
+                    type = WorkoutType.Run,
+                    start = start,
+                    end = end,
+                    offset = 0,
+                    recorded = true,
+                    route = route,
+                    routeState = RouteState.Shown,
+                    calories = 312.0,
+                    heart = (0..60).map { HeartSample(start + it * (end - start) / 60, 128L + (it % 20) + it / 3) },
+                ),
+        )
+    }
+}
+
+// Last week against the week before, and each habit's week.
+@TesseraPreviews
+@Composable
+private fun RecapPreview() = App(key = RECAP + Recaps.lastWeek(today).toEpochDay())
