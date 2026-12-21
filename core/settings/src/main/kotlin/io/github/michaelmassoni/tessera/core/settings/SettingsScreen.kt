@@ -1,12 +1,5 @@
 package io.github.michaelmassoni.tessera.core.settings
 
-import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -64,6 +57,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import io.github.michaelmassoni.tessera.core.design.TesseraPageTransition
 import io.github.michaelmassoni.tessera.core.design.TesseraPreviews
 import io.github.michaelmassoni.tessera.core.design.TesseraTheme
 import io.github.michaelmassoni.tessera.core.design.R as DesignR
@@ -117,14 +111,10 @@ fun SettingsScreen(
 ) {
     val sharedCategories = sharedCategories(shared, icon, launcherIcon, about, actions, importExport)
     val page = (categories + sharedCategories).firstOrNull { it.key == category }
-    BackHandler(enabled = page != null, onBack = onClose)
-    AnimatedContent(
+    TesseraPageTransition(
         targetState = page,
-        transitionSpec = {
-            val forward = targetState != null
-            val slide = { full: Int -> if (forward) full / 4 else -full / 4 }
-            (slideInHorizontally { slide(it) } + fadeIn()) togetherWith (slideOutHorizontally { -slide(it) } + fadeOut())
-        },
+        depth = { if (it == null) 0 else 1 },
+        onBack = if (page != null) onClose else null,
         contentKey = { it?.key },
         modifier = modifier,
         label = "settings",

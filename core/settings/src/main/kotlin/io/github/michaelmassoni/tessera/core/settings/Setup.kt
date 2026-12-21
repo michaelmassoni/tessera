@@ -10,7 +10,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -54,6 +53,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import io.github.michaelmassoni.tessera.core.design.TesseraPageTransition
 import io.github.michaelmassoni.tessera.core.design.TesseraPreviews
 import io.github.michaelmassoni.tessera.core.design.TesseraTheme
 import kotlinx.coroutines.launch
@@ -238,6 +238,13 @@ private fun SetupFlow(
         while (i < pages.size && skipped(context, pages[i])) i++
         if (i >= pages.size) onDone() else index = i
     }
+
+    // Back goes to the previous page; from the welcome it leaves the app, and setup runs again next time.
+    fun back() {
+        var i = index - 1
+        while (i > 0 && skipped(context, pages[i])) i--
+        index = i
+    }
     val page = pages[index]
     val step = (page as? Page.Step)?.step
     val permissions =
@@ -304,7 +311,13 @@ private fun SetupFlow(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp).widthIn(max = 560.dp),
                 )
             }
-            AnimatedContent(page, label = "setup", modifier = Modifier.weight(1f)) { p ->
+            TesseraPageTransition(
+                page,
+                depth = { pages.indexOf(it) },
+                modifier = Modifier.weight(1f),
+                onBack = if (index > 0) ::back else null,
+                label = "setup",
+            ) { p ->
                 when (p) {
                     Page.Welcome -> {
                         SetupPage(
@@ -346,12 +359,6 @@ private fun SetupFlow(
                 }
             }
         }
-    }
-    // Back goes to the previous page; from the welcome it leaves the app, and setup runs again next time.
-    androidx.activity.compose.BackHandler(index > 0) {
-        var i = index - 1
-        while (i > 0 && skipped(context, pages[i])) i--
-        index = i
     }
 }
 
