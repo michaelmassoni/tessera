@@ -12,6 +12,9 @@ object FolderKeys {
         now: String?,
     ): List<String> = kept.filterNot { now != null && isWithin(now, it) }
 
+    /** How deep [path] is (home is 0), for which way a folder change slides: into one is deeper. */
+    fun depth(path: String): Int = path.split('/').count { it.isNotEmpty() }
+
     private fun isWithin(
         path: String,
         folder: String,

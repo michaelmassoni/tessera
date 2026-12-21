@@ -31,4 +31,10 @@ class FolderKeysTest {
     fun `everything is inside the root`() {
         assertEquals(emptyList<String>(), FolderKeys.stale(listOf("/"), "/sdcard"))
     }
+
+    @Test
+    fun `a subfolder is deeper than its parent`() {
+        assertEquals(3, FolderKeys.depth("/storage/emulated/0"))
+        assertEquals(4, FolderKeys.depth("/storage/emulated/0/Music/"))
+    }
 }
