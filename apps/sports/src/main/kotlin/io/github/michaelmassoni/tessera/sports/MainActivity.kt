@@ -28,6 +28,7 @@ import io.github.michaelmassoni.tessera.sports.data.sportsSettings
 import io.github.michaelmassoni.tessera.sports.engine.Game
 import io.github.michaelmassoni.tessera.sports.engine.League
 import io.github.michaelmassoni.tessera.sports.engine.Team
+import io.github.michaelmassoni.tessera.sports.live.LiveBattery
 import io.github.michaelmassoni.tessera.sports.live.LiveGames
 import io.github.michaelmassoni.tessera.sports.ui.SportsActions
 import io.github.michaelmassoni.tessera.sports.ui.SportsApp
@@ -46,7 +47,10 @@ class MainActivity : ComponentActivity() {
 
     /** Live scores need notifications; asked once teams are picked. */
     private val askNotifications =
-        registerForActivityResult(ActivityResultContracts.RequestPermission()) { LiveGames.kick(applicationContext) }
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            LiveGames.kick(applicationContext)
+            if (granted) LiveBattery.askOnce(this)
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -137,6 +141,7 @@ class MainActivity : ComponentActivity() {
                 checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
             ) {
                 LiveGames.kick(applicationContext)
+                LiveBattery.askOnce(this@MainActivity)
             } else {
                 askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
             }

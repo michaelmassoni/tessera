@@ -112,4 +112,18 @@ class LiveScheduleTest {
         assertTrue(gate.tryAcquire(now))
         assertTrue(gate.tryAcquire(now - hour))
     }
+
+    @Test
+    fun `the service checks every 15 seconds with the screen on and every minute with it off`() {
+        assertEquals(15_000L, LiveSchedule.serviceInterval(screenOn = true))
+        assertEquals(60_000L, LiveSchedule.serviceInterval(screenOn = false))
+    }
+
+    @Test
+    fun `the service keeps the same game's notification in the foreground while it's live`() {
+        assertEquals("b", LiveSchedule.foreground("b", listOf("a", "b")))
+        assertEquals("a", LiveSchedule.foreground("c", listOf("a", "b")))
+        assertEquals("a", LiveSchedule.foreground(null, listOf("a", "b")))
+        assertEquals(null, LiveSchedule.foreground("a", emptyList<String>()))
+    }
 }

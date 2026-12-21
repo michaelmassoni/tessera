@@ -82,6 +82,11 @@
     <string name="settings_scores_summary_hidden">Scores hidden</string>
     <string name="settings_live">Live scores</string>
     <string name="settings_live_summary">While your team plays, the score in a notification, updated about every 15 seconds</string>
+    <string name="settings_background">Keep up in the background</string>
+    <string name="settings_background_on">Allowed: live scores keep up while Sports is closed</string>
+    <string name="settings_background_off">Android may hold live scores back while Sports is closed. Tap to let Sports run in the background</string>
+    <string name="live_refresh">Refresh</string>
+    <string name="live_updating">Updating live scores</string>
     <!-- live score: each team beside its own score, away first: "Rockets 115 · Nuggets 117" -->
     <string name="live_title">%1$s %2$s · %3$s %4$s</string>
     <!-- "4th 3:20 · Nuggets by 2" -->
