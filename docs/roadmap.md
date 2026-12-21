@@ -1,8 +1,21 @@
 # Roadmap to 1.0
 
-Written 2026-11-26 from each app's spec and a check of the code; updated 2026-11-27, 2026-11-29 and
-2026-12-16. It replaces [feature-gaps.md](feature-gaps.md) (2026-11-19/20), which is kept as a
-record. Strike items through when they ship, with the version.
+Written 2026-11-26 from each app's spec and a check of the code; updated 2026-11-27, 2026-11-29,
+2026-12-16 and 2026-12-21. It replaces [feature-gaps.md](feature-gaps.md) (2026-11-19/20), which is
+kept as a record. Strike items through when they ship, with the version.
+
+## Since 1.0 (2026-12-21)
+
+- **Health** 1.1 to 1.6: widget, Google Health's look, timed and strength workouts with supersets,
+  maps for walks, runs, rides and hikes, workout pages, a weekly summary, habits by week.
+- **Messages** 1.1 to 1.5.1: Google Messages' look, conversation details, iPhone reactions, drafts,
+  one-time codes, swipe actions, blocked numbers, export and import.
+- **Phone** 1.1 to 1.1.1: Home, Contacts and Keypad tabs; names for every saved number.
+- **Gallery** 1.1 to 1.2: Markup, with pinch zoom.
+- **Sports** 1.1: live scores in a foreground service.
+- **Authenticator** 1.0.1: test vectors and four import fixes.
+- Build: Kotlin 2.5, AGP 9.5.3, Gradle 9.9.3; `scripts/check-changed.sh`; releases in batches
+  (docs/decisions.md, 2026-12-21).
 
 ## Where things stand (2026-12-16)
 
@@ -50,8 +63,8 @@ Researched at the maintainer's request; nothing here is agreed yet.
 
 | App | Item | Feasible? | Notes |
 |-----|------|-----------|-------|
-| Music | Equalizer | Building (0.17, started 2026-12-16) | `DynamicsProcessing` on ExoPlayer's audio session: ten bands the same on every phone, presets, a limiter; Settings > Equalizer. Doesn't apply while casting. Spec: docs/music.md. |
-| Music | ReplayGain | Building (0.17, started 2026-12-16) | Tags or OpenSubsonic's `replayGain`, applied by an audio processor in ExoPlayer's sink so the gain changes exactly at the song boundary (gapless too): Off, Track, Album under Settings > Playback. Spec: docs/music.md. |
+| Music | Equalizer | Built (0.17, 2026-12-16) | `DynamicsProcessing` on ExoPlayer's audio session: ten bands the same on every phone, presets, a limiter; Settings > Equalizer. Doesn't apply while casting. Spec: docs/music.md. |
+| Music | ReplayGain | Built (0.17, 2026-12-16) | Tags or OpenSubsonic's `replayGain`, applied by an audio processor in ExoPlayer's sink so the gain changes exactly at the song boundary (gapless too): Off, Track, Album under Settings > Playback. Spec: docs/music.md. |
 | Phone | Voicemail button | Built (1.0, 2026-12-16) | Long press 1 on an empty keypad calls voicemail (`voicemail:` through Telecom). |
 | Phone | Visual voicemail | Maybe | `VisualVoicemailService` plus an OMTP IMAP client; only if the maintainer's carrier offers OMTP visual voicemail (check whether Google's Phone app shows a voicemail tab on that SIM). Needs network access. Several sessions, all testing on the phone. |
 | Phone | Call screening (rules) | Built (1.0, 2026-12-16) | `CallScreeningService` while default: Ring, Silence or Decline for numbers not in Contacts, hidden numbers and reported spam; repeat callers within 15 minutes ring; a notification for each declined call. A prefix list and an SMS reply are not built. Still to check on the Pixel: a real screened call. |
@@ -128,7 +141,7 @@ Current versions on 2026-12-16: every app is 1.0.0.
 | Phone | Recents search, dual SIM, swipe to answer (0.11); call screening and voicemail on long press 1 (1.0) | Call waiting, Bluetooth, proximity on the phone. A real screened call on the phone. |
 | Authenticator | 0.1: codes, imports, app lock, encrypted backup | Time in daily use (tests done 2026-12-19) |
 | Wallet | 0.2: cards, pictures, logos | Google Wallet importer (needs a Takeout sample) |
-| Health | 0.1: dashboard, steps, habits | Widget, then the spec's "Roadmap after 0.1" |
+| Health | 1.6: dashboard, steps, habits, widget, workouts, maps, weekly summary | The spec's remaining roadmap |
 
 ## Order
 
@@ -137,3 +150,19 @@ Current versions on 2026-12-16: every app is 1.0.0.
 3. ~~Authenticator tests, Health widget~~ (both 2026-12-19).
 4. ~~**1.0**~~ All 19 apps shipped 1.0.0 together on 2026-12-16, not in waves. F-Droid submission
    (about 2027-02-19) follows on its own schedule.
+
+## Build order (history)
+
+Moved from CLAUDE.md on 2026-12-21.
+
+1. Calculator, Clock, Files
+2. Contacts, Notes
+3. Gallery, Calendar, Music
+4. Phone, Messages (need a real device for testing)
+5. Weather, Sports (added 2026-11-21 at the maintainer's request)
+6. Tasks (added 2026-11-22)
+7. Recorder (added 2026-11-23)
+8. Feeds (added 2026-11-26)
+9. Podcasts (added 2026-11-25)
+10. Authenticator, then Wallet (added 2026-11-29)
+11. Health (added 2026-12-01)

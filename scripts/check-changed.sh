@@ -4,13 +4,13 @@
 #   scripts/check-changed.sh [-n] [gradle args…]     # -n: print the tasks, don't run them
 #
 # Compares against origin/main (committed, staged, unstaged and new files) and runs
-# assembleDebug and check for:
+# assembleDebug, check and compileReleaseKotlin for:
 #   apps/<app>/…           that app (store listings under fastlane/ need no build)
 #   core/<module>/…        the module, and every app and module that uses it
 #   core:design, core:settings, core:testing, build-logic/, gradle/, root Gradle files,
-#   flake.nix and anything else not listed here: everything (./gradlew assembleDebug check)
+#   flake.nix and anything else not listed here: everything
 #   docs/, scripts/, .github/, *.md: nothing
-# CI still runs the full check on every pull request.
+# CI runs this on every pull request, and the full check on main after each merge.
 #
 # Runs itself inside `nix develop` when the Android SDK isn't set up.
 set -euo pipefail
@@ -59,7 +59,7 @@ while IFS= read -r f; do
 done <<< "$changed"
 
 if $full; then
-    tasks=(assembleDebug check)
+    tasks=(assembleDebug check compileReleaseKotlin)
 elif [ ${#modules[@]} -eq 0 ]; then
     echo "Nothing to build: only docs, scripts or store listings changed."
     exit 0
@@ -67,7 +67,7 @@ else
     tasks=()
     for m in "${modules[@]}"; do
         if [[ "$m" == apps:* ]]; then tasks+=(":$m:assembleDebug"); fi
-        tasks+=(":$m:check")
+        tasks+=(":$m:check" ":$m:compileReleaseKotlin")
     done
 fi
 

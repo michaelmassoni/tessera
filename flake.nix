@@ -40,11 +40,15 @@
           # AGP downloads a dynamically linked aapt2 from Maven that cannot run on NixOS; use the SDK's.
           GRADLE_OPTS = "-Dorg.gradle.project.android.aapt2FromMavenOverride=${sdk}/build-tools/${buildToolsVersion}/aapt2";
           shellHook = ''
-            export ANDROID_USER_HOME="$PWD/.android"
+            # The main checkout, also when the shell starts in one of its worktrees.
+            main="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null || echo "$PWD/.git")")"
+            # One .android for every worktree: the same debug key (so a worktree's build installs
+            # over the emulator's apps) and the same AVDs.
+            export ANDROID_USER_HOME="$main/.android"
             export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
             # Paths under the main checkout (worktrees included) are hashed relative to it, so
             # every worktree shares one cache.
-            export CCACHE_BASEDIR="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null || echo "$PWD/.git")")"
+            export CCACHE_BASEDIR="$main"
             export CCACHE_NOHASHDIR=true
           '';
         };
