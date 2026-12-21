@@ -46,6 +46,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import io.github.michaelmassoni.tessera.core.design.TesseraPageTransition
 import io.github.michaelmassoni.tessera.core.design.TesseraTextField
 import io.github.michaelmassoni.tessera.recorder.R
 import io.github.michaelmassoni.tessera.recorder.data.Recording
@@ -74,174 +75,181 @@ internal fun PlayerScreen(
     var trimming by rememberSaveable { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     val duration = playback.durationMs.takeIf { it > 0 } ?: recording.durationMs
-    if (trimming) {
-        TrimScreen(
-            recording,
-            waveform,
-            playback,
-            controls,
-            busy,
-            onTrim = { start, end, asCopy ->
-                busy = true
-                actions.trim(recording, start, end, asCopy) { ok ->
-                    busy = false
-                    if (ok) trimming = false
-                }
-            },
-            onClose = { trimming = false },
-            modifier = modifier,
-            snackbar = snackbar,
-        )
-        return
-    }
-    val progress = if (duration > 0) playback.positionMs.toFloat() / duration else 0f
-    Scaffold(
+    // Trimming opens as a page over the player.
+    TesseraPageTransition(
+        trimming,
+        depth = { if (it) 1 else 0 },
         modifier = modifier,
-        snackbarHost = { SnackbarHost(snackbar) },
-        topBar = {
-            TopAppBar(
-                title = {},
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(painterResource(DesignR.drawable.ic_arrow_back), contentDescription = stringResource(R.string.back))
+        onBack = if (trimming) ({ trimming = false }) else null,
+        label = "trim",
+    ) { shownTrim ->
+        if (shownTrim) {
+            TrimScreen(
+                recording,
+                waveform,
+                playback,
+                controls,
+                busy,
+                onTrim = { start, end, asCopy ->
+                    busy = true
+                    actions.trim(recording, start, end, asCopy) { ok ->
+                        busy = false
+                        if (ok) trimming = false
                     }
                 },
-                actions = {
-                    if (duration > Trim.MIN_MS) {
-                        IconButton(onClick = { trimming = true }) {
-                            Icon(painterResource(DesignR.drawable.ic_content_cut), contentDescription = stringResource(R.string.trim))
+                onClose = { trimming = false },
+                snackbar = snackbar,
+            )
+            return@TesseraPageTransition
+        }
+        val progress = if (duration > 0) playback.positionMs.toFloat() / duration else 0f
+        Scaffold(
+            snackbarHost = { SnackbarHost(snackbar) },
+            topBar = {
+                TopAppBar(
+                    title = {},
+                    navigationIcon = {
+                        IconButton(onClick = onBack) {
+                            Icon(painterResource(DesignR.drawable.ic_arrow_back), contentDescription = stringResource(R.string.back))
                         }
-                    }
-                    IconButton(onClick = { actions.share(listOf(recording)) }) {
-                        Icon(painterResource(DesignR.drawable.ic_share), contentDescription = stringResource(R.string.share))
-                    }
-                    IconButton(onClick = { actions.delete(listOf(recording)) }) {
-                        Icon(painterResource(DesignR.drawable.ic_delete), contentDescription = stringResource(R.string.delete))
-                    }
-                    if (transcript is TranscriptState.Done) {
-                        Box {
-                            IconButton(onClick = { menu = true }) {
-                                Icon(
-                                    painterResource(DesignR.drawable.ic_more_vert),
-                                    contentDescription = stringResource(R.string.more_options),
-                                )
+                    },
+                    actions = {
+                        if (duration > Trim.MIN_MS) {
+                            IconButton(onClick = { trimming = true }) {
+                                Icon(painterResource(DesignR.drawable.ic_content_cut), contentDescription = stringResource(R.string.trim))
                             }
-                            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                                if (!transcript.transcript.isEmpty) {
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.copy_transcript)) },
-                                        onClick = {
-                                            menu = false
-                                            actions.copyTranscript(transcript.transcript)
-                                        },
+                        }
+                        IconButton(onClick = { actions.share(listOf(recording)) }) {
+                            Icon(painterResource(DesignR.drawable.ic_share), contentDescription = stringResource(R.string.share))
+                        }
+                        IconButton(onClick = { actions.delete(listOf(recording)) }) {
+                            Icon(painterResource(DesignR.drawable.ic_delete), contentDescription = stringResource(R.string.delete))
+                        }
+                        if (transcript is TranscriptState.Done) {
+                            Box {
+                                IconButton(onClick = { menu = true }) {
+                                    Icon(
+                                        painterResource(DesignR.drawable.ic_more_vert),
+                                        contentDescription = stringResource(R.string.more_options),
                                     )
+                                }
+                                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                                    if (!transcript.transcript.isEmpty) {
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(R.string.copy_transcript)) },
+                                            onClick = {
+                                                menu = false
+                                                actions.copyTranscript(transcript.transcript)
+                                            },
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(R.string.share_transcript)) },
+                                            onClick = {
+                                                menu = false
+                                                actions.shareTranscript(recording, transcript.transcript)
+                                            },
+                                        )
+                                    }
                                     DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.share_transcript)) },
+                                        text = { Text(stringResource(R.string.transcribe_again)) },
                                         onClick = {
                                             menu = false
-                                            actions.shareTranscript(recording, transcript.transcript)
+                                            actions.transcribe(recording)
                                         },
                                     )
                                 }
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.transcribe_again)) },
-                                    onClick = {
-                                        menu = false
-                                        actions.transcribe(recording)
-                                    },
-                                )
                             }
                         }
-                    }
-                },
-            )
-        },
-    ) { padding ->
-        BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
-            val pane = transcript != TranscriptState.Unavailable
-            // Side by side when there's width to spare (landscape, tablets); stacked on a phone.
-            val sideBySide = pane && maxWidth >= 600.dp && maxWidth > maxHeight
-            val transcriptPane =
-                @Composable { paneModifier: Modifier ->
-                    TranscriptPane(
-                        transcript,
-                        playback.positionMs,
-                        playback.playing,
-                        onTranscribe = { actions.transcribe(recording) },
-                        onStop = { actions.stopTranscribing(recording) },
-                        onOpenSettings = actions::openTranscriptionSettings,
-                        onSeek = controls::seekTo,
-                        modifier = paneModifier,
-                    )
-                }
-            when {
-                sideBySide -> {
-                    Row(Modifier.fillMaxSize()) {
-                        PlayerControls(
-                            recording,
-                            waveform,
-                            playback,
-                            controls,
-                            duration,
-                            progress,
-                            true,
-                            { renaming = true },
-                            Modifier.weight(1f),
+                    },
+                )
+            },
+        ) { padding ->
+            BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
+                val pane = transcript != TranscriptState.Unavailable
+                // Side by side when there's width to spare (landscape, tablets); stacked on a phone.
+                val sideBySide = pane && maxWidth >= 600.dp && maxWidth > maxHeight
+                val transcriptPane =
+                    @Composable { paneModifier: Modifier ->
+                        TranscriptPane(
+                            transcript,
+                            playback.positionMs,
+                            playback.playing,
+                            onTranscribe = { actions.transcribe(recording) },
+                            onStop = { actions.stopTranscribing(recording) },
+                            onOpenSettings = actions::openTranscriptionSettings,
+                            onSeek = controls::seekTo,
+                            modifier = paneModifier,
                         )
-                        transcriptPane(Modifier.weight(1f).fillMaxHeight().padding(end = 16.dp))
                     }
-                }
-
-                // A transcript to read gets the room; the controls take only what they need.
-                pane && transcript is TranscriptState.Done -> {
-                    Column(Modifier.fillMaxSize()) {
-                        PlayerControls(recording, waveform, playback, controls, duration, progress, false, { renaming = true })
-                        transcriptPane(Modifier.weight(1f).padding(horizontal = 12.dp))
+                when {
+                    sideBySide -> {
+                        Row(Modifier.fillMaxSize()) {
+                            PlayerControls(
+                                recording,
+                                waveform,
+                                playback,
+                                controls,
+                                duration,
+                                progress,
+                                true,
+                                { renaming = true },
+                                Modifier.weight(1f),
+                            )
+                            transcriptPane(Modifier.weight(1f).fillMaxHeight().padding(end = 16.dp))
+                        }
                     }
-                }
 
-                else -> {
-                    Column(Modifier.fillMaxSize()) {
-                        PlayerControls(
-                            recording,
-                            waveform,
-                            playback,
-                            controls,
-                            duration,
-                            progress,
-                            true,
-                            { renaming = true },
-                            Modifier.weight(1f),
-                        )
-                        if (pane) transcriptPane(Modifier)
+                    // A transcript to read gets the room; the controls take only what they need.
+                    pane && transcript is TranscriptState.Done -> {
+                        Column(Modifier.fillMaxSize()) {
+                            PlayerControls(recording, waveform, playback, controls, duration, progress, false, { renaming = true })
+                            transcriptPane(Modifier.weight(1f).padding(horizontal = 12.dp))
+                        }
+                    }
+
+                    else -> {
+                        Column(Modifier.fillMaxSize()) {
+                            PlayerControls(
+                                recording,
+                                waveform,
+                                playback,
+                                controls,
+                                duration,
+                                progress,
+                                true,
+                                { renaming = true },
+                                Modifier.weight(1f),
+                            )
+                            if (pane) transcriptPane(Modifier)
+                        }
                     }
                 }
             }
         }
-    }
-    if (renaming) {
-        // The whole name selected, so typing replaces it; the keyboard opens straight away.
-        val text = rememberTextFieldState(recording.title, TextRange(0, recording.title.length))
-        val focus = remember { FocusRequester() }
-        LaunchedEffect(Unit) { focus.requestFocus() }
-        AlertDialog(
-            onDismissRequest = { renaming = false },
-            title = { Text(stringResource(R.string.rename)) },
-            text = {
-                TesseraTextField(
-                    text,
-                    lineLimits = TextFieldLineLimits.SingleLine,
-                    modifier = Modifier.fillMaxWidth().focusRequester(focus),
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    renaming = false
-                    actions.rename(recording, text.text.toString())
-                }) { Text(stringResource(R.string.save)) }
-            },
-            dismissButton = { TextButton(onClick = { renaming = false }) { Text(stringResource(R.string.cancel)) } },
-        )
+        if (renaming) {
+            // The whole name selected, so typing replaces it; the keyboard opens straight away.
+            val text = rememberTextFieldState(recording.title, TextRange(0, recording.title.length))
+            val focus = remember { FocusRequester() }
+            LaunchedEffect(Unit) { focus.requestFocus() }
+            AlertDialog(
+                onDismissRequest = { renaming = false },
+                title = { Text(stringResource(R.string.rename)) },
+                text = {
+                    TesseraTextField(
+                        text,
+                        lineLimits = TextFieldLineLimits.SingleLine,
+                        modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        renaming = false
+                        actions.rename(recording, text.text.toString())
+                    }) { Text(stringResource(R.string.save)) }
+                },
+                dismissButton = { TextButton(onClick = { renaming = false }) { Text(stringResource(R.string.cancel)) } },
+            )
+        }
     }
 }
 

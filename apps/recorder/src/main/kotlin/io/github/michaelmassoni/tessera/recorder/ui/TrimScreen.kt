@@ -68,7 +68,6 @@ internal fun TrimScreen(
     modifier: Modifier = Modifier,
     snackbar: SnackbarHostState = SnackbarHostState(),
 ) {
-    BackHandler(onBack = onClose)
     val duration = playback.durationMs.takeIf { it > 0 } ?: recording.durationMs
     var start by rememberSaveable { mutableLongStateOf(0L) }
     var end by rememberSaveable { mutableLongStateOf(duration) }
