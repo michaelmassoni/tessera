@@ -17,6 +17,8 @@ data class Prefs(
     val hidden: Set<String> = emptySet(),
     /** Today's tiles in order with their sizes; null for the default (docs/health.md, Tiles). */
     val dashboard: List<TileSpec>? = null,
+    /** A notification on Monday morning that opens last week's summary (docs/health.md, Weekly summary). */
+    val weeklySummary: Boolean = true,
 )
 
 /** Everything in Health's own file (docs/health.md, Data): what Health Connect has no type for. */

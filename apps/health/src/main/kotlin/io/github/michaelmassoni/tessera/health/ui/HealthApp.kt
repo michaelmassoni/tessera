@@ -6,6 +6,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -20,6 +21,7 @@ import io.github.michaelmassoni.tessera.health.engine.HealthData
 import io.github.michaelmassoni.tessera.health.engine.Metric
 import io.github.michaelmassoni.tessera.health.engine.Prefs
 import io.github.michaelmassoni.tessera.health.engine.Reading
+import io.github.michaelmassoni.tessera.health.engine.Recaps
 import io.github.michaelmassoni.tessera.health.engine.Series
 import io.github.michaelmassoni.tessera.health.engine.Units
 import io.github.michaelmassoni.tessera.health.engine.WorkoutType
@@ -67,7 +69,7 @@ data class HealthState(
 }
 
 /** What the screens ask for. */
-interface HealthActions {
+interface HealthActions : WorkoutDetailSource {
     /** Asks for Health Connect's permissions, or opens its install page. */
     fun connect()
 
@@ -140,6 +142,8 @@ internal const val HABIT = "habit:"
 internal const val EDIT_HABIT = "edit:"
 internal const val WORKOUT = "workout"
 internal const val STRENGTH = "strength:"
+internal const val SESSION = "session:"
+internal const val RECAP = "recap:"
 
 /**
  * The app: Today, a metric or measurement over time, the habits, a habit and its editor; and the
@@ -156,6 +160,8 @@ fun HealthApp(
     onOpenHabitSeen: () -> Unit = {},
     openWorkout: Boolean = false,
     onOpenWorkoutSeen: () -> Unit = {},
+    openRecap: LocalDate? = null,
+    onOpenRecapSeen: () -> Unit = {},
     initialKey: String = TODAY,
     initialEntry: EntryTarget? = null,
     initialEditing: Boolean = false,
@@ -168,11 +174,19 @@ fun HealthApp(
     var logging by rememberSaveable { mutableStateOf(false) }
     // A habit just saved, shown until the saved data arrives (the store writes off the main thread).
     var justSaved by remember { mutableStateOf<Habit?>(null) }
+    // Bumped after an edit, so an open workout page reads its workout again.
+    var edits by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(openHabit) {
         openHabit?.let {
             key = HABIT + it
             onOpenHabitSeen()
+        }
+    }
+    LaunchedEffect(openRecap) {
+        openRecap?.let {
+            key = RECAP + it.toEpochDay()
+            onOpenRecapSeen()
         }
     }
     LaunchedEffect(openWorkout, state.strength.data.active != null) {
@@ -187,6 +201,7 @@ fun HealthApp(
             when {
                 key.startsWith(EDIT_HABIT) -> HABIT + key.removePrefix(EDIT_HABIT)
                 key.startsWith(HABIT) || key == NEW_HABIT -> HABITS
+                key.startsWith(SESSION) -> SERIES + Metric.Exercise.key
                 else -> TODAY
             }
     }
@@ -221,6 +236,16 @@ fun HealthApp(
                     onConnect = actions::connect,
                     onCountSteps = actions::countSteps,
                     onSettings = actions::openSettings,
+                    onRecap = { key = RECAP + Recaps.lastWeek(state.today).toEpochDay() },
+                )
+            }
+
+            current.startsWith(RECAP) -> {
+                RecapScreen(
+                    state = state,
+                    monday = LocalDate.ofEpochDay(current.removePrefix(RECAP).toLong()),
+                    onWeek = { key = RECAP + it.toEpochDay() },
+                    onBack = ::back,
                 )
             }
 
@@ -232,6 +257,7 @@ fun HealthApp(
                     onAdd = { entry = EntryTarget(it) },
                     onEdit = { k, r -> entry = EntryTarget(k, r) },
                     hourly = actions::hourly,
+                    onOpenWorkout = { key = SESSION + it.id },
                 )
             }
 
@@ -245,6 +271,32 @@ fun HealthApp(
                         key = WORKOUT
                     },
                     initial = current.removePrefix(STRENGTH),
+                )
+            }
+
+            current.startsWith(SESSION) -> {
+                WorkoutDetailScreen(
+                    id = current.removePrefix(SESSION),
+                    unit = state.units.distance,
+                    source = actions,
+                    onBack = ::back,
+                    onEdit = { w ->
+                        entry =
+                            EntryTarget(
+                                Metric.Exercise.key,
+                                Reading(
+                                    id = w.id,
+                                    start = w.start,
+                                    end = w.end,
+                                    offset = w.offset,
+                                    value = w.activeMillis / 3_600_000.0,
+                                    clientId = w.clientId,
+                                    workout = w.type,
+                                    recorded = w.recorded,
+                                ),
+                            )
+                    },
+                    refresh = edits,
                 )
             }
 
@@ -365,6 +417,7 @@ fun HealthApp(
             onSave = {
                 actions.save(it)
                 entry = null
+                edits++
             },
             onSaveCustom = {
                 actions.saveCustom(it)
@@ -373,6 +426,8 @@ fun HealthApp(
             onDelete = { metric, id ->
                 actions.delete(metric, id)
                 entry = null
+                // A deleted workout's page has nothing left to show.
+                if (key.startsWith(SESSION)) back()
             },
             onDeleteCustom = {
                 actions.deleteCustom(it)

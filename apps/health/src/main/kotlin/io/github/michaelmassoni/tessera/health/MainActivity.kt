@@ -16,6 +16,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.core.net.toUri
 import androidx.health.connect.client.PermissionController
+import androidx.health.connect.client.contracts.ExerciseRouteRequestContract
+import androidx.health.connect.client.records.ExerciseRoute
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
@@ -34,10 +36,12 @@ import io.github.michaelmassoni.tessera.health.engine.Habit
 import io.github.michaelmassoni.tessera.health.engine.HealthData
 import io.github.michaelmassoni.tessera.health.engine.Metric
 import io.github.michaelmassoni.tessera.health.engine.Prefs
+import io.github.michaelmassoni.tessera.health.engine.RoutePoint
 import io.github.michaelmassoni.tessera.health.engine.Routes
 import io.github.michaelmassoni.tessera.health.engine.Series
 import io.github.michaelmassoni.tessera.health.engine.StepsSeen
 import io.github.michaelmassoni.tessera.health.engine.Units
+import io.github.michaelmassoni.tessera.health.engine.WorkoutDetail
 import io.github.michaelmassoni.tessera.health.engine.WorkoutType
 import io.github.michaelmassoni.tessera.health.engine.strength.ActiveSession
 import io.github.michaelmassoni.tessera.health.engine.strength.Routine
@@ -45,6 +49,7 @@ import io.github.michaelmassoni.tessera.health.engine.strength.Session
 import io.github.michaelmassoni.tessera.health.engine.strength.StrengthData
 import io.github.michaelmassoni.tessera.health.engine.tracksRoute
 import io.github.michaelmassoni.tessera.health.reminders.HabitReminders
+import io.github.michaelmassoni.tessera.health.reminders.WeeklySummary
 import io.github.michaelmassoni.tessera.health.ui.ConnectState
 import io.github.michaelmassoni.tessera.health.ui.HealthActions
 import io.github.michaelmassoni.tessera.health.ui.HealthApp
@@ -56,6 +61,7 @@ import io.github.michaelmassoni.tessera.health.ui.strength.StrengthState
 import io.github.michaelmassoni.tessera.health.widget.HealthWidget
 import io.github.michaelmassoni.tessera.health.workout.RouteRecorder
 import io.github.michaelmassoni.tessera.health.workout.TrackService
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -72,6 +78,9 @@ class MainActivity : ComponentActivity() {
     private var othersWriteSteps by mutableStateOf(true)
     private var today by mutableStateOf(LocalDate.now())
     private var openHabit by mutableStateOf<String?>(null)
+
+    /** A week's summary to open (from Monday's notification), as its Monday's epoch day. */
+    private var openRecap by mutableStateOf<Long?>(null)
     private var openWorkout by mutableStateOf(false)
 
     private val askHealthConnect =
@@ -87,6 +96,13 @@ class MainActivity : ComponentActivity() {
         }
 
     private val askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+
+    // A workout's page: another app's route, and heart rate (docs/health.md, Workout page).
+    private var routeAnswer: CompletableDeferred<ExerciseRoute?>? = null
+    private val askRoute = registerForActivityResult(ExerciseRouteRequestContract()) { routeAnswer?.complete(it) }
+    private var heartAnswer: CompletableDeferred<Set<String>>? = null
+    private val askHeartRate =
+        registerForActivityResult(PermissionController.createRequestPermissionResultContract()) { heartAnswer?.complete(it) }
 
     /** Whether a walk, run, ride or hike can record its route; checked on resume and after asking. */
     private var routeAccess by mutableStateOf(RouteAccess.Recording)
@@ -104,6 +120,8 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch(Dispatchers.IO) { healthStore.load() }
         lifecycleScope.launch(Dispatchers.IO) { strengthStore.load() }
         if (savedInstanceState == null) handle(intent)
+        // Monday's summary: set on every start, so a new install or an update has its alarm.
+        lifecycleScope.launch(Dispatchers.IO) { WeeklySummary.schedule(this@MainActivity) }
         // A new day while Health is open: Today moves on at midnight, not only when reopened.
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
@@ -157,6 +175,8 @@ class MainActivity : ComponentActivity() {
                     snackbar = snackbar,
                     openHabit = openHabit,
                     onOpenHabitSeen = { openHabit = null },
+                    openRecap = openRecap?.let(LocalDate::ofEpochDay),
+                    onOpenRecapSeen = { openRecap = null },
                     openWorkout = openWorkout,
                     onOpenWorkoutSeen = { openWorkout = false },
                 )
@@ -181,6 +201,7 @@ class MainActivity : ComponentActivity() {
 
     private fun handle(intent: Intent?) {
         intent?.getStringExtra(EXTRA_HABIT)?.let { openHabit = it }
+        intent?.getLongExtra(EXTRA_RECAP, -1)?.takeIf { it >= 0 }?.let { openRecap = it }
         if (intent?.getBooleanExtra(EXTRA_OPEN_WORKOUT, false) == true) {
             intent.removeExtra(EXTRA_OPEN_WORKOUT)
             openWorkout = true
@@ -461,6 +482,22 @@ class MainActivity : ComponentActivity() {
             metric: Metric,
             date: LocalDate,
         ): Map<Int, Double> = withContext(Dispatchers.IO) { connect.hourly(metric, date) }
+
+        override suspend fun workout(id: String): WorkoutDetail? = withContext(Dispatchers.IO) { connect.workoutDetail(id) }
+
+        override suspend fun routeConsent(id: String): List<RoutePoint>? {
+            val answer = CompletableDeferred<ExerciseRoute?>()
+            routeAnswer = answer
+            askRoute.launch(id)
+            return answer.await()?.let(Connect::routePoints)
+        }
+
+        override suspend fun allowHeartRate(): Boolean {
+            val answer = CompletableDeferred<Set<String>>()
+            heartAnswer = answer
+            askHeartRate.launch(setOf(Connect.READ_HEART_RATE))
+            return Connect.READ_HEART_RATE in answer.await()
+        }
     }
 
     /**
@@ -573,6 +610,7 @@ class MainActivity : ComponentActivity() {
     companion object {
         /** From a habit reminder: the habit to open. */
         const val EXTRA_HABIT = "io.github.michaelmassoni.tessera.health.HABIT"
+        const val EXTRA_RECAP = "io.github.michaelmassoni.tessera.health.RECAP"
 
         /** From the live workout notification: open the workout in progress. */
         const val EXTRA_OPEN_WORKOUT = "io.github.michaelmassoni.tessera.health.OPEN_WORKOUT"

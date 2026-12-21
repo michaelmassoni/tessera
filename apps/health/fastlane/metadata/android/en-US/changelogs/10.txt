@@ -1,0 +1,1 @@
+A page for each workout: its map, distance, pace, climb, splits and a watch's heart rate. Your week: a Monday summary of steps, sleep, exercise and habits against the week before. Weekly habits show the week (1 of 3 days), once-a-day habits get a single tick, and the history is a full-width graph with months and days.

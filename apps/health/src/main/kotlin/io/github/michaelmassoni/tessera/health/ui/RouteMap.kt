@@ -44,6 +44,7 @@ import io.github.michaelmassoni.tessera.health.engine.RoutePoint
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.geometry.LatLngBounds
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
@@ -54,13 +55,15 @@ import kotlin.math.roundToInt
 /**
  * The workout's map (docs/health.md, Routes): OpenStreetMap through OpenFreeMap's vector tiles,
  * drawn by MapLibre in the theme's colours, with the route in the primary colour and a dot where you
- * are. It follows the dot until you move the map; then a button brings it back.
+ * are. It follows the dot until you move the map; then a button brings it back. With [fit] (a past
+ * workout) it shows the whole route instead, and the button fits it again.
  */
 @Composable
 internal fun RouteMap(
     segments: List<List<RoutePoint>>,
     here: RoutePoint?,
     modifier: Modifier = Modifier,
+    fit: Boolean = false,
 ) {
     val description = stringResource(R.string.route_map_description)
     Box(modifier.semantics { contentDescription = description }) {
@@ -69,7 +72,7 @@ internal fun RouteMap(
             // Previews and screenshot tests (Robolectric) can't load MapLibre's native code: the route alone.
             RouteSketch(segments, here, Modifier.fillMaxSize())
         } else {
-            LiveMap(segments, here, following, onMoved = { following = false }, Modifier.fillMaxSize())
+            LiveMap(segments, here, following, fit, onMoved = { following = false }, Modifier.fillMaxSize())
         }
         Surface(
             color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.85f),
@@ -83,7 +86,7 @@ internal fun RouteMap(
                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
             )
         }
-        if (!following && here != null) {
+        if (!following && (here != null || fit)) {
             FilledTonalIconButton(
                 onClick = { following = true },
                 modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp),
@@ -99,6 +102,7 @@ private fun LiveMap(
     segments: List<List<RoutePoint>>,
     here: RoutePoint?,
     following: Boolean,
+    fit: Boolean,
     onMoved: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -155,6 +159,24 @@ private fun LiveMap(
     }
     LaunchedEffect(map, here, following) {
         val m = map ?: return@LaunchedEffect
+        if (fit) {
+            if (!following) return@LaunchedEffect
+            val points = segments.flatten()
+            if (points.isEmpty()) return@LaunchedEffect
+            // Bounds need the map's size: wait for its first layout.
+            while (mapView.width == 0 || mapView.height == 0) kotlinx.coroutines.delay(16)
+            val update =
+                if (points.size == 1) {
+                    CameraUpdateFactory.newLatLngZoom(LatLng(points[0].latitude, points[0].longitude), ZOOM)
+                } else {
+                    val bounds = LatLngBounds.Builder().includes(points.map { LatLng(it.latitude, it.longitude) }).build()
+                    val pad = (FIT_PADDING_DP * mapView.resources.displayMetrics.density).toInt()
+                    CameraUpdateFactory.newLatLngBounds(bounds, pad)
+                }
+            if (placed) m.easeCamera(update, EASE_MS) else m.moveCamera(update)
+            placed = true
+            return@LaunchedEffect
+        }
         val at = here ?: segments.lastOrNull()?.lastOrNull() ?: return@LaunchedEffect
         val target = LatLng(at.latitude, at.longitude)
         if (!placed) {
@@ -217,6 +239,9 @@ private const val ROUTE = "route"
 private const val HERE = "here"
 private const val ZOOM = 16.0
 private const val EASE_MS = 600
+
+/** Room around a whole route, so its ends aren't under the attribution or the button. */
+private const val FIT_PADDING_DP = 48
 
 internal fun routeGeoJson(segments: List<List<RoutePoint>>): String =
     segments.filter { it.size > 1 }.joinToString(",", """{"type":"MultiLineString","coordinates":[""", "]}") { s ->

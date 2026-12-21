@@ -205,6 +205,41 @@ follows Google Health's, a map on top and three figures below it.
   Before the first fix: "Finding your location…".
 - Wide screens put the map beside the figures and buttons.
 
+### Workout page
+
+Tapping a workout on the Exercise page opens its own page, whichever app recorded it:
+
+- The day, the times, and where it came from (Recorded in Health, Entered in Health, or "From
+  Strava").
+- **The map** of its route, fitted to the whole route (drag and zoom; the button fits it again).
+  Health's own routes show at once. Another app's route needs Health Connect's consent for that
+  session: "Its route was recorded by another app" with **Show route**, which asks.
+- **Figures**, those it has: Duration (moving, less pauses), Distance, Pace or Speed, **Climb**
+  (metres or feet up, from the route's altitude: a climb counts once it is 3 m above its last low,
+  so GPS wobble isn't), Calories (Health Connect's active calories over the session), and **Avg and
+  Max heart rate**.
+- **Heart rate**: a watch's readings during the workout, through Health Connect, as a line from
+  lowest to highest. Without permission to read heart rate the page offers **Show heart rate**,
+  which asks for just that.
+- **Splits**: each kilometre or mile with its pace and a bar as long as it was quick against the
+  quickest; time between segments (pauses, lost signal) isn't counted, and a last part under a
+  tenth isn't listed.
+- **Edit** (Health's own workouts) opens the sheet as before; deleting from it closes the page.
+
+### Weekly summary
+
+**Your week**: last Monday-to-Sunday week against the week before, opened from the card at the foot
+of Today or from Monday's notification. Arrows step back through earlier weeks. Cards, those with
+data: Steps a day (and days the goal was met), Sleep a night, Exercise in all (and how many
+workouts), Distance, Resting heart rate and Weight (the week's last against the last before it),
+each with "12% more than the week before" (or 20 min, 2 bpm, 0.3 kg), or "About the same" within a
+little; then each habit's days done of the days it asked for (a weekly habit: its target). Wide
+screens put the cards in columns.
+
+**The notification**: Monday at 9 (an inexact alarm, set again after a restart, a time change and
+an update), "Your week in Health", opening that week. **Settings > Notifications > Weekly summary**
+turns it off.
+
 ### Strength workouts
 
 Added 2026-12-20 at the maintainer's request, after Hevy (the gym log the maintainer uses). Only its
@@ -367,6 +402,21 @@ in 0.1: Weather's charts (temperature curves, rain bars by hour) share no code w
 
 ## Habits
 
+- **Once a day or a number a day.** A habit done once a day (the target is 1) is a tick: on its page
+  a single check button, which a second tap takes back. A number a day ("8 glasses of water") is a
+  counter, − and +, and a day is done at the target; a day part done shows faded in the history.
+- **Weekly habits ("3 days a week") count days, not check-ins**: two check-ins on one day are one
+  day. Their page shows **This week**: "1 of 3 days done" (or "Done for this week") and Monday to
+  Sunday with the days done filled and today ringed, never "Not done today". Today's chip and the
+  widget read "Go gym 1/3", and once the week's target is met the habit leaves Today until Monday.
+  The third figure is **Last 4 weeks**, weeks that met the target ("2 of 4 met"); this week counts
+  once it has met it. Daily habits keep **Last 30 days**, the share of scheduled days done.
+- **History** is a contribution graph across the page's width (as many weeks as fit, up to a year):
+  a column per week, Monday at the top, months along the top and Mon, Wed and Fri down the side.
+  Done days are filled; missed days, and every day not done for a weekly habit, are a stronger grey
+  that shows on light and dark; days that aren't the habit's, or before it was added, are fainter;
+  days to come are blank. Today is ringed until done. A weekly habit gets a bar under each week
+  that met its target.
 - A **check-in** is a date, a count and an optional note. A habit with a target of 3 a day is done
   for the day at 3.
 - A **streak** counts scheduled days in a row that were done; days the schedule skips don't break it.
@@ -420,7 +470,7 @@ them itself (Settings > Data sources > Health Connect).
   missing. Without it the widget shows the last total the app read.
 - `ACTIVITY_RECOGNITION`, for the phone's step counter, asked when **Count steps on this phone** is
   turned on.
-- `POST_NOTIFICATIONS`, for habit reminders, the live workout notification and the rest timer, asked when the first reminder is set or the first
+- `POST_NOTIFICATIONS`, for habit reminders, the weekly summary, the live workout notification and the rest timer, asked when the first reminder is set or the first
   strength workout starts.
 - `FOREGROUND_SERVICE`: the rest timer's short service (type `shortService`, which needs no other
   permission), only during a rest (Strength workouts).
@@ -428,6 +478,8 @@ them itself (Settings > Data sources > Health Connect).
 - `ACCESS_FINE_LOCATION` (with `ACCESS_COARSE_LOCATION`, which Android asks alongside it) and
   `FOREGROUND_SERVICE_LOCATION`, only to map a walk, run, ride or hike (Routes): asked when one
   starts, used only while it runs, never in the background otherwise. No background location.
+- Health Connect's `READ_HEART_RATE`, for a workout's heart rate (Workout page): asked with the
+  others, and from the workout page's **Show heart rate**.
 - Health Connect's `WRITE_DISTANCE` and `WRITE_EXERCISE_ROUTE`, so an outdoor workout's distance
   and route are saved with it. Asked with the others, and when an outdoor workout starts without them.
 - **`INTERNET`, only for the workout map's tiles** (OpenFreeMap, Routes). Nothing else in Health
@@ -484,7 +536,10 @@ them itself (Settings > Data sources > Health Connect).
 Unit tests: streaks, best streak, completion and the grid for each schedule (including skipped days,
 week-based habits, schedule changes, automatic goals); step counter deltas across restarts; daily
 grouping by time zone and sleep crossing midnight; chart buckets and the usual; unit conversions;
-the CSV export. Strength: the Previous column, each record type (warm-ups left out, a record beaten twice in one
+the week's figures for a weekly habit (days, not check-ins; Last 4 weeks; off Today once met); a
+workout's splits (kilometres and miles, pauses left out, a short last part), climb (wobble ignored)
+and heart rate; the weekly summary (averages over days with data, the week before, weight against
+the last before, habits by schedule, Monday 9 o'clock); the CSV export. Strength: the Previous column, each record type (warm-ups left out, a record beaten twice in one
 workout), Epley 1RM, volume, routine updates, unit round trips, the Hevy import (the maintainer's export
 kept out of git, plus written samples) and the workout file round trip. Routes: great-circle distance, the jitter, accuracy and
 jump filters (and a repeated jump starting a new line), pauses splitting the line and leaving out

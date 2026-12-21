@@ -153,7 +153,12 @@ class HealthWidget : GlanceAppWidget() {
         context: Context,
         habit: WidgetHabit,
     ) {
-        val label = if (habit.target > 1) context.getString(R.string.habit_count, habit.name, habit.count, habit.target) else habit.name
+        val label =
+            when {
+                habit.target > 1 -> context.getString(R.string.habit_count, habit.name, habit.count, habit.target)
+                habit.week != null -> context.getString(R.string.habit_count, habit.name, habit.week.first, habit.week.second)
+                else -> habit.name
+            }
         val state = context.getString(if (habit.done) R.string.done_today else R.string.not_done_today)
         // The checkbox's own text, so the whole row is one touch target.
         CheckBox(

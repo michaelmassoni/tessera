@@ -323,7 +323,7 @@ private fun RouteStats(
 
 /** A label over a large value; TalkBack reads them together. Null is "–", read as "Not yet". */
 @Composable
-private fun Stat(
+internal fun Stat(
     label: String,
     value: String?,
     modifier: Modifier = Modifier,

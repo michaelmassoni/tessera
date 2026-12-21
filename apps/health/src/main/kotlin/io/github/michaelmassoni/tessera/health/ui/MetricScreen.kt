@@ -1,7 +1,5 @@
 package io.github.michaelmassoni.tessera.health.ui
 
-import android.content.pm.PackageManager
-import android.os.Build
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -82,6 +80,7 @@ internal fun MetricScreen(
     onEdit: (String, Reading) -> Unit,
     hourly: suspend (Metric, java.time.LocalDate) -> Map<Int, Double>,
     modifier: Modifier = Modifier,
+    onOpenWorkout: ((Reading) -> Unit)? = null,
     initialSpan: Span? = null,
 ) {
     val metric = metricOf(key)
@@ -408,7 +407,15 @@ internal fun MetricScreen(
                                     ""
                                 }
                             },
-                        onClick = if (r.ours) ({ onEdit(key, r) }) else null,
+                        onClick =
+                            when {
+                                // A workout has a page of its own, whoever wrote it; it is edited from there.
+                                metric == Metric.Exercise && onOpenWorkout != null -> ({ onOpenWorkout(r) })
+
+                                r.ours -> ({ onEdit(key, r) })
+
+                                else -> null
+                            },
                         icon =
                             if (metric ==
                                 Metric.Exercise
@@ -561,19 +568,7 @@ private fun RecordItem(
             }
 
             else -> {
-                remember(reading.source) {
-                    runCatching {
-                        val pm = context.packageManager
-                        val info =
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                pm.getApplicationInfo(reading.source, PackageManager.ApplicationInfoFlags.of(0))
-                            } else {
-                                @Suppress("DEPRECATION")
-                                pm.getApplicationInfo(reading.source, 0)
-                            }
-                        pm.getApplicationLabel(info).toString()
-                    }.getOrDefault(reading.source)
-                }
+                remember(reading.source) { appLabel(context, reading.source) }
             }
         }
     val offset = ZoneOffset.ofTotalSeconds(reading.offset)

@@ -25,6 +25,17 @@
     <string name="habit_count">%1$s %2$d/%3$d</string>
     <string name="done_today">Done today</string>
     <string name="not_done_today">Not done today</string>
+    <string name="not_due_today">Not one of its days</string>
+    <plurals name="week_progress">
+        <item quantity="one">%1$d of %2$d day done</item>
+        <item quantity="other">%1$d of %2$d days done</item>
+    </plurals>
+    <string name="week_met">Done for this week</string>
+    <string name="last_4_weeks">Last 4 weeks</string>
+    <plurals name="weeks_met">
+        <item quantity="one">%1$d of %2$d met</item>
+        <item quantity="other">%1$d of %2$d met</item>
+    </plurals>
     <string name="no_data">No data</string>
     <string name="of_goal">of %1$s</string>
     <string name="above_usual">Above your usual</string>
@@ -491,6 +502,28 @@
     <string name="route_pace_mi">Pace (/mi)</string>
     <string name="route_speed_km">Speed (km/h)</string>
     <string name="route_speed_mi">Speed (mph)</string>
+    <string name="workout_unreadable">This workout can\'t be read from Health Connect.</string>
+    <string name="workout_route_other_app">Its route was recorded by another app. Health Connect asks before showing it here.</string>
+    <string name="workout_show_route">Show route</string>
+    <string name="workout_heart_rate">Heart rate</string>
+    <string name="workout_heart_rate_ask">A watch\'s heart rate during the workout can be shown here, through Health Connect.</string>
+    <string name="workout_show_heart_rate">Show heart rate</string>
+    <string name="workout_splits_km">Splits (km)</string>
+    <string name="workout_splits_mi">Splits (mi)</string>
+    <string name="workout_times">%1$s – %2$s</string>
+    <string name="workout_from">From %1$s</string>
+    <string name="workout_climb_m">Climb (m)</string>
+    <string name="workout_climb_ft">Climb (ft)</string>
+    <string name="workout_calories">Calories</string>
+    <string name="workout_heart_average">Avg heart rate</string>
+    <string name="workout_heart_max">Max heart rate</string>
+    <plurals name="workout_heart_range">
+        <item quantity="one">Heart rate from %1$d to %2$d beat a minute</item>
+        <item quantity="other">Heart rate from %1$d to %2$d beats a minute</item>
+    </plurals>
+    <string name="workout_per_km">a kilometre</string>
+    <string name="workout_per_mi">a mile</string>
+    <string name="workout_split_description">%1$s: %2$s %3$s</string>
     <string name="route_no_value">–</string>
     <string name="route_no_value_description">Not yet</string>
     <string name="route_map_description">Map of your route</string>
@@ -527,4 +560,32 @@
     <string name="remove_from_superset">Remove from superset</string>
     <string name="superset_title">Superset</string>
     <string name="superset_with">Superset %1$s with…</string>
+    <!-- Weekly summary (docs/health.md, Weekly summary) -->
+    <string name="recap_title">Your week</string>
+    <string name="previous_week">Previous week</string>
+    <string name="next_week">Next week</string>
+    <string name="recap_empty">Nothing was recorded this week.</string>
+    <string name="recap_a_day">%1$s a day</string>
+    <string name="recap_a_night">%1$s a night</string>
+    <plurals name="recap_goal_days">
+        <item quantity="one">Goal met on %1$d day</item>
+        <item quantity="other">Goal met on %1$d days</item>
+    </plurals>
+    <plurals name="recap_sessions">
+        <item quantity="one">%1$d workout</item>
+        <item quantity="other">%1$d workouts</item>
+    </plurals>
+    <string name="recap_same">About the same as the week before</string>
+    <string name="recap_more">%1$s more than the week before</string>
+    <string name="recap_less">%1$s less than the week before</string>
+    <string name="recap_habit_days">%1$d of %2$d</string>
+    <string name="recap_card_text">%1$s: steps, sleep, exercise and habits</string>
+    <string name="channel_recap">Weekly summary</string>
+    <string name="channel_recap_description">On Monday morning, a look back at last week</string>
+    <string name="recap_notification_title">Your week in Health</string>
+    <string name="settings_notifications">Notifications</string>
+    <string name="settings_weekly_summary">Weekly summary</string>
+    <string name="settings_weekly_summary_summary">On Monday morning, a look back at last week</string>
+    <string name="settings_weekly_summary_on">Weekly summary on Monday mornings</string>
+    <string name="settings_weekly_summary_off">No weekly summary</string>
 </resources>
