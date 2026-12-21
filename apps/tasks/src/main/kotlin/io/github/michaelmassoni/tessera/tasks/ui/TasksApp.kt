@@ -64,6 +64,7 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import io.github.michaelmassoni.tessera.core.design.TesseraPageTransition
 import io.github.michaelmassoni.tessera.core.design.TesseraTextField
 import io.github.michaelmassoni.tessera.tasks.R
 import io.github.michaelmassoni.tessera.tasks.data.TaskData
@@ -168,7 +169,6 @@ fun TasksApp(
     // A task deleted in the editor: the list offers Undo.
     var deleted by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(openTask) { if (openTask != null) editing = openTask }
-    BackHandler(editing != null) { editing = null }
     val open = editing?.takeIf { state.data.task(it)?.deleted == false }
     // The list (and a parent under its subtask) keeps its scroll position while a task is open over
     // it; a closed task's is dropped.
@@ -176,15 +176,11 @@ fun TasksApp(
     val pages = remember(saveable) { PageStack(saveable::removeState) }
     val stack = taskPages(open) { state.data.task(it)?.parentId }
     SideEffect { pages.show(stack) }
-    AnimatedContent(
+    TesseraPageTransition(
         targetState = open,
-        transitionSpec = {
-            if (targetState != null) {
-                (slideInHorizontally(tween(300)) { it / 5 } + fadeIn(tween(300))) togetherWith fadeOut(tween(150))
-            } else {
-                fadeIn(tween(250)) togetherWith (slideOutHorizontally(tween(250)) { it / 5 } + fadeOut(tween(200)))
-            }
-        },
+        // The list, then each task one deeper than the parent it was opened from.
+        depth = { id -> taskPages(id) { state.data.task(it)?.parentId }.size },
+        onBack = if (open != null) ({ editing = null }) else null,
         label = "tasks",
         contentKey = ::taskPageKey,
         modifier = modifier,

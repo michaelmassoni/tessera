@@ -1,0 +1,1 @@
+Places and a day's details slide in and out, and the back gesture previews going back.

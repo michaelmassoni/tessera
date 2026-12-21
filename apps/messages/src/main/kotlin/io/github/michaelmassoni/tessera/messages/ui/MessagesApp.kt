@@ -19,6 +19,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import io.github.michaelmassoni.tessera.core.design.TesseraPageTransition
 import io.github.michaelmassoni.tessera.messages.engine.Attachment
 import io.github.michaelmassoni.tessera.messages.engine.Conversation
 import io.github.michaelmassoni.tessera.messages.engine.Message
@@ -152,6 +153,13 @@ interface MessagesActions {
 
 private val Wide = 840.dp
 
+// What the phone layout shows: the list, a conversation (and which of its pages) or a new message.
+private data class Shown(
+    val open: OpenThread?,
+    val composing: Boolean,
+    val page: ThreadPage,
+)
+
 @Composable
 fun MessagesApp(
     state: MessagesState,
@@ -179,7 +187,7 @@ fun MessagesApp(
         val list: @Composable (
             Modifier,
         ) -> Unit = { m -> ConversationList(state, open?.threadId, actions, onNew = { actions.compose() }, modifier = m) }
-        val detail: @Composable (Modifier) -> Unit = { m ->
+        val detail: @Composable (Modifier, OpenThread?, Boolean, ThreadPage) -> Unit = { m, open, composing, page ->
             when {
                 open != null && page == ThreadPage.Media -> {
                     ConversationMedia(open, actions, onBack = { threadPage = ThreadPage.Details }, modifier = m)
@@ -226,12 +234,33 @@ fun MessagesApp(
             // Both panes sit on the same tinted background, each with its own rounded sheet.
             Row(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainer)) {
                 list(Modifier.width(400.dp).fillMaxHeight())
-                detail(Modifier.weight(1f).fillMaxHeight())
+                detail(Modifier.weight(1f).fillMaxHeight(), open, composing, page)
             }
-        } else if (open != null || composing) {
-            saveable.SaveableStateProvider(stack.last()) { detail(Modifier.fillMaxSize()) }
         } else {
-            saveable.SaveableStateProvider(LIST_PAGE) { list(Modifier.fillMaxSize()) }
+            // Each page keeps what it was shown with, so a conversation sliding away still shows itself.
+            TesseraPageTransition(
+                Shown(open, composing, page),
+                depth = { messagePages(it.open?.addresses, it.composing, it.page).size },
+                // Over the BackHandlers above, which still step back beside the list on a wide screen.
+                onBack =
+                    when {
+                        page != ThreadPage.Conversation -> ({ threadPage = ThreadPage.entries[page.ordinal - 1] })
+                        open != null -> actions::close
+                        composing -> actions::cancelCompose
+                        else -> null
+                    },
+                contentKey = { messagePages(it.open?.addresses, it.composing, it.page).last() },
+                label = "page",
+            ) { s ->
+                val key = messagePages(s.open?.addresses, s.composing, s.page).last()
+                saveable.SaveableStateProvider(key) {
+                    if (s.open != null || s.composing) {
+                        detail(Modifier.fillMaxSize(), s.open, s.composing, s.page)
+                    } else {
+                        list(Modifier.fillMaxSize())
+                    }
+                }
+            }
         }
     }
 }

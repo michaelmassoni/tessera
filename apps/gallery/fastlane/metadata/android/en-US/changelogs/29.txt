@@ -1,0 +1,1 @@
+Albums slide in, tabs fade between each other, and the back gesture previews going back.

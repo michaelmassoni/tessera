@@ -85,6 +85,7 @@ import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
 import io.github.michaelmassoni.tessera.core.cast.CastButton
 import io.github.michaelmassoni.tessera.core.cast.castingTo
+import io.github.michaelmassoni.tessera.core.design.TesseraPageTransition
 import io.github.michaelmassoni.tessera.core.design.TesseraSearchBar
 import io.github.michaelmassoni.tessera.core.design.TesseraSearchTopBar
 import io.github.michaelmassoni.tessera.core.design.keyboardVisible
@@ -358,17 +359,6 @@ fun MusicApp(
         PageKeys.closed(screen.keys, to.keys).forEach(saveable::removeState)
         screen = to
     }
-    // How far a predictive back gesture has gone on a page, 0 to 1.
-    var backProgress by remember { mutableFloatStateOf(0f) }
-    PredictiveBackHandler(enabled = screen.stack.isNotEmpty()) { events ->
-        try {
-            events.collect { backProgress = it.progress }
-            navigate(screen.copy(stack = screen.stack.dropLast(1)))
-        } finally {
-            backProgress = 0f
-        }
-    }
-
     // Genres, worked out once per library load.
     val genres = remember(library.songs) { Groups.genres(library.songs) }
 
@@ -483,135 +473,109 @@ fun MusicApp(
             },
         ) {
             Column(Modifier.fillMaxSize()) {
-                SharedTransitionLayout(Modifier.weight(1f)) {
-                    AnimatedContent(
-                        targetState = screen,
-                        // The same key as the saved state, so a page is never composed twice during a transition.
-                        contentKey = { it.keys.last() },
-                        transitionSpec = {
-                            val deeper = targetState.stack.size > initialState.stack.size
-                            val shallower = targetState.stack.size < initialState.stack.size
-                            when {
-                                // Opening a page: it slides in a little from the end and fades in.
-                                deeper -> {
-                                    (slideInHorizontally(tween(300)) { it / 5 } + fadeIn(tween(300))) togetherWith fadeOut(tween(150))
-                                }
-
-                                // Back: the page slides away and the one under it fades back.
-                                shallower -> {
-                                    fadeIn(tween(250)) togetherWith (slideOutHorizontally(tween(250)) { it / 5 } + fadeOut(tween(200)))
-                                }
-
-                                // Another tab: a quick cross-fade.
-                                else -> {
-                                    fadeIn(tween(220, delayMillis = 60)) togetherWith fadeOut(tween(90))
-                                }
-                            }
-                        },
-                        label = "library",
-                        modifier =
-                            Modifier.fillMaxSize().graphicsLayer {
-                                // Predictive back: the page shrinks and moves with the gesture.
-                                val p = backProgress
-                                scaleX = 1f - 0.08f * p
-                                scaleY = 1f - 0.08f * p
-                                translationX = p * 32.dp.toPx()
-                            },
-                    ) { s ->
-                        CompositionLocalProvider(LocalSharedScope provides this@SharedTransitionLayout, LocalPageScope provides this) {
-                            saveable.SaveableStateProvider(s.keys.last()) {
-                                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
-                                    when (val p = s.stack.lastOrNull()) {
-                                        is Page.AlbumPage -> {
-                                            library.albums.firstOrNull { it.id == p.id }?.let {
-                                                AlbumScreen(
-                                                    it,
-                                                    library.playlists,
-                                                    libraryActions,
-                                                    openArtist,
-                                                    back,
-                                                    playingId = playback.songId,
-                                                    playing = playback.isPlaying,
-                                                )
-                                            }
-                                        }
-
-                                        is Page.ArtistPage -> {
-                                            (library.albumArtists + library.artists).firstOrNull { it.id == p.id }?.let {
-                                                ArtistScreen(
-                                                    it,
-                                                    library.playlists,
-                                                    libraryActions,
-                                                    openAlbum,
-                                                    back,
-                                                    playingId = playback.songId,
-                                                    playing = playback.isPlaying,
-                                                )
-                                            }
-                                        }
-
-                                        is Page.PlaylistPage -> {
-                                            val likedName = stringResource(R.string.liked_songs)
-                                            val liked =
-                                                remember(
-                                                    library.songs,
-                                                    library.likes,
-                                                    library.fromServer,
-                                                    likedName,
-                                                ) { library.likedPlaylist(likedName) }
-                                            (listOfNotNull(liked) + library.playlists).firstOrNull { it.id == p.id }?.let { playlist ->
-                                                PlaylistScreen(
-                                                    playlist,
-                                                    Playlists.songs(playlist, library.byId),
-                                                    library.playlists,
-                                                    libraryActions,
-                                                    back,
-                                                    onAlbum = openAlbum,
-                                                    onArtist = openArtist,
-                                                    playingId = playback.songId,
-                                                    playing = playback.isPlaying,
-                                                )
-                                            }
-                                        }
-
-                                        is Page.GenresPage -> {
-                                            GenresScreen(
-                                                genres,
-                                                { open(Page.GenrePage(it)) },
-                                                back,
-                                            )
-                                        }
-
-                                        is Page.GenrePage -> {
-                                            genres.firstOrNull { it.id == p.id }?.let {
-                                                GenreScreen(
-                                                    it,
-                                                    library.playlists,
-                                                    libraryActions,
-                                                    back,
-                                                    onAlbum = openAlbum,
-                                                    onArtist = openArtist,
-                                                    playingId = playback.songId,
-                                                    playing = playback.isPlaying,
-                                                )
-                                            }
-                                        }
-
-                                        null -> {
-                                            LibraryScreen(
-                                                Tab.entries[s.tab],
-                                                library,
-                                                view,
-                                                libraryActions,
-                                                openAlbum,
-                                                openArtist,
-                                                { open(Page.PlaylistPage(it)) },
-                                                { open(Page.GenresPage) },
-                                                playingId = playback.songId,
-                                                playing = playback.isPlaying,
-                                            )
-                                        }
+                TesseraPageTransition(
+                    targetState = screen,
+                    // A tab is the top level; each page opened from it goes one deeper.
+                    depth = { it.stack.size },
+                    modifier = Modifier.weight(1f),
+                    // Another tab from the bar fades through, even from a page deep in the last one.
+                    across = { from, to -> from.tab != to.tab },
+                    onBack = if (screen.stack.isNotEmpty()) back else null,
+                    // The same key as the saved state, so a page is never composed twice during a transition.
+                    contentKey = { it.keys.last() },
+                    label = "library",
+                ) { s ->
+                    saveable.SaveableStateProvider(s.keys.last()) {
+                        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+                            when (val p = s.stack.lastOrNull()) {
+                                is Page.AlbumPage -> {
+                                    library.albums.firstOrNull { it.id == p.id }?.let {
+                                        AlbumScreen(
+                                            it,
+                                            library.playlists,
+                                            libraryActions,
+                                            openArtist,
+                                            back,
+                                            playingId = playback.songId,
+                                            playing = playback.isPlaying,
+                                        )
                                     }
+                                }
+
+                                is Page.ArtistPage -> {
+                                    (library.albumArtists + library.artists).firstOrNull { it.id == p.id }?.let {
+                                        ArtistScreen(
+                                            it,
+                                            library.playlists,
+                                            libraryActions,
+                                            openAlbum,
+                                            back,
+                                            playingId = playback.songId,
+                                            playing = playback.isPlaying,
+                                        )
+                                    }
+                                }
+
+                                is Page.PlaylistPage -> {
+                                    val likedName = stringResource(R.string.liked_songs)
+                                    val liked =
+                                        remember(
+                                            library.songs,
+                                            library.likes,
+                                            library.fromServer,
+                                            likedName,
+                                        ) { library.likedPlaylist(likedName) }
+                                    (listOfNotNull(liked) + library.playlists).firstOrNull { it.id == p.id }?.let { playlist ->
+                                        PlaylistScreen(
+                                            playlist,
+                                            Playlists.songs(playlist, library.byId),
+                                            library.playlists,
+                                            libraryActions,
+                                            back,
+                                            onAlbum = openAlbum,
+                                            onArtist = openArtist,
+                                            playingId = playback.songId,
+                                            playing = playback.isPlaying,
+                                        )
+                                    }
+                                }
+
+                                is Page.GenresPage -> {
+                                    GenresScreen(
+                                        genres,
+                                        { open(Page.GenrePage(it)) },
+                                        back,
+                                    )
+                                }
+
+                                is Page.GenrePage -> {
+                                    genres.firstOrNull { it.id == p.id }?.let {
+                                        GenreScreen(
+                                            it,
+                                            library.playlists,
+                                            libraryActions,
+                                            back,
+                                            onAlbum = openAlbum,
+                                            onArtist = openArtist,
+                                            playingId = playback.songId,
+                                            playing = playback.isPlaying,
+                                        )
+                                    }
+                                }
+
+                                null -> {
+                                    LibraryScreen(
+                                        Tab.entries[s.tab],
+                                        library,
+                                        view,
+                                        libraryActions,
+                                        openAlbum,
+                                        openArtist,
+                                        { open(Page.PlaylistPage(it)) },
+                                        { open(Page.GenresPage) },
+                                        playingId = playback.songId,
+                                        playing = playback.isPlaying,
+                                    )
                                 }
                             }
                         }

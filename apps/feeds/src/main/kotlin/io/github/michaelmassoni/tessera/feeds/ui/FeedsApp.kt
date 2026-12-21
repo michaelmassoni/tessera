@@ -88,6 +88,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import io.github.michaelmassoni.tessera.core.design.TesseraPageTransition
 import io.github.michaelmassoni.tessera.core.design.TesseraSearchTopBar
 import io.github.michaelmassoni.tessera.feeds.R
 import io.github.michaelmassoni.tessera.feeds.engine.Article
@@ -144,96 +145,120 @@ fun FeedsApp(
         }
     }
 
-    BoxWithConstraints(modifier.fillMaxSize()) {
-        val wide = maxWidth >= WIDE
-        if (managing) {
-            BackHandler { managing = false }
+    // Managing feeds opens as a page over the articles.
+    TesseraPageTransition(
+        managing,
+        depth = { if (it) 1 else 0 },
+        modifier = modifier,
+        onBack = if (managing) ({ managing = false }) else null,
+        label = "manage",
+    ) { shownManaging ->
+        if (shownManaging) {
             ManageFeeds(state, actions, onBack = { managing = false })
-            return@BoxWithConstraints
+            return@TesseraPageTransition
         }
-        val article = openId?.let(state.data::article)
-        val pages =
-            remember(order, openId, state.data) {
-                openId
-                    ?.let { id ->
-                        val existing = state.data.articles.mapTo(HashSet()) { it.id }
-                        Reading.pages(id, order ?: Library.articles(state.data, state.selection, also = keep).map { it.id }, existing)
-                    }.orEmpty()
-            }
-        val reader: @Composable (Modifier, (() -> Unit)?) -> Unit = { m, onBack ->
-            ArticlePager(pages, openId.orEmpty(), onPage = { open(it) }, modifier = m) { id ->
-                state.data.article(id)?.let { a ->
-                    saveable.SaveableStateProvider(articleKey(id)) { ArticleScreen(a, state, actions, onBack = onBack) }
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val wide = maxWidth >= WIDE
+            val article = openId?.let(state.data::article)
+            val pages =
+                remember(order, openId, state.data) {
+                    openId
+                        ?.let { id ->
+                            val existing = state.data.articles.mapTo(HashSet()) { it.id }
+                            Reading.pages(id, order ?: Library.articles(state.data, state.selection, also = keep).map { it.id }, existing)
+                        }.orEmpty()
+                }
+            val reader: @Composable (Modifier, String, List<String>, (() -> Unit)?) -> Unit = { m, id, ids, onBack ->
+                ArticlePager(ids, id, onPage = { open(it) }, modifier = m) { id ->
+                    state.data.article(id)?.let { a ->
+                        saveable.SaveableStateProvider(articleKey(id)) { ArticleScreen(a, state, actions, onBack = onBack) }
+                    }
                 }
             }
-        }
-        val drawer = rememberDrawerState(DrawerValue.Closed)
-        val scope = rememberCoroutineScope()
-        val drawerContent: @Composable () -> Unit = {
-            Drawer(
-                state,
-                onSelect = {
-                    actions.select(it)
-                    if (!wide) show(null)
-                    scope.launch { drawer.close() }
-                },
-                onManage = {
-                    managing = true
-                    scope.launch { drawer.close() }
-                },
-                onSettings = actions::openSettings,
-            )
-        }
-        // The drawer stays open beside the panes only when there's room for all three.
-        val permanent = maxWidth >= PERMANENT_DRAWER
-        val openDrawer: (() -> Unit)? = if (permanent) null else ({ scope.launch { drawer.open() } })
-        val panes: @Composable () -> Unit = {
-            when {
-                wide -> {
-                    Row(Modifier.fillMaxSize()) {
-                        saveable.SaveableStateProvider(LIST_KEY) {
-                            ArticleList(
-                                state,
-                                actions,
-                                keep,
-                                onOpen = ::open,
-                                onKeep = { keep = keep + it },
-                                openDrawer = openDrawer,
-                                modifier = Modifier.width(LIST_WIDTH),
-                            )
+            val drawer = rememberDrawerState(DrawerValue.Closed)
+            val scope = rememberCoroutineScope()
+            val drawerContent: @Composable () -> Unit = {
+                Drawer(
+                    state,
+                    onSelect = {
+                        actions.select(it)
+                        if (!wide) show(null)
+                        scope.launch { drawer.close() }
+                    },
+                    onManage = {
+                        managing = true
+                        scope.launch { drawer.close() }
+                    },
+                    onSettings = actions::openSettings,
+                )
+            }
+            // The drawer stays open beside the panes only when there's room for all three.
+            val permanent = maxWidth >= PERMANENT_DRAWER
+            val openDrawer: (() -> Unit)? = if (permanent) null else ({ scope.launch { drawer.open() } })
+            val panes: @Composable () -> Unit = {
+                when {
+                    wide -> {
+                        Row(Modifier.fillMaxSize()) {
+                            saveable.SaveableStateProvider(LIST_KEY) {
+                                ArticleList(
+                                    state,
+                                    actions,
+                                    keep,
+                                    onOpen = ::open,
+                                    onKeep = { keep = keep + it },
+                                    openDrawer = openDrawer,
+                                    modifier = Modifier.width(LIST_WIDTH),
+                                )
+                            }
+                            VerticalDivider()
+                            if (article != null) {
+                                reader(Modifier.weight(1f), openId.orEmpty(), pages, null)
+                            } else {
+                                Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
+                                    Text(stringResource(R.string.pick_article), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
                         }
-                        VerticalDivider()
-                        if (article != null) {
-                            reader(Modifier.weight(1f), null)
-                        } else {
-                            Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
-                                Text(stringResource(R.string.pick_article), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+
+                    else -> {
+                        // An article slides in over the list, keeping its pages while it slides away.
+                        TesseraPageTransition(
+                            openId?.takeIf { article != null }?.let { it to pages },
+                            depth = { if (it != null) 1 else 0 },
+                            onBack = if (article != null) ({ show(null) }) else null,
+                            // Swiping to the next article changes the page in place.
+                            contentKey = { it != null },
+                            label = "article",
+                        ) { reading ->
+                            if (reading != null) {
+                                reader(Modifier, reading.first, reading.second) { show(null) }
+                            } else {
+                                saveable.SaveableStateProvider(LIST_KEY) {
+                                    ArticleList(
+                                        state,
+                                        actions,
+                                        keep,
+                                        onOpen = ::open,
+                                        onKeep = { keep = keep + it },
+                                        openDrawer = openDrawer,
+                                    )
+                                }
                             }
                         }
                     }
                 }
-
-                article != null -> {
-                    BackHandler { show(null) }
-                    reader(Modifier) { show(null) }
-                }
-
-                else -> {
-                    saveable.SaveableStateProvider(LIST_KEY) {
-                        ArticleList(state, actions, keep, onOpen = ::open, onKeep = { keep = keep + it }, openDrawer = openDrawer)
-                    }
-                }
             }
-        }
-        if (permanent) {
-            PermanentNavigationDrawer(drawerContent = { PermanentDrawerSheet(Modifier.width(300.dp)) { drawerContent() } }) { panes() }
-        } else {
-            ModalNavigationDrawer(
-                drawerState = drawer,
-                gesturesEnabled = wide || article == null,
-                drawerContent = { ModalDrawerSheet { drawerContent() } },
-            ) { panes() }
-            BackHandler(enabled = drawer.isOpen) { scope.launch { drawer.close() } }
+            if (permanent) {
+                PermanentNavigationDrawer(drawerContent = { PermanentDrawerSheet(Modifier.width(300.dp)) { drawerContent() } }) { panes() }
+            } else {
+                ModalNavigationDrawer(
+                    drawerState = drawer,
+                    gesturesEnabled = wide || article == null,
+                    drawerContent = { ModalDrawerSheet { drawerContent() } },
+                ) { panes() }
+                BackHandler(enabled = drawer.isOpen) { scope.launch { drawer.close() } }
+            }
         }
     }
 }

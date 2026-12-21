@@ -1,5 +1,8 @@
 package io.github.michaelmassoni.tessera.core.design
 
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.fadeIn
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -14,6 +17,7 @@ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -69,7 +73,7 @@ fun TesseraSearchBar(
             modifier = if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier,
             onSearch = onSearch,
             // One line: a long hint ends in "…" rather than wrapping the bar to two lines.
-            placeholder = { Text(placeholder, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            placeholder = { Text(placeholder, Modifier.fadeInWithPage(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
             leadingIcon = leadingIcon,
             trailingIcon = trailingIcon,
             colors = colors.inputFieldColors,
@@ -125,7 +129,7 @@ fun TesseraSearchTopBar(
         TesseraSearchBar(
             text = text,
             placeholder = placeholder,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).sharedSearchBar(),
             leadingIcon = { Icon(painterResource(R.drawable.ic_search), contentDescription = null) },
             trailingIcon = {
                 if (text.text.isNotEmpty()) {
@@ -140,6 +144,26 @@ fun TesseraSearchTopBar(
             onSearch = onSearch,
         )
     }
+}
+
+/**
+ * In a [TesseraPageTransition], the top bar's search field is one element across pages: switching
+ * between tabs that both have one, it stays still while the page under it changes.
+ */
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+private fun Modifier.sharedSearchBar(): Modifier {
+    val shared = LocalSharedTransitionScope.current ?: return this
+    val page = LocalPageAnimationScope.current ?: return this
+    return with(shared) { this@sharedSearchBar.sharedElement(rememberSharedContentState("tessera-search-top-bar"), page) }
+}
+
+/** The new page's hint ("Search songs") fades in over the bar that stayed. */
+@Composable
+private fun Modifier.fadeInWithPage(): Modifier {
+    val page = LocalPageAnimationScope.current ?: return this
+    val motion = MaterialTheme.motionScheme
+    return with(page) { this@fadeInWithPage.animateEnterExit(enter = fadeIn(motion.defaultEffectsSpec()), exit = ExitTransition.None) }
 }
 
 /** [TesseraSearchTopBar] for a screen that keeps its query as a String. */

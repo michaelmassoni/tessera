@@ -83,6 +83,7 @@ import io.github.michaelmassoni.tessera.calendar.engine.CalendarInfo
 import io.github.michaelmassoni.tessera.calendar.engine.EventDraft
 import io.github.michaelmassoni.tessera.calendar.engine.Instance
 import io.github.michaelmassoni.tessera.calendar.engine.Scope
+import io.github.michaelmassoni.tessera.core.design.TesseraPageTransition
 import io.github.michaelmassoni.tessera.core.settings.ColorDialog
 import kotlinx.coroutines.flow.Flow
 import java.time.LocalDate
@@ -184,51 +185,74 @@ fun CalendarApp(
             )
         }
     }
-    BackHandler(editor != null) { close() }
-    BackHandler(editor == null && search != null) { actions.closeSearch() }
 
     // The views leave composition while the editor is shown: this keeps their scroll and page.
     val saveable = rememberSaveableStateHolder()
-    if (editor != null) {
-        // Saved or cancelled: the next event opens a fresh editor.
-        DisposableEffect(Unit) { onDispose { saveable.removeState(EDITOR_KEY) } }
-        saveable.SaveableStateProvider(EDITOR_KEY) { EventEditor(editor, actions::update, actions::save, close, modifier) }
-    } else if (search != null) {
-        SearchScreen(search, state.today, actions::setSearchQuery, actions::open, actions::closeSearch, modifier)
-    } else {
-        saveable.SaveableStateProvider(VIEWS_KEY) {
-            Scaffold(
-                modifier = modifier,
-                topBar = { CalendarTopBar(state, actions) { calendarsDialog = true } },
-                floatingActionButton = {
-                    FloatingActionButton(onClick = actions::create) {
-                        Icon(painterResource(DesignR.drawable.ic_add), contentDescription = stringResource(R.string.new_event))
-                    }
-                },
-                snackbarHost = { SnackbarHost(snackbar) },
-            ) { padding ->
-                Box(Modifier.fillMaxSize().padding(padding)) {
-                    when (state.mode) {
-                        ViewMode.Month -> {
-                            MonthScreen(state, actions)
+    TesseraPageTransition(
+        targetState = editor ?: search ?: VIEWS_KEY,
+        depth = {
+            when (it) {
+                is EditorState -> 2
+                is SearchState -> 1
+                else -> 0
+            }
+        },
+        modifier = modifier,
+        onBack =
+            when {
+                editor != null -> close
+                search != null -> actions::closeSearch
+                else -> null
+            },
+        contentKey = {
+            when (it) {
+                is EditorState -> EDITOR_KEY
+                is SearchState -> SEARCH_KEY
+                else -> VIEWS_KEY
+            }
+        },
+        label = "calendar",
+    ) { shown ->
+        if (shown is EditorState) {
+            // Saved or cancelled: the next event opens a fresh editor.
+            DisposableEffect(Unit) { onDispose { saveable.removeState(EDITOR_KEY) } }
+            saveable.SaveableStateProvider(EDITOR_KEY) { EventEditor(shown, actions::update, actions::save, close) }
+        } else if (shown is SearchState) {
+            SearchScreen(shown, state.today, actions::setSearchQuery, actions::open, actions::closeSearch)
+        } else {
+            saveable.SaveableStateProvider(VIEWS_KEY) {
+                Scaffold(
+                    topBar = { CalendarTopBar(state, actions) { calendarsDialog = true } },
+                    floatingActionButton = {
+                        FloatingActionButton(onClick = actions::create) {
+                            Icon(painterResource(DesignR.drawable.ic_add), contentDescription = stringResource(R.string.new_event))
                         }
+                    },
+                    snackbarHost = { SnackbarHost(snackbar) },
+                ) { padding ->
+                    Box(Modifier.fillMaxSize().padding(padding)) {
+                        when (state.mode) {
+                            ViewMode.Month -> {
+                                MonthScreen(state, actions)
+                            }
 
-                        ViewMode.Week -> {
-                            TimelinePager(state, days = 7, actions, zone = zone, clock = clock)
-                        }
+                            ViewMode.Week -> {
+                                TimelinePager(state, days = 7, actions, zone = zone, clock = clock)
+                            }
 
-                        ViewMode.Day -> {
-                            TimelinePager(state, days = 1, actions, zone = zone, clock = clock)
-                        }
+                            ViewMode.Day -> {
+                                TimelinePager(state, days = 1, actions, zone = zone, clock = clock)
+                            }
 
-                        ViewMode.Schedule -> {
-                            EventList(
-                                state.schedule,
-                                state.today,
-                                actions::open,
-                                empty = stringResource(R.string.no_upcoming),
-                                onLoadMore = actions::loadMore,
-                            )
+                            ViewMode.Schedule -> {
+                                EventList(
+                                    state.schedule,
+                                    state.today,
+                                    actions::open,
+                                    empty = stringResource(R.string.no_upcoming),
+                                    onLoadMore = actions::loadMore,
+                                )
+                            }
                         }
                     }
                 }
@@ -648,3 +672,4 @@ private fun ViewPicker(
 
 private const val VIEWS_KEY = "views"
 private const val EDITOR_KEY = "editor"
+private const val SEARCH_KEY = "search"

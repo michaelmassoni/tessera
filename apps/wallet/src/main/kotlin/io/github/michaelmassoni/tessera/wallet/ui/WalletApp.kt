@@ -22,6 +22,7 @@ import com.google.zxing.BarcodeFormat
 import io.github.michaelmassoni.tessera.core.barcode.Barcode
 import io.github.michaelmassoni.tessera.core.barcode.DrawableFormats
 import io.github.michaelmassoni.tessera.core.barcode.ScannerSlot
+import io.github.michaelmassoni.tessera.core.design.TesseraPageTransition
 import io.github.michaelmassoni.tessera.wallet.R
 import io.github.michaelmassoni.tessera.wallet.engine.Card
 import io.github.michaelmassoni.tessera.wallet.engine.Pictures
@@ -107,7 +108,6 @@ fun WalletApp(
     val openCard = key.takeIf { it.startsWith(CARD) }?.removePrefix(CARD)?.let { id -> all.firstOrNull { it.id == id } }
     // A card deleted (or not yet read) shows the list.
     if (key.startsWith(CARD) && cards != null && openCard == null) key = LIST
-    if (key != LIST) BackHandler { go(if (key.startsWith(EDIT)) CARD + key.removePrefix(EDIT) else LIST) }
 
     fun onAdd(way: AddWay) =
         when (way) {
@@ -166,7 +166,12 @@ fun WalletApp(
                 }
             }
         } else {
-            AnimatedContent(key, label = "screen") { current ->
+            TesseraPageTransition(
+                key,
+                depth = ::walletDepth,
+                onBack = if (key != LIST) ({ go(if (key.startsWith(EDIT)) CARD + key.removePrefix(EDIT) else LIST) }) else null,
+                label = "screen",
+            ) { current ->
                 when {
                     current == SCAN -> {
                         ScanRoute(
@@ -238,6 +243,14 @@ fun WalletApp(
         )
     }
 }
+
+// How deep a screen is, for which way it slides: the list, then a card (or adding one), then its editor.
+internal fun walletDepth(key: String): Int =
+    when {
+        key == LIST -> 0
+        key.startsWith(EDIT) -> 2
+        else -> 1
+    }
 
 internal const val LIST = "list"
 internal const val SCAN = "scan"

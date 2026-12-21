@@ -66,6 +66,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.github.michaelmassoni.tessera.core.design.TesseraPageTransition
 import io.github.michaelmassoni.tessera.core.design.TesseraSearchBar
 import io.github.michaelmassoni.tessera.core.design.TesseraTextField
 import io.github.michaelmassoni.tessera.core.design.keyboardVisible
@@ -203,9 +204,11 @@ fun NotesApp(
                 }
             }
         } else {
-            AnimatedContent(
+            TesseraPageTransition(
                 targetState = editor,
-                transitionSpec = { fadeIn() togetherWith fadeOut() },
+                depth = { if (it == null) 0 else 1 },
+                // Over the BackHandler above, which still closes the editor beside the list on a wide screen.
+                onBack = if (editor != null) editorActions::close else null,
                 contentKey = { notePageKey(it?.note?.id) },
                 label = "editor",
             ) { shown ->

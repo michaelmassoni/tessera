@@ -43,6 +43,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.github.michaelmassoni.tessera.core.design.LocalPageAnimationScope
+import io.github.michaelmassoni.tessera.core.design.LocalSharedTransitionScope
 import io.github.michaelmassoni.tessera.music.R
 import io.github.michaelmassoni.tessera.music.engine.Album
 import io.github.michaelmassoni.tessera.music.engine.Artist
@@ -50,21 +52,12 @@ import io.github.michaelmassoni.tessera.music.engine.Library
 import io.github.michaelmassoni.tessera.music.engine.SortOrder
 import io.github.michaelmassoni.tessera.core.design.R as DesignR
 
-// The shared-transition scope and the page's animation, so album art can fly between pages. Locals,
-// as the shared-element docs recommend: otherwise both scopes would pass through every list and page.
-@OptIn(ExperimentalSharedTransitionApi::class)
-@Suppress("ComposeCompositionLocalUsage")
-internal val LocalSharedScope = compositionLocalOf<SharedTransitionScope?> { null }
-
-@Suppress("ComposeCompositionLocalUsage")
-internal val LocalPageScope = compositionLocalOf<AnimatedVisibilityScope?> { null }
-
 /** Art that moves from where it was tapped (a grid or list) to the page it opens, and back. */
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 internal fun Modifier.sharedArt(key: String): Modifier {
-    val shared = LocalSharedScope.current ?: return this
-    val page = LocalPageScope.current ?: return this
+    val shared = LocalSharedTransitionScope.current ?: return this
+    val page = LocalPageAnimationScope.current ?: return this
     return with(shared) { this@sharedArt.sharedElement(rememberSharedContentState(key), page) }
 }
 

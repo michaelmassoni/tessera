@@ -15,6 +15,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import io.github.michaelmassoni.tessera.core.design.TesseraPageTransition
 import io.github.michaelmassoni.tessera.health.R
 import io.github.michaelmassoni.tessera.health.engine.WorkoutType
 import io.github.michaelmassoni.tessera.health.engine.strength.ActiveSession
@@ -77,8 +78,6 @@ internal fun StrengthApp(
         stack = listOf(StrengthRoute.HOME)
     }
 
-    if (stack.size > 1) BackHandler(onBack = ::back)
-
     val defaultTitle = stringResource(R.string.workout_default_title)
     val copyName = stringResource(R.string.routine_copy)
 
@@ -118,7 +117,15 @@ internal fun StrengthApp(
             override fun history() = go(StrengthRoute.HISTORY)
         }
 
-    AnimatedContent(route, modifier, label = "strength") { current ->
+    TesseraPageTransition(
+        stack,
+        depth = { it.size },
+        modifier = modifier,
+        onBack = if (stack.size > 1) ::back else null,
+        contentKey = { it.last() },
+        label = "strength",
+    ) { pages ->
+        val current = pages.last()
         when {
             current == StrengthRoute.HOME -> {
                 WorkoutHome(state = state, onBack = ::back, actions = home)

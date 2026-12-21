@@ -1,0 +1,1 @@
+Pages slide the same way as every Tessera app, and the search bar stays put when switching tabs.

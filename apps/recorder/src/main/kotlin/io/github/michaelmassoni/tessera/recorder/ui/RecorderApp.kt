@@ -11,6 +11,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import io.github.michaelmassoni.tessera.core.design.TesseraPageTransition
 import io.github.michaelmassoni.tessera.recorder.data.Recording
 import io.github.michaelmassoni.tessera.recorder.engine.RecorderState
 import io.github.michaelmassoni.tessera.recorder.engine.Transcript
@@ -167,54 +168,83 @@ fun RecorderApp(
 
     // The list leaves composition while a page is shown: this keeps its scroll and search for the way back.
     val saveable = rememberSaveableStateHolder()
-    when {
-        recordingOpen && ui.state is RecorderState.Active -> {
-            BackHandler { recordingOpen = false }
-            // A page closed for good starts fresh next time.
-            DisposableEffect(Unit) { onDispose { saveable.removeState(RECORDING_KEY) } }
-            saveable.SaveableStateProvider(RECORDING_KEY) {
-                RecordingScreen(ui.state, ui.live, actions, onBack = { recordingOpen = false }, modifier = modifier)
+    // The recording or a recording's player open over the list. Each page keeps what it was shown
+    // with while it slides away (a stopped recording, a closed player).
+    val recording = (ui.state as? RecorderState.Active)?.takeIf { recordingOpen }
+    TesseraPageTransition(
+        RecorderPage(recording, open),
+        depth = { if (it.recording != null || it.open != null) 1 else 0 },
+        modifier = modifier,
+        onBack =
+            when {
+                recording != null -> ({ recordingOpen = false })
+                open != null -> ({ openId = null })
+                else -> null
+            },
+        contentKey = RecorderPage::key,
+        label = "page",
+    ) { page ->
+        val shownRecording = page.recording
+        val shownOpen = page.open
+        when {
+            shownRecording != null -> {
+                // A page closed for good starts fresh next time.
+                DisposableEffect(Unit) { onDispose { saveable.removeState(RECORDING_KEY) } }
+                saveable.SaveableStateProvider(RECORDING_KEY) {
+                    RecordingScreen(shownRecording, ui.live, actions, onBack = { recordingOpen = false })
+                }
             }
-        }
 
-        open != null -> {
-            BackHandler { openId = null }
-            val key = playerKey(open.id)
-            DisposableEffect(key) { onDispose { saveable.removeState(key) } }
-            saveable.SaveableStateProvider(key) {
-                player(open) { playback, controls ->
-                    PlayerScreen(
-                        open,
-                        actions.waveform(open),
-                        ui.transcriptState(open.id),
-                        playback,
-                        controls,
+            shownOpen != null -> {
+                val key = playerKey(shownOpen.id)
+                DisposableEffect(key) { onDispose { saveable.removeState(key) } }
+                saveable.SaveableStateProvider(key) {
+                    player(shownOpen) { playback, controls ->
+                        PlayerScreen(
+                            shownOpen,
+                            actions.waveform(shownOpen),
+                            ui.transcriptState(shownOpen.id),
+                            playback,
+                            controls,
+                            actions,
+                            onBack = { openId = null },
+                            snackbar = snackbar,
+                        )
+                    }
+                }
+            }
+
+            else -> {
+                saveable.SaveableStateProvider(LIST_KEY) {
+                    ListScreen(
+                        ui,
                         actions,
-                        onBack = { openId = null },
-                        modifier = modifier,
-                        snackbar = snackbar,
+                        snackbar,
+                        onOpen = { openId = it.id },
+                        onShowRecording = { recordingOpen = true },
+                        onRecord = {
+                            actions.record()
+                            recordingOpen = true
+                        },
                     )
                 }
             }
         }
-
-        else -> {
-            saveable.SaveableStateProvider(LIST_KEY) {
-                ListScreen(
-                    ui,
-                    actions,
-                    snackbar,
-                    onOpen = { openId = it.id },
-                    onShowRecording = { recordingOpen = true },
-                    onRecord = {
-                        actions.record()
-                        recordingOpen = true
-                    },
-                    modifier = modifier,
-                )
-            }
-        }
     }
+}
+
+// What the app shows: the recording in progress, a recording's player, or (neither) the list.
+private data class RecorderPage(
+    val recording: RecorderState.Active?,
+    val open: Recording?,
+) {
+    val key: String
+        get() =
+            when {
+                recording != null -> RECORDING_KEY
+                open != null -> playerKey(open.id)
+                else -> LIST_KEY
+            }
 }
 
 private const val LIST_KEY = "list"

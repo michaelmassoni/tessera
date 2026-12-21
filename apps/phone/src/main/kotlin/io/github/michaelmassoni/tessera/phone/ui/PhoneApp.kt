@@ -102,6 +102,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import io.github.michaelmassoni.tessera.core.design.Avatar
+import io.github.michaelmassoni.tessera.core.design.TesseraPageTransition
 import io.github.michaelmassoni.tessera.core.design.TesseraSearchTopBar
 import io.github.michaelmassoni.tessera.core.design.keyboardVisible
 import io.github.michaelmassoni.tessera.phone.R
@@ -280,13 +281,16 @@ private fun PhoneTab(
             } else if (!state.isDefault && tab != Tab.Keypad) {
                 Banner(stringResource(R.string.not_default), stringResource(R.string.make_default), actions::makeDefault)
             }
-            if (tab == Tab.Keypad) {
-                // Not kept: the keypad starts from the number it is opened with.
-                Keypad(state, actions, initialNumber)
-            } else {
-                tabs.SaveableStateProvider(tabKey(tab.name)) {
-                    val query = search.text.toString()
-                    if (tab == Tab.Home) Home(state, actions, onHistory, onEdit, query) else Contacts(state, actions, query)
+            // Tabs fade through under the search bar they share.
+            TesseraPageTransition(tab, depth = { 0 }, modifier = Modifier.weight(1f), label = "tab") { shown ->
+                if (shown == Tab.Keypad) {
+                    // Not kept: the keypad starts from the number it is opened with.
+                    Keypad(state, actions, initialNumber)
+                } else {
+                    tabs.SaveableStateProvider(tabKey(shown.name)) {
+                        val query = search.text.toString()
+                        if (shown == Tab.Home) Home(state, actions, onHistory, onEdit, query) else Contacts(state, actions, query)
+                    }
                 }
             }
         }

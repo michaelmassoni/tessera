@@ -1,0 +1,1 @@
+Notes slide in and out, and the back gesture previews going back.

@@ -19,6 +19,7 @@ import io.github.michaelmassoni.tessera.authenticator.R
 import io.github.michaelmassoni.tessera.authenticator.data.VaultState
 import io.github.michaelmassoni.tessera.authenticator.engine.Account
 import io.github.michaelmassoni.tessera.core.barcode.ScannerSlot
+import io.github.michaelmassoni.tessera.core.design.TesseraPageTransition
 import kotlinx.coroutines.delay
 
 /** What the screens ask for. */
@@ -97,9 +98,13 @@ fun AuthenticatorApp(
     val now = fixedNow ?: rememberNow()
     val accounts = (state as? VaultState.Ready)?.accounts.orEmpty()
 
-    if (screen != Screen.Accounts) BackHandler { go(Screen.Accounts) }
-
-    AnimatedContent(screen, modifier = modifier, label = "screen") { current ->
+    TesseraPageTransition(
+        screen,
+        depth = { if (it == Screen.Accounts) 0 else 1 },
+        modifier = modifier,
+        onBack = if (screen != Screen.Accounts) ({ go(Screen.Accounts) }) else null,
+        label = "screen",
+    ) { current ->
         when (current) {
             Screen.Accounts -> {
                 AccountsScreen(

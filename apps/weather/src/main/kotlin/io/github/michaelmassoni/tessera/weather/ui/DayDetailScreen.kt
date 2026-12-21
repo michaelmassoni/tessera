@@ -174,7 +174,6 @@ fun DayDetailScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    BackHandler(onBack = onBack)
     val hours = remember(forecast, date) { DayDetail.hours(forecast, date) }
     val metrics = remember(hours) { DayDetail.metrics(hours) }
     // A measure the day doesn't have (BOM has no hourly pressure) falls back to temperature.

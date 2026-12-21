@@ -4,6 +4,31 @@ Newest first. Each entry records the date, the decision, the reason and its stat
 entries wait for the maintainer's sign-off. Agreed changes to the founding decisions are recorded
 here.
 
+## 2026-12-21: One page transition for every app (Accepted)
+
+An audit on 2026-12-21 found five kinds of page change across the suite: Settings slid and faded
+both ways; Music, Podcasts and Tasks slid only the new page, with hard-coded tweens; Wallet,
+Authenticator, Health and Setup used Compose's default fade and zoom; Notes and Contacts cross-faded;
+and Calendar, Clock, Files, Gallery, Messages, Sports, Weather, Recorder, Feeds and Phone switched
+instantly. Only Music and Podcasts previewed the back gesture.
+
+**Decision:** every app changes pages through `TesseraPageTransition` (`core:design`), following
+Material's transition patterns and timed by the theme's `motionScheme`:
+
+- Deeper and back (a list into an item, Settings into a category): shared axis X. Both pages move a
+  quarter of the width the same way and cross-fade.
+- Pages at the same level (navigation bar tabs, Clock's and Phone's tabs): fade through. The new
+  page fades in growing from 92%. Picking another tab from a page deep in the last one fades too.
+- Given an `onBack`, the back gesture previews leaving the page: it shrinks to 90%, moves away from
+  the edge and rounds its corners, then slides away at that size when released.
+- A `TesseraSearchTopBar` on both pages is one shared element: switching between Music's tabs, the
+  bar stays still and only its hint fades in.
+- Two-pane layouts on wide screens don't slide; overlays (sheets, dialogs, Gallery's viewer and
+  editor, the full player) keep their own motion.
+
+Each page keeps the state it was shown with while it leaves, so a folder or conversation sliding
+away still shows itself. Status: accepted by the maintainer.
+
 ## 2026-12-21: Visible changes release at once, invisible ones wait (Accepted)
 
 Amends the batching in the next entry, the same day. The maintainer tests each visible change on

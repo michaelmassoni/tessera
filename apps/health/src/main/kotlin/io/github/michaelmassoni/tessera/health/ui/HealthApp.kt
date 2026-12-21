@@ -12,6 +12,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import io.github.michaelmassoni.tessera.core.design.TesseraPageTransition
 import io.github.michaelmassoni.tessera.health.data.Entry
 import io.github.michaelmassoni.tessera.health.engine.CustomEntry
 import io.github.michaelmassoni.tessera.health.engine.CustomType
@@ -134,6 +135,15 @@ data class EntryTarget(
     val existing: Reading? = null,
 )
 
+// How deep a screen is, for which way it slides: the same levels back() climbs.
+internal fun healthDepth(key: String): Int =
+    when {
+        key == TODAY -> 0
+        key.startsWith(EDIT_HABIT) -> 3
+        key.startsWith(HABIT) || key == NEW_HABIT || key.startsWith(SESSION) -> 2
+        else -> 1
+    }
+
 internal const val TODAY = "today"
 internal const val HABITS = "habits"
 internal const val NEW_HABIT = "new-habit"
@@ -205,7 +215,6 @@ fun HealthApp(
                 else -> TODAY
             }
     }
-    if (key != TODAY) BackHandler(onBack = ::back)
     // Back leaves editing Today before it leaves the app.
     if (key == TODAY && editing) BackHandler { editing = false }
 
@@ -216,7 +225,13 @@ fun HealthApp(
             AddTarget.Habit -> key = NEW_HABIT
         }
 
-    AnimatedContent(key, modifier, label = "screen") { current ->
+    TesseraPageTransition(
+        key,
+        depth = ::healthDepth,
+        modifier = modifier,
+        onBack = if (key != TODAY) ::back else null,
+        label = "screen",
+    ) { current ->
         when {
             current == TODAY -> {
                 TodayScreen(

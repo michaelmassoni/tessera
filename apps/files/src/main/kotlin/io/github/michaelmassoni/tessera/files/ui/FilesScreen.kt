@@ -64,6 +64,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.github.michaelmassoni.tessera.core.design.TesseraPageTransition
 import io.github.michaelmassoni.tessera.core.design.TesseraSearchTopBar
 import io.github.michaelmassoni.tessera.files.ClipMode
 import io.github.michaelmassoni.tessera.files.FilesEvent
@@ -162,6 +163,14 @@ private const val SEARCH_KEY = "search"
 
 private fun folderKey(path: String) = "folder:$path"
 
+// The page a state shows, as kept in the saved state: home, the search or a folder.
+private fun pageKey(s: FilesUiState): String =
+    when {
+        s.search != null -> SEARCH_KEY
+        s.location == null -> HOME_KEY
+        else -> folderKey(s.location.path)
+    }
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FilesScreen(
@@ -219,9 +228,10 @@ fun FilesScreen(
             if (message != null) snackbar.showSnackbar(message)
         }
     }
-    BackHandler(enabled = state.location != null || state.selection.isNotEmpty() || state.search != null || state.trash != null) {
-        actions.back()
-    }
+    // Back clears a selection or closes the search here; leaving a page (a folder, Trash) goes
+    // through the page transitions below, which preview it.
+    val pageBack = state.selection.isEmpty() && state.search == null && state.trash?.selection.isNullOrEmpty()
+    BackHandler(enabled = !pageBack) { actions.back() }
     // Home, each folder you're inside and the search results keep their scroll position while
     // something else is shown (a subfolder, Trash), so going back up lands where you were.
     val saveable = rememberSaveableStateHolder()
@@ -234,137 +244,148 @@ fun FilesScreen(
         kept = kept - stale.toSet() + listOfNotNull(location).filter { it !in kept }
     }
     LaunchedEffect(searching) { if (!searching) saveable.removeState(SEARCH_KEY) }
-    state.trash?.let { trash ->
-        TrashScreen(trash, actions, snackbar, modifier)
-        return
-    }
-
     var dialog by remember { mutableStateOf<FileDialog?>(null) }
     val selected = state.selection.toList()
-    val entriesShown = state.search?.results ?: state.entries
 
-    Scaffold(
+    TesseraPageTransition(
+        state.trash,
+        depth = { if (it != null) 1 else 0 },
         modifier = modifier,
-        topBar = {
-            when {
-                selected.isNotEmpty() -> {
-                    SelectionBar(
-                        count = selected.size,
-                        onClose = actions::clearSelection,
-                        onSelectAll = actions::selectAll,
-                        onShare = { actions.share(selected.filter { it.isFile }) },
-                        onCopy = actions::copySelection,
-                        onMove = actions::moveSelection,
-                        onDelete = { dialog = FileDialog.Delete(selected) },
-                        onRename = selected.singleOrNull()?.let { f -> { dialog = FileDialog.Rename(f) } },
-                        onDetails = selected.singleOrNull()?.let { f -> { dialog = FileDialog.Details(f) } },
-                        onCompress = { dialog = FileDialog.Compress(selected) },
-                        onExtract = selected.singleOrNull()?.takeIf(Archives::isArchive)?.let { z -> { actions.extract(z) } },
-                        onBookmark = selected.singleOrNull()?.takeIf { it.isDirectory }?.let { d -> { actions.toggleBookmark(d) } },
-                        bookmarked =
-                            selected.singleOrNull()?.let { s ->
-                                state.bookmarks.any { it.absolutePath == s.absolutePath }
-                            } == true,
-                        shareEnabled = selected.any { it.isFile },
-                    )
-                }
+        onBack = if (state.trash != null && pageBack) ({ actions.back() }) else null,
+        contentKey = { it != null },
+        label = "trash",
+    ) { trash ->
+        if (trash != null) {
+            TrashScreen(trash, actions, snackbar)
+            return@TesseraPageTransition
+        }
+        Scaffold(
+            topBar = {
+                when {
+                    selected.isNotEmpty() -> {
+                        SelectionBar(
+                            count = selected.size,
+                            onClose = actions::clearSelection,
+                            onSelectAll = actions::selectAll,
+                            onShare = { actions.share(selected.filter { it.isFile }) },
+                            onCopy = actions::copySelection,
+                            onMove = actions::moveSelection,
+                            onDelete = { dialog = FileDialog.Delete(selected) },
+                            onRename = selected.singleOrNull()?.let { f -> { dialog = FileDialog.Rename(f) } },
+                            onDetails = selected.singleOrNull()?.let { f -> { dialog = FileDialog.Details(f) } },
+                            onCompress = { dialog = FileDialog.Compress(selected) },
+                            onExtract = selected.singleOrNull()?.takeIf(Archives::isArchive)?.let { z -> { actions.extract(z) } },
+                            onBookmark = selected.singleOrNull()?.takeIf { it.isDirectory }?.let { d -> { actions.toggleBookmark(d) } },
+                            bookmarked =
+                                selected.singleOrNull()?.let { s ->
+                                    state.bookmarks.any { it.absolutePath == s.absolutePath }
+                                } == true,
+                            shareEnabled = selected.any { it.isFile },
+                        )
+                    }
 
-                state.search != null -> {
-                    SearchBarTop(state.search.query, actions::search, actions::closeSearch)
-                }
+                    state.search != null -> {
+                        SearchBarTop(state.search.query, actions::search, actions::closeSearch)
+                    }
 
-                else -> {
-                    BrowserTopBar(state, actions, onNewFolder = { dialog = FileDialog.NewFolder })
-                }
-            }
-        },
-        bottomBar = {
-            val clip = state.clipboard
-            if (clip != null) {
-                BottomAppBar {
-                    Text(
-                        pluralStringResource(
-                            if (clip.mode ==
-                                ClipMode.Copy
-                            ) {
-                                R.plurals.clip_copy
-                            } else {
-                                R.plurals.clip_move
-                            },
-                            clip.files.size,
-                            clip.files.size,
-                        ),
-                        style = MaterialTheme.typography.bodyLarge,
-                        modifier = Modifier.weight(1f).padding(start = 16.dp),
-                    )
-                    TextButton(onClick = actions::cancelClipboard) { Text(stringResource(R.string.action_cancel)) }
-                    Button(onClick = actions::paste, enabled = state.location != null, modifier = Modifier.padding(end = 12.dp)) {
-                        Text(stringResource(R.string.action_paste_here))
+                    else -> {
+                        BrowserTopBar(state, actions, onNewFolder = { dialog = FileDialog.NewFolder })
                     }
                 }
-            }
-        },
-        snackbarHost = { SnackbarHost(snackbar) },
-    ) { padding ->
-        BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
-            val width = maxWidth
-            val wide = width >= ExpandedWidth
-            Row(Modifier.fillMaxSize()) {
-                if (wide) {
-                    HomeContent(
-                        state.volumes,
-                        actions::open,
-                        actions::openTrash,
-                        compact = true,
-                        modifier = Modifier.width(320.dp).fillMaxHeight(),
-                        bookmarks = state.bookmarks,
-                    )
-                    VerticalDivider()
-                }
-                Box(Modifier.weight(1f).fillMaxHeight()) {
-                    val shown =
-                        when {
-                            searching -> SEARCH_KEY
-                            location == null -> HOME_KEY
-                            else -> folderKey(location)
+            },
+            bottomBar = {
+                val clip = state.clipboard
+                if (clip != null) {
+                    BottomAppBar {
+                        Text(
+                            pluralStringResource(
+                                if (clip.mode ==
+                                    ClipMode.Copy
+                                ) {
+                                    R.plurals.clip_copy
+                                } else {
+                                    R.plurals.clip_move
+                                },
+                                clip.files.size,
+                                clip.files.size,
+                            ),
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.weight(1f).padding(start = 16.dp),
+                        )
+                        TextButton(onClick = actions::cancelClipboard) { Text(stringResource(R.string.action_cancel)) }
+                        Button(onClick = actions::paste, enabled = state.location != null, modifier = Modifier.padding(end = 12.dp)) {
+                            Text(stringResource(R.string.action_paste_here))
                         }
-                    saveable.SaveableStateProvider(shown) {
-                        when {
-                            state.location == null && state.search == null && !wide -> {
-                                HomeContent(
-                                    state.volumes,
-                                    actions::open,
-                                    actions::openTrash,
-                                    compact = false,
-                                    modifier = Modifier.fillMaxSize(),
-                                    bookmarks = state.bookmarks,
-                                )
-                            }
+                    }
+                }
+            },
+            snackbarHost = { SnackbarHost(snackbar) },
+        ) { padding ->
+            BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
+                val width = maxWidth
+                val wide = width >= ExpandedWidth
+                Row(Modifier.fillMaxSize()) {
+                    if (wide) {
+                        HomeContent(
+                            state.volumes,
+                            actions::open,
+                            actions::openTrash,
+                            compact = true,
+                            modifier = Modifier.width(320.dp).fillMaxHeight(),
+                            bookmarks = state.bookmarks,
+                        )
+                        VerticalDivider()
+                    }
+                    Box(Modifier.weight(1f).fillMaxHeight()) {
+                        // Into a folder slides forward, up slides back; the search fades through. Each page
+                        // keeps the state it was shown with, so a folder sliding away still lists its own files.
+                        TesseraPageTransition(
+                            state,
+                            depth = { s -> s.location?.let { FolderKeys.depth(it.path) } ?: 0 },
+                            onBack = if (state.location != null && pageBack) ({ actions.back() }) else null,
+                            across = { a, b -> (a.search != null) != (b.search != null) },
+                            contentKey = ::pageKey,
+                            label = "folder",
+                        ) { s ->
+                            saveable.SaveableStateProvider(pageKey(s)) {
+                                when {
+                                    s.location == null && s.search == null && !wide -> {
+                                        HomeContent(
+                                            state.volumes,
+                                            actions::open,
+                                            actions::openTrash,
+                                            compact = false,
+                                            modifier = Modifier.fillMaxSize(),
+                                            bookmarks = state.bookmarks,
+                                        )
+                                    }
 
-                            state.location == null && state.search == null -> {
-                                Empty(stringResource(R.string.pick_a_location))
-                            }
+                                    s.location == null && s.search == null -> {
+                                        Empty(stringResource(R.string.pick_a_location))
+                                    }
 
-                            else -> {
-                                BrowserContent(
-                                    state = state,
-                                    entries = entriesShown,
-                                    columnsHint = width,
-                                    onItemClick = { entry ->
-                                        when {
-                                            state.selection.isNotEmpty() -> actions.toggleSelection(entry.file)
+                                    else -> {
+                                        BrowserContent(
+                                            state = s,
+                                            entries = s.search?.results ?: s.entries,
+                                            columnsHint = width,
+                                            onItemClick = { entry ->
+                                                when {
+                                                    s.selection.isNotEmpty() -> actions.toggleSelection(entry.file)
 
-                                            entry.isDirectory -> actions.open(entry.file)
+                                                    entry.isDirectory -> actions.open(entry.file)
 
-                                            // Archives open here (contents, Extract), not in another app.
-                                            Archives.isArchive(entry.file) -> dialog = FileDialog.Archive(entry.file)
+                                                    // Archives open here (contents, Extract), not in another app.
+                                                    Archives.isArchive(entry.file) -> dialog = FileDialog.Archive(entry.file)
 
-                                            else -> actions.openFile(entry.file)
-                                        }
-                                    },
-                                    onItemLongClick = { actions.toggleSelection(it.file) },
-                                    onRefresh = actions::refresh,
-                                )
+                                                    else -> actions.openFile(entry.file)
+                                                }
+                                            },
+                                            onItemLongClick = { actions.toggleSelection(it.file) },
+                                            onRefresh = actions::refresh,
+                                        )
+                                    }
+                                }
                             }
                         }
                     }

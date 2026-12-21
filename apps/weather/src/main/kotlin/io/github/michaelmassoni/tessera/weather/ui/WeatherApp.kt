@@ -62,6 +62,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import io.github.michaelmassoni.tessera.core.design.TesseraPageTransition
 import io.github.michaelmassoni.tessera.core.design.TesseraSearchTopBar
 import io.github.michaelmassoni.tessera.weather.PlacePage
 import io.github.michaelmassoni.tessera.weather.R
@@ -120,34 +121,44 @@ fun WeatherApp(
             ) { LoadingIndicator() }
         }
 
-        state.pages.isEmpty() || showPlaces -> {
-            saveable.SaveableStateProvider(PLACES_KEY) {
-                PlacesScreen(
-                    state = state,
-                    actions = actions,
-                    snackbar = snackbar,
-                    onBack =
-                        if (state.pages.isNotEmpty()) {
-                            {
-                                saveable.removeState(PLACES_KEY)
-                                showPlaces = false
-                            }
-                        } else {
-                            null
-                        },
-                    onOpen = { id ->
-                        actions.show(id)
+        else -> {
+            val closePlaces =
+                if (state.pages.isNotEmpty()) {
+                    {
                         saveable.removeState(PLACES_KEY)
                         showPlaces = false
-                    },
-                    modifier = modifier,
-                )
-            }
-        }
-
-        else -> {
-            saveable.SaveableStateProvider(FORECAST_KEY) {
-                ForecastPager(state, actions, now, snackbar, onPlaces = { showPlaces = true }, modifier = modifier)
+                    }
+                } else {
+                    null
+                }
+            val places = state.pages.isEmpty() || showPlaces
+            // The places list opens over the forecast (and is the first-run screen).
+            TesseraPageTransition(
+                places,
+                depth = { if (it) 1 else 0 },
+                modifier = modifier,
+                onBack = closePlaces.takeIf { places },
+                label = "places",
+            ) { shown ->
+                if (shown) {
+                    saveable.SaveableStateProvider(PLACES_KEY) {
+                        PlacesScreen(
+                            state = state,
+                            actions = actions,
+                            snackbar = snackbar,
+                            onBack = closePlaces,
+                            onOpen = { id ->
+                                actions.show(id)
+                                saveable.removeState(PLACES_KEY)
+                                showPlaces = false
+                            },
+                        )
+                    }
+                } else {
+                    saveable.SaveableStateProvider(FORECAST_KEY) {
+                        ForecastPager(state, actions, now, snackbar, onPlaces = { showPlaces = true })
+                    }
+                }
             }
         }
     }
@@ -183,43 +194,53 @@ private fun ForecastPager(
     val day = detailDay
     // The pager leaves composition while a day's details are shown: this keeps each page's scroll.
     val saveable = rememberSaveableStateHolder()
-    if (day != null && detailForecast != null) {
-        saveable.SaveableStateProvider(DAY_KEY) {
-            DayDetailScreen(
-                forecast = detailForecast,
-                placeName = placeName(current),
-                units = state.units,
-                now = now,
-                date = LocalDate.ofEpochDay(day),
-                metric = Metric.valueOf(detailMetric),
-                onSelect = { date, metric ->
+    val closeDay = {
+        saveable.removeState(DAY_KEY)
+        detailDay = null
+    }
+    // A day's details open over the pager, for the page they were opened from.
+    TesseraPageTransition(
+        day.takeIf { detailForecast != null },
+        depth = { if (it != null) 1 else 0 },
+        modifier = modifier,
+        onBack = if (day != null && detailForecast != null) closeDay else null,
+        // Another day picked inside the details changes the page in place.
+        contentKey = { it != null },
+        label = "day",
+    ) { shownDay ->
+        if (shownDay != null && detailForecast != null) {
+            saveable.SaveableStateProvider(DAY_KEY) {
+                DayDetailScreen(
+                    forecast = detailForecast,
+                    placeName = placeName(current),
+                    units = state.units,
+                    now = now,
+                    date = LocalDate.ofEpochDay(shownDay),
+                    metric = Metric.valueOf(detailMetric),
+                    onSelect = { date, metric ->
+                        detailDay = date.toEpochDay()
+                        detailMetric = metric.name
+                    },
+                    onBack = closeDay,
+                )
+            }
+            return@TesseraPageTransition
+        }
+        saveable.SaveableStateProvider(PAGER_KEY) {
+            ForecastScaffold(
+                state,
+                actions,
+                now,
+                snackbar,
+                onPlaces,
+                pager,
+                current,
+                onDetail = { date, metric ->
                     detailDay = date.toEpochDay()
                     detailMetric = metric.name
                 },
-                onBack = {
-                    saveable.removeState(DAY_KEY)
-                    detailDay = null
-                },
-                modifier = modifier,
             )
         }
-        return
-    }
-    saveable.SaveableStateProvider(PAGER_KEY) {
-        ForecastScaffold(
-            state,
-            actions,
-            now,
-            snackbar,
-            onPlaces,
-            pager,
-            current,
-            onDetail = { date, metric ->
-                detailDay = date.toEpochDay()
-                detailMetric = metric.name
-            },
-            modifier = modifier,
-        )
     }
     state.openWarning?.let { WarningSheet(it, state.warningText, state.warningFailed, actions::closeWarning) }
 }
@@ -318,7 +339,6 @@ fun PlacesScreen(
     onOpen: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    if (onBack != null) BackHandler(onBack = onBack)
     Scaffold(
         modifier = modifier,
         topBar = {

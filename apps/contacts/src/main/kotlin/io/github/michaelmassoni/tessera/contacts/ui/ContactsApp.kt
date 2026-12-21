@@ -64,6 +64,7 @@ import io.github.michaelmassoni.tessera.contacts.engine.AccountRef
 import io.github.michaelmassoni.tessera.contacts.engine.ContactDetail
 import io.github.michaelmassoni.tessera.contacts.engine.ContactForm
 import io.github.michaelmassoni.tessera.contacts.engine.ContactSummary
+import io.github.michaelmassoni.tessera.core.design.TesseraPageTransition
 import io.github.michaelmassoni.tessera.core.design.TesseraSearchBar
 import io.github.michaelmassoni.tessera.core.design.keyboardVisible
 import kotlinx.coroutines.flow.Flow
@@ -205,9 +206,24 @@ fun ContactsApp(
                 }
             }
         } else {
-            AnimatedContent(
+            TesseraPageTransition(
                 Screen(detail, editor),
-                transitionSpec = { fadeIn() togetherWith fadeOut() },
+                depth = { s ->
+                    if (s.editor != null) {
+                        2
+                    } else if (s.detail != null) {
+                        1
+                    } else {
+                        0
+                    }
+                },
+                // Over the BackHandlers above, which still go back beside the list on a wide screen.
+                onBack =
+                    when {
+                        editor != null -> closeEditor
+                        detail != null -> detailActions::back
+                        else -> null
+                    },
                 contentKey = { it.key },
                 label = "screen",
             ) { s ->
