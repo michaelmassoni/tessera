@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
 import io.github.michaelmassoni.tessera.core.cast.CastButton
 import io.github.michaelmassoni.tessera.core.cast.castingTo
+import io.github.michaelmassoni.tessera.core.design.TesseraPageTransition
 import io.github.michaelmassoni.tessera.core.player.PlayerSheet
 import io.github.michaelmassoni.tessera.core.player.Progress
 import io.github.michaelmassoni.tessera.core.player.rememberSmoothProgress
@@ -135,15 +136,6 @@ fun PodcastsApp(
         PageKeys.closed(screen.keys, to.keys).forEach(saveable::removeState)
         screen = to
     }
-    var backProgress by remember { mutableFloatStateOf(0f) }
-    PredictiveBackHandler(enabled = screen.stack.isNotEmpty()) { events ->
-        try {
-            events.collect { backProgress = it.progress }
-            navigate(screen.copy(stack = screen.stack.dropLast(1)))
-        } finally {
-            backProgress = 0f
-        }
-    }
 
     fun open(page: Page) {
         if (screen.stack.lastOrNull() != page) navigate(screen.copy(stack = screen.stack + page))
@@ -191,27 +183,17 @@ fun PodcastsApp(
             },
         ) {
             Column(Modifier.fillMaxSize()) {
-                AnimatedContent(
+                TesseraPageTransition(
                     targetState = screen,
+                    // A tab is the top level; each page opened from it goes one deeper.
+                    depth = { it.stack.size },
+                    modifier = Modifier.weight(1f),
+                    onBack = if (screen.stack.isNotEmpty()) back else null,
+                    // Another tab from the bar fades through, even from a page deep in the last one.
+                    across = { from, to -> from.tab != to.tab },
                     // The same key as the saved state, so a page is never composed twice during a transition.
                     contentKey = { it.keys.last() },
-                    transitionSpec = {
-                        val deeper = targetState.stack.size > initialState.stack.size
-                        val shallower = targetState.stack.size < initialState.stack.size
-                        when {
-                            deeper -> (slideInHorizontally(tween(300)) { it / 5 } + fadeIn(tween(300))) togetherWith fadeOut(tween(150))
-                            shallower -> fadeIn(tween(250)) togetherWith (slideOutHorizontally(tween(250)) { it / 5 } + fadeOut(tween(200)))
-                            else -> fadeIn(tween(220, delayMillis = 60)) togetherWith fadeOut(tween(90))
-                        }
-                    },
                     label = "pages",
-                    modifier =
-                        Modifier.weight(1f).graphicsLayer {
-                            val p = backProgress
-                            scaleX = 1f - 0.08f * p
-                            scaleY = 1f - 0.08f * p
-                            translationX = p * 32.dp.toPx()
-                        },
                 ) { s ->
                     saveable.SaveableStateProvider(s.keys.last()) {
                         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {

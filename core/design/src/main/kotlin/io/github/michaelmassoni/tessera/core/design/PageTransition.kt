@@ -101,6 +101,7 @@ fun pageTransform(
  * deeper and back slide ([PageMove]), pages at the same depth (tabs) fade through.
  *
  * [depth] says how deep a page is: the top level (a tab) is 0, an item opened from it 1, and so on.
+ * [across] marks changes that fade through whatever the depths (a tab picked from a deep page).
  * Given [onBack], the back gesture previews leaving the page (it shrinks with the swipe) and calls
  * [onBack] when released; a `BackHandler` inside a page (clearing a search, a selection) still
  * goes first. Inside, [LocalSharedTransitionScope] and [LocalPageAnimationScope] let an element
@@ -113,6 +114,7 @@ fun <S> TesseraPageTransition(
     depth: (S) -> Int,
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
+    across: (from: S, to: S) -> Boolean = { _, _ -> false },
     contentKey: (S) -> Any? = { it },
     label: String = "page",
     content: @Composable AnimatedContentScope.(S) -> Unit,
@@ -123,7 +125,10 @@ fun <S> TesseraPageTransition(
         AnimatedContent(
             targetState = targetState,
             modifier = Modifier.fillMaxSize(),
-            transitionSpec = { pageTransform(move(depth), motion) },
+            transitionSpec = {
+                val move = if (across(initialState, targetState)) PageMove.Across else move(depth)
+                pageTransform(move, motion)
+            },
             contentKey = contentKey,
             label = label,
         ) { page ->
