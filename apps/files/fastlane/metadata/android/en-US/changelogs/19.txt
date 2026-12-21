@@ -1,0 +1,1 @@
+Folders slide in and out, Trash slides in, and the back gesture previews going back.

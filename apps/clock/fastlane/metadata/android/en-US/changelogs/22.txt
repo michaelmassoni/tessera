@@ -1,0 +1,1 @@
+Tabs fade between each other, the sleep screen slides in, and the back gesture previews going back.

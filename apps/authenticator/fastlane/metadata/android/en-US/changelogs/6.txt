@@ -1,0 +1,1 @@
+Screens slide in and out, and the back gesture previews going back. Settings pages preview the back gesture as you swipe.

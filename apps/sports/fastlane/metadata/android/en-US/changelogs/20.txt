@@ -1,0 +1,1 @@
+Teams, box scores and leagues slide in and out, and the back gesture previews going back.

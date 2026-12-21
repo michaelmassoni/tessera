@@ -1,0 +1,1 @@
+Conversations, details and pictures slide in and out, and the back gesture previews going back.

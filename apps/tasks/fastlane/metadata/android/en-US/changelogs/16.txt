@@ -1,0 +1,1 @@
+Tasks slide the same way as every Tessera app. Settings pages preview the back gesture as you swipe.
