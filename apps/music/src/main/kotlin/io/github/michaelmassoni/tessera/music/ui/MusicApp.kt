@@ -29,7 +29,6 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
@@ -70,7 +69,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
@@ -1033,7 +1031,7 @@ private fun ArtistScreen(
                             AlbumArt(
                                 artist.albums.firstOrNull()?.id ?: 0,
                                 size = 160.dp,
-                                modifier = Modifier.clip(CircleShape).sharedArt("artist-${artist.id}"),
+                                modifier = Modifier.sharedArt("artist-${artist.id}"),
                             )
                             Text(
                                 artist.name.ifBlank { stringResource(R.string.unknown_artist) },

@@ -1,0 +1,1 @@
+Artist pictures keep the same rounded-square shape as you open and close an artist, instead of flicking between a circle and a square.
