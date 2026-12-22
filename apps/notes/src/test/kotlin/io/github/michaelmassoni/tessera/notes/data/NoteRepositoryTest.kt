@@ -43,6 +43,18 @@ class NoteRepositoryTest {
         assertFalse(File(tmp.root, "notes").listFiles()!!.any { it.name.endsWith(".tmp") })
     }
 
+    @Test fun `an unreadable note is kept, and known about on every start`() {
+        assertTrue(repo().complete)
+        File(tmp.root, "notes/n1.json").writeText("{not json")
+        val r = repo()
+        assertFalse(r.complete)
+        r.save(Note(id = "n1", title = "New", created = 1, modified = 1))
+        assertEquals("New", repo().get("n1")!!.title)
+        assertFalse(repo().complete)
+        val aside = File(tmp.root, "notes").listFiles()!!.single { it.name.startsWith("n1.json.unreadable-") }
+        assertEquals("{not json", aside.readText())
+    }
+
     @Test fun `trash, restore, purge after seven days and empty trash`() {
         val r = repo()
         val a = r.save(r.create().copy(body = "a", pinned = true))!!

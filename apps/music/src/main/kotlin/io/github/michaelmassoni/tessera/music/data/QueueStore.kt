@@ -1,6 +1,7 @@
 package io.github.michaelmassoni.tessera.music.data
 
 import android.content.Context
+import io.github.michaelmassoni.tessera.core.settings.DataFile
 import io.github.michaelmassoni.tessera.music.engine.SavedPosition
 import io.github.michaelmassoni.tessera.music.engine.SavedQueue
 import kotlinx.coroutines.CoroutineScope
@@ -10,19 +11,19 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
-import java.io.IOException
 import kotlin.random.Random
 
 /**
  * The play queue in `queue.json`, and where playback is in `queue-position.json`, which is small
  * enough to write every few seconds. Everything is encoded and written on one background thread, in
  * the order asked. A position names the queue it's for, so one left from another queue is ignored.
+ * A queue that won't read is replaced by the next one, not set aside: it's only what was playing.
  */
 class QueueStore(
     dir: File,
 ) {
-    private val queueFile = File(dir, "queue.json")
-    private val positionFile = File(dir, "queue-position.json")
+    private val queueFile = DataFile(File(dir, "queue.json"))
+    private val positionFile = DataFile(File(dir, "queue-position.json"))
     private val writer = Dispatchers.IO.limitedParallelism(1)
     private val scope = CoroutineScope(SupervisorJob() + writer)
 
@@ -41,14 +42,15 @@ class QueueStore(
     ) {
         scope.launch {
             val queue = current ?: return@launch
-            positionFile.replaceText(SavedPosition(queue, index, positionMs).encode())
+            // Not synced to disk: it's written every few seconds, and the queue has a position too.
+            val _ = positionFile.tryWrite(SavedPosition(queue, index, positionMs).encode(), sync = false)
         }
     }
 
     /** The saved queue, after any save still waiting. Blocking. */
     fun load(): SavedQueue? =
         runBlocking(writer) {
-            val saved = read(queueFile)?.let(SavedQueue::decode)
+            val saved = queueFile.readOrNull { it }?.let(SavedQueue::decode)
             when {
                 saved == null -> {
                     current = null
@@ -62,7 +64,7 @@ class QueueStore(
 
                 else -> {
                     current = saved.id
-                    read(positionFile)?.let(SavedPosition::decode)?.let(saved::at) ?: saved
+                    positionFile.readOrNull { it }?.let(SavedPosition::decode)?.let(saved::at) ?: saved
                 }
             }
         }
@@ -76,20 +78,13 @@ class QueueStore(
         // Until the queue is written, no position can be for it.
         current = null
         if (queue == null) {
-            queueFile.delete()
-            positionFile.delete()
+            val _ = runCatching { queueFile.delete() }
+            val _ = runCatching { positionFile.delete() }
         } else {
             val id = Random.nextLong(1, Long.MAX_VALUE)
-            if (queueFile.replaceText(queue.copy(id = id).encode())) current = id
+            if (queueFile.tryWrite(queue.copy(id = id).encode())) current = id
         }
     }
-
-    private fun read(file: File): String? =
-        try {
-            if (file.exists()) file.readText() else null
-        } catch (_: IOException) {
-            null
-        }
 
     companion object {
         private const val FLUSH_MS = 1_000L

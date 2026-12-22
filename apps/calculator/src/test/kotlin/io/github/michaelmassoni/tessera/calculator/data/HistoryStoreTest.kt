@@ -30,6 +30,16 @@ class HistoryStoreTest {
         assertEquals(listOf(HistoryEntry("2+2", "4", 5)), store().load())
     }
 
+    @Test fun `a file with no readable line is set aside, not written over`() {
+        folder.root.resolve("history.tsv").writeText("\u0000\u0000garbage")
+        val store = store()
+        assertEquals(emptyList<HistoryEntry>(), store.load())
+        store.save(listOf(HistoryEntry("1+1", "2", 1)))
+        assertEquals(1, store().load().size)
+        val aside = folder.root.listFiles()!!.single { it.name.startsWith("history.tsv.unreadable-") }
+        assertEquals("\u0000\u0000garbage", aside.readText())
+    }
+
     @Test fun `prepend keeps the newest 100`() {
         var entries = emptyList<HistoryEntry>()
         repeat(150) { entries = HistoryStore.prepend(entries, HistoryEntry("$it+0", "$it", it.toLong())) }

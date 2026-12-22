@@ -2,6 +2,7 @@ package io.github.michaelmassoni.tessera.tasks
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.lifecycle.lifecycleScope
 import io.github.michaelmassoni.tessera.core.settings.setTesseraContent
 import io.github.michaelmassoni.tessera.tasks.data.TasksPrefs
 import io.github.michaelmassoni.tessera.tasks.engine.Due
@@ -10,12 +11,20 @@ import io.github.michaelmassoni.tessera.tasks.engine.Task
 import io.github.michaelmassoni.tessera.tasks.engine.TaskOps
 import io.github.michaelmassoni.tessera.tasks.ui.AddTaskSheet
 import io.github.michaelmassoni.tessera.tasks.ui.TasksActions
+import kotlinx.coroutines.launch
 import java.util.UUID
 
 /** The widget's +: the add sheet over the home screen, without opening the app. */
 class QuickAddActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        lifecycleScope.launch {
+            tasks.awaitLoaded()
+            show()
+        }
+    }
+
+    private fun show() {
         val listId =
             intent.getStringExtra(EXTRA_LIST) ?: tasks.data.value.lists
                 .minByOrNull { it.order }

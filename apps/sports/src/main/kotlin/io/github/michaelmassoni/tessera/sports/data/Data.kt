@@ -3,6 +3,7 @@ package io.github.michaelmassoni.tessera.sports.data
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
+import io.github.michaelmassoni.tessera.core.settings.DataFile
 import io.github.michaelmassoni.tessera.sports.engine.Espn
 import io.github.michaelmassoni.tessera.sports.engine.Game
 import io.github.michaelmassoni.tessera.sports.engine.GameDetail
@@ -98,16 +99,16 @@ data class Follows(
 }
 
 class FollowStore(
-    private val file: File,
+    file: File,
 ) {
     private val json = Json { ignoreUnknownKeys = true }
+    private val disk = DataFile(file)
 
-    fun load(): Follows = runCatching { json.decodeFromString(Follows.serializer(), file.readText()) }.getOrDefault(Follows())
+    fun load(): Follows = disk.readOrNull { json.decodeFromString(Follows.serializer(), it) } ?: Follows()
 
+    /** If it fails, the next change saves everything again. */
     fun save(follows: Follows) {
-        val tmp = File(file.parentFile, file.name + ".tmp")
-        tmp.writeText(json.encodeToString(Follows.serializer(), follows))
-        tmp.renameTo(file)
+        val _ = disk.tryWrite(json.encodeToString(Follows.serializer(), follows))
     }
 }
 

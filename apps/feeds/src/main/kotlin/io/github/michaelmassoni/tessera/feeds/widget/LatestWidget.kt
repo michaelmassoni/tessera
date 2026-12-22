@@ -58,6 +58,7 @@ class LatestWidget : GlanceAppWidget() {
         id: GlanceId,
     ) {
         val store = context.app.store
+        store.awaitLoaded()
         provideContent {
             val data by store.data.collectAsState()
             // Formatted here, not in a composable (lint: NonObservableLocale).

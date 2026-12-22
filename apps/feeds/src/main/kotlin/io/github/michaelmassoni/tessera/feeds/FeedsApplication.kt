@@ -15,9 +15,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.debounce
-import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.flow.launchIn
-import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.launch
 import java.io.File
 
 /**
@@ -30,33 +28,30 @@ class FeedsApplication : Application() {
     val content: ContentStore by lazy { ContentStore(File(filesDir, "articles")) }
     val icons: IconStore by lazy { IconStore(File(filesDir, "icons")) }
 
-    @OptIn(FlowPreview::class)
     override fun onCreate() {
         super.onCreate()
         NewArticles.ensureChannel(this)
         defaultInterval()
-        // Nothing to refresh until there are feeds (or a server).
-        if (AccountStore(this).yarr != null ||
-            store.data.value.feeds
-                .isNotEmpty()
-        ) {
-            schedule()
-        }
-        store.data
-            .drop(1)
-            .debounce(CHANGE_DELAY_MS)
-            .onEach { data ->
-                if (!scheduled && data.feeds.isNotEmpty()) schedule()
-                LatestWidget.refresh(this)
-                if (data.pending.isNotEmpty() && AccountStore(this).yarr != null) SyncWorker.schedule.afterLocalChange(this)
-            }.launchIn(scope)
+        // Also starts reading the feeds, off the main thread.
+        scope.launch(Dispatchers.IO) { follow() }
     }
 
-    private var scheduled = false
-
-    private fun schedule() {
-        scheduled = true
-        SyncWorker.schedule.apply(this)
+    @OptIn(FlowPreview::class)
+    private suspend fun follow() {
+        // Nothing to refresh until there are feeds (or a server).
+        var scheduled =
+            AccountStore(this).yarr != null ||
+                store.data.value.feeds
+                    .isNotEmpty()
+        if (scheduled) SyncWorker.schedule.apply(this)
+        store.updates.debounce(CHANGE_DELAY_MS).collect { data ->
+            if (!scheduled && data.feeds.isNotEmpty()) {
+                scheduled = true
+                SyncWorker.schedule.apply(this)
+            }
+            LatestWidget.refresh(this)
+            if (data.pending.isNotEmpty() && AccountStore(this).yarr != null) SyncWorker.schedule.afterLocalChange(this)
+        }
     }
 
     /** Feeds refreshes every hour unless the person chose otherwise (the DAV apps default to 4). */

@@ -66,10 +66,10 @@ before fixing it.
 
 ## Wave 2: shared foundations and the build
 
-- [ ] **W2.1 One safe file store.** Tasks, Feeds, Podcasts, Sports and Weather treat an unreadable file
+- [x] **W2.1 One safe file store.** Tasks, Feeds, Podcasts, Sports and Weather treat an unreadable file
   as empty and then write over it. Give `core:settings` one atomic JSON file helper (temporary file,
   sync to disk, rename; an unreadable file is set aside), and move every app's copy to it.
-- [ ] **W2.2 Startup:** Feeds and Tasks read their whole data file on the main thread at launch. Load
+- [x] **W2.2 Startup:** Feeds and Tasks read their whole data file on the main thread at launch. Load
   off it, after W2.1.
 - [ ] **W2.3 Release lint and workflow.** `release.yml` and decisions.md say releases run
   `lintVitalRelease`; `checkReleaseBuilds = false` stops it (*confirmed*). Turn it on or correct them.

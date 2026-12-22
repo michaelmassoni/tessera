@@ -12,9 +12,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.debounce
-import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.flow.launchIn
-import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.launch
 import java.io.File
 
 /**
@@ -31,21 +29,22 @@ class TasksApplication : Application() {
         Reminders.ensureChannel(this)
         // Follows the Sync settings (0.1 synced every 15 minutes, fixed).
         if (AccountStore(this).account != null) SyncWorker.schedule.apply(this)
-        store.data
-            .drop(1)
-            .debounce(CHANGE_DELAY_MS)
-            .onEach { data ->
-                Reminders.schedule(this)
-                TasksWidget.refresh(this)
+        // Also starts reading the tasks, off the main thread.
+        scope.launch(Dispatchers.IO) {
+            store.updates.debounce(CHANGE_DELAY_MS).collect { data ->
+                Reminders.schedule(this@TasksApplication)
+                TasksWidget.refresh(this@TasksApplication)
                 val synced =
                     data.lists
                         .filter { it.synced }
                         .map { it.id }
                         .toSet()
-                if (AccountStore(this).account != null && data.tasks.any { it.listId in synced && (it.dirty || it.deleted) }) {
-                    SyncWorker.schedule.afterLocalChange(this)
+                val waiting = data.tasks.any { it.listId in synced && (it.dirty || it.deleted) }
+                if (waiting && AccountStore(this@TasksApplication).account != null) {
+                    SyncWorker.schedule.afterLocalChange(this@TasksApplication)
                 }
-            }.launchIn(scope)
+            }
+        }
     }
 
     private companion object {

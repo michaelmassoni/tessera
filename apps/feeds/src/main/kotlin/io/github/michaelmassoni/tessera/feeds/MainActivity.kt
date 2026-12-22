@@ -14,6 +14,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import io.github.michaelmassoni.tessera.core.dav.SyncProblem
@@ -40,6 +41,7 @@ import io.github.michaelmassoni.tessera.feeds.ui.FeedsActions
 import io.github.michaelmassoni.tessera.feeds.ui.FeedsApp
 import io.github.michaelmassoni.tessera.feeds.ui.FeedsState
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import io.github.michaelmassoni.tessera.core.settings.R as SettingsR
@@ -66,6 +68,9 @@ class MainActivity : ComponentActivity() {
         val work = WorkManager.getInstance(this).getWorkInfosForUniqueWorkFlow(SyncWorker.schedule.soonName)
         setTesseraContent {
             SetupGate(feedsSetup) {
+                // Nothing to show for the moment it takes to read the feeds (no feeds would be wrong).
+                val loaded by app.store.loaded.collectAsStateWithLifecycle()
+                if (!loaded) return@SetupGate
                 val data by app.store.data.collectAsStateWithLifecycle()
                 val infos by work.collectAsStateWithLifecycle(emptyList())
                 val syncing = infos.any { it.state == WorkInfo.State.RUNNING }
@@ -136,8 +141,11 @@ class MainActivity : ComponentActivity() {
         swipeLeft = FeedsPrefs.swipeLeft(this)
         // Opening the app brings what's new, unless it synced in the last few minutes.
         if (System.currentTimeMillis() - accounts.lastSync > RESYNC_AFTER_MS) {
-            refreshes.start(articleIds(), asked = false)
-            SyncWorker.schedule.soon(this, delaySeconds = 0)
+            lifecycleScope.launch {
+                app.store.awaitLoaded()
+                refreshes.start(articleIds(), asked = false)
+                SyncWorker.schedule.soon(this@MainActivity, delaySeconds = 0)
+            }
         }
     }
 

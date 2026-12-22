@@ -23,6 +23,9 @@ data class BackupManifest(
  * first (a properties file), then the files of each storage root under its name
  * (`files/notes/a.json`, `prefs/settings.xml`…). A suite backup is a zip of app backups
  * (`apps/<package>.zip`) after its own manifest.
+ *
+ * What [DataFile] set aside as unreadable is backed up too, as it may be the only copy of someone's
+ * data, and a restore doesn't clear it from the phone. Its temporary files stay out.
  */
 object BackupArchive {
     const val FORMAT = 1
@@ -36,7 +39,7 @@ object BackupArchive {
     fun excluded(
         path: String,
         extra: List<String> = emptyList(),
-    ): Boolean = path.endsWith(".tmp") || (ALWAYS_EXCLUDED + extra).any { path.startsWith(it) }
+    ): Boolean = path.endsWith(DataFile.TEMP) || (ALWAYS_EXCLUDED + extra).any { path.startsWith(it) }
 
     fun write(
         out: OutputStream,
@@ -90,10 +93,11 @@ object BackupArchive {
         try {
             val manifest = unpack(input, roots.keys, staging, exclude, check)
             for ((name, root) in roots) {
-                // Clear what a backup would hold, leaving out what it never contains.
+                // Clear what a backup would hold, leaving out what it never contains or was set aside here.
                 root
                     .walkBottomUp()
-                    .filter { it.isFile && !excluded("$name/" + it.relativeTo(root).invariantSeparatorsPath, exclude) }
+                    .filter { it.isFile && DataFile.UNREADABLE !in it.name }
+                    .filterNot { excluded("$name/" + it.relativeTo(root).invariantSeparatorsPath, exclude) }
                     .forEach { it.delete() }
                 File(staging, name).takeIf { it.isDirectory }?.copyRecursively(root, overwrite = true)
             }

@@ -18,6 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -71,11 +72,15 @@ class TasksWidgetSettingsActivity : ComponentActivity() {
                     TasksWidgetSettings.from(getAppWidgetState(this@TasksWidgetSettingsActivity, PreferencesGlanceStateDefinition, it))
             }
         }
-        val lists =
-            tasks.data.value.lists
-                .sortedBy { it.order }
         val stars = TasksPrefs.stars(this)
         setTesseraContent {
+            val loaded by tasks.loaded.collectAsState()
+            if (!loaded) return@setTesseraContent
+            val lists =
+                remember {
+                    tasks.data.value.lists
+                        .sortedBy { it.order }
+                }
             Screen(lists, stars, settings, { settings = it }, onDone = {
                 lifecycleScope.launch {
                     glanceId?.let { id ->

@@ -11,6 +11,7 @@ import android.location.LocationManager
 import android.os.Build
 import android.os.CancellationSignal
 import androidx.core.content.edit
+import io.github.michaelmassoni.tessera.core.settings.DataFile
 import io.github.michaelmassoni.tessera.weather.engine.Place
 import io.github.michaelmassoni.tessera.weather.engine.PrecipitationUnit
 import io.github.michaelmassoni.tessera.weather.engine.TemperatureUnit
@@ -48,17 +49,17 @@ class WeatherApi {
 
 /** Saved places, in order, as JSON in app storage. */
 class PlaceStore(
-    private val file: File,
+    file: File,
 ) {
     private val json = Json { ignoreUnknownKeys = true }
     private val serializer = ListSerializer(Place.serializer())
+    private val disk = DataFile(file)
 
-    fun load(): List<Place> = runCatching { json.decodeFromString(serializer, file.readText()) }.getOrDefault(emptyList())
+    fun load(): List<Place> = disk.readOrNull { json.decodeFromString(serializer, it) }.orEmpty()
 
+    /** If it fails, the next change saves everything again. */
     fun save(places: List<Place>) {
-        val tmp = File(file.parentFile, file.name + ".tmp")
-        tmp.writeText(json.encodeToString(serializer, places))
-        tmp.renameTo(file)
+        val _ = disk.tryWrite(json.encodeToString(serializer, places))
     }
 }
 

@@ -57,7 +57,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         lifecycleScope.launch(Dispatchers.IO) {
             cards.load()
-            images.cleanUp(cards.all())
+            // Cards that couldn't be read may still name pictures.
+            if (cards.complete) images.cleanUp(cards.all())
         }
         if (savedInstanceState == null) handle(intent)
         val actions = Actions()

@@ -1,5 +1,6 @@
 package io.github.michaelmassoni.tessera.music.data
 
+import io.github.michaelmassoni.tessera.core.settings.DataFile
 import io.github.michaelmassoni.tessera.music.engine.LikeChange
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -14,13 +15,18 @@ class LikeChanges {
     private val lock = Any()
     private val changes = MutableStateFlow<Map<Long, LikeChange>?>(null)
 
+    /** Kept from the read to the writes, so a file that can't be read isn't written over. Guarded by [lock]. */
+    private var disk: DataFile? = null
+
+    private fun disk(file: File) = disk ?: DataFile(file).also { disk = it }
+
     /** Every change from now on (null until [read]). */
     val flow: StateFlow<Map<Long, LikeChange>?> = changes.asStateFlow()
 
     fun read(file: File): Map<Long, LikeChange> =
         changes.value ?: synchronized(lock) {
-            changes.value ?: file
-                .readOrSetAside { Json.decodeFromString(serializer, it) }
+            changes.value ?: disk(file)
+                .readOrNull { Json.decodeFromString(serializer, it) }
                 .orEmpty()
                 .also { changes.value = it }
         }
@@ -33,7 +39,7 @@ class LikeChanges {
         synchronized(lock) {
             val updated = change(read(file))
             changes.value = updated
-            file.replaceText(Json.encodeToString(serializer, updated))
+            val _ = disk(file).tryWrite(Json.encodeToString(serializer, updated))
         }
     }
 

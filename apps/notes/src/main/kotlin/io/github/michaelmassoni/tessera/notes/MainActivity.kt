@@ -33,7 +33,10 @@ class MainActivity : ComponentActivity() {
             initializer {
                 // Built here, not taken from the activity, so the view model doesn't hold on to it.
                 val pruner = NoteImages(applicationContext)
-                NotesViewModel(notes, Dispatchers.IO, Dispatchers.Default, afterLoad = { pruner.prune(it) })
+                NotesViewModel(notes, Dispatchers.IO, Dispatchers.Default, afterLoad = {
+                    // Notes that couldn't be read may still have pictures.
+                    if (notes.complete) pruner.prune(it)
+                })
             }
         }
     }

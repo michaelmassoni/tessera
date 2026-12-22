@@ -44,6 +44,7 @@ import io.github.michaelmassoni.tessera.core.dav.SyncProblems
 import io.github.michaelmassoni.tessera.core.dav.isDeleted
 import io.github.michaelmassoni.tessera.core.dav.isSuccess
 import io.github.michaelmassoni.tessera.core.dav.stopsSync
+import io.github.michaelmassoni.tessera.core.settings.DataFile
 import java.io.File
 import java.net.URI
 import java.net.URLEncoder
@@ -282,7 +283,7 @@ class ContactsSync(
                         put(RawContacts.DIRTY, 0)
                     },
                 )
-                file(name).writeText(text)
+                keep(name, text)
                 if (reply.etag == null) refetch += name
             }
 
@@ -347,7 +348,7 @@ class ContactsSync(
                 null,
                 null,
             )
-            file(name).writeText(text)
+            keep(name, text)
             if (reply.etag == null) refetch += name
         } else if (reply.code == 412 || (reply.code == 409 && g.name != null)) {
             refetch += name
@@ -456,7 +457,7 @@ class ContactsSync(
                             .mapNotNull { byUid[it] }
                             .toSet(),
                     )
-                    file(g.name).writeText(g.text)
+                    keep(g.name, g.text)
                     resolver.update(
                         ContentUris.withAppendedId(groupsUri, g.id),
                         ContentValues().apply { put(Groups.SYNC1, g.etag) },
@@ -572,7 +573,7 @@ class ContactsSync(
         // As the provider keeps it, to tell an edit made while the photo is on its way.
         val stored = if (photo != null && isPicture(photo)) readContact(id, contact.uid) else null
         val written = stored != null && writePhoto(id, photo!!)
-        file(name).writeText(text)
+        keep(name, text)
         val arrived = written && photoArrives(id)
         val done =
             ContentValues().apply {
@@ -943,6 +944,12 @@ class ContactsSync(
     private fun nameOf(h: String) = URI(h).rawPath.trimEnd('/').substringAfterLast('/')
 
     private fun file(name: String) = File(store, hash(name.toByteArray()).take(32) + ".vcf")
+
+    /** Keeps the server's copy. Never half of it: what the phone doesn't show goes back to the server from here. */
+    private fun keep(
+        name: String,
+        text: String,
+    ) = DataFile(file(name)).write(text)
 
     private fun saved(name: String): Component? =
         file(name)

@@ -1,13 +1,16 @@
 package io.github.michaelmassoni.tessera.feeds.data
 
+import io.github.michaelmassoni.tessera.core.settings.DataFile
 import io.github.michaelmassoni.tessera.feeds.engine.FeedData
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.dropWhile
 import kotlinx.coroutines.launch
-import kotlinx.serialization.SerializationException
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.io.IOException
@@ -16,55 +19,65 @@ import java.io.IOException
  * The one copy of folders, feeds and article metadata in this process, shared by the app, the
  * widget and sync. Changes apply at once to [data] and are written to `feeds.json` in order,
  * atomically (as Tasks' store).
+ *
+ * The file is read in the background from the start. Whoever needs [data] or [update] sooner waits
+ * for it, so nobody ever sees or changes feeds that aren't loaded: on the main thread, or in a
+ * coroutine, check [loaded] or call [awaitLoaded] first.
  */
 class FeedStore(
-    private val file: File,
+    file: File,
     private val scope: CoroutineScope,
 ) {
     private val json = Json { ignoreUnknownKeys = true }
-    private val writes = Any()
-    private val state = MutableStateFlow(load())
-    val data: StateFlow<FeedData> = state.asStateFlow()
+    private val disk = DataFile(file)
+    private val changes = Any()
+    private val state by lazy {
+        MutableStateFlow(disk.readOrNull { json.decodeFromString(FeedData.serializer(), it) } ?: FeedData())
+    }
+    private val _loaded = MutableStateFlow(false)
 
-    private fun load(): FeedData =
-        try {
-            if (file.exists()) json.decodeFromString(FeedData.serializer(), file.readText()) else FeedData()
-        } catch (_: IOException) {
-            FeedData()
-        } catch (_: SerializationException) {
-            FeedData()
-        } catch (_: IllegalArgumentException) {
-            FeedData()
-        }
+    /** What was last written. Touched only while holding [disk]. */
+    private var written: FeedData? = null
+
+    @Volatile private var changed = false
+
+    /** Whether [data] can be read without waiting. */
+    val loaded: StateFlow<Boolean> = _loaded.asStateFlow()
+
+    val data: StateFlow<FeedData> get() = state
+
+    /** [data] from the first change made in this process on, without what was loaded. */
+    val updates: Flow<FeedData> get() = data.dropWhile { !changed }
+
+    init {
+        scope.launch(Dispatchers.IO) { awaitLoaded() }
+    }
+
+    /** Waits for the file to be read, off the caller's thread. */
+    suspend fun awaitLoaded() {
+        withContext(Dispatchers.IO) { state }
+        _loaded.value = true
+    }
 
     /** Applies [change] and saves. Thread-safe; changes apply in the order made. */
     fun update(change: (FeedData) -> FeedData) {
-        var updated: FeedData
-        synchronized(writes) {
-            updated = change(state.value)
+        synchronized(changes) {
+            val updated = change(state.value)
             if (updated == state.value) return
+            changed = true
             state.value = updated
         }
-        scope.launch(Dispatchers.IO) { save(updated) }
+        scope.launch(Dispatchers.IO) { save() }
     }
 
-    private fun save(updated: FeedData) {
-        synchronized(writes) {
-            // A later change may have been written already: write only the latest.
-            if (state.value != updated) return
-            try {
-                val temp = File(file.path + ".tmp")
-                temp.writeText(json.encodeToString(FeedData.serializer(), updated))
-                temp.renameTo(file)
-            } catch (_: IOException) {
-                // The next change writes everything again.
-            }
+    /** Writes the latest data, unless a save asked for earlier already did. Changes don't wait for it. */
+    private fun save() {
+        synchronized(disk) {
+            val latest = state.value
+            if (latest === written) return
+            // If it fails, the next change writes everything again.
+            if (disk.tryWrite(json.encodeToString(FeedData.serializer(), latest))) written = latest
         }
-    }
-
-    /** Re-reads the file (after a restore). */
-    fun reload() {
-        synchronized(writes) { state.value = load() }
     }
 }
 
