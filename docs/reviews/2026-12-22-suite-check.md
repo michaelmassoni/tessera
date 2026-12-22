@@ -53,7 +53,11 @@ before fixing it.
 - [ ] **W1.6 Messages: failed sends.** A failure only shows a toast. Post a notification that opens the
   conversation (scheduled messages above all), and let a failed MMS be sent again. A picture that
   can't be read is dropped silently: say so.
-- [ ] **W1.7 Bump the other apps** for W1.1 and W1.2 (`scripts/release.sh bump`), once those merge.
+- [ ] **W1.8 Choose what to back up** (the maintainer's request, 2026-12-22; after W1.2). Before the suite
+  backup starts, list every Tessera app found, each with a switch, all on by default, so it's clear that
+  all were detected and any can be left out. List an app that can't be backed up with the reason.
+  Afterwards, name what was saved and what failed.
+- [ ] **W1.7 Bump the other apps** for W1.2 and W1.8 (`scripts/release.sh bump`), once those merge.
 
 ## Wave 2: shared foundations and the build
 
