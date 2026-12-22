@@ -5,6 +5,9 @@ Status: agreed 2026-11-23. Calendar, Contacts and Tasks sync with the person's o
 settings follow DAVx5's, which the maintainer uses today ("every 4 hours, and immediately on local
 changes" for all three).
 
+Notes syncs too, with a file server instead of CalDAV: see docs/notes.md, Sync. It shares the sign-in, the
+schedule and the settings below.
+
 ## Design
 
 - **Shared code in `core:dav`** (it's the second and third app to need it): the WebDAV client

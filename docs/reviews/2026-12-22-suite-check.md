@@ -9,6 +9,9 @@ screens were only searched for known problem patterns. Nothing was run on a phon
 built or tested; everything else is from reading the code, so reproduce it (a failing test first)
 before fixing it.
 
+**Status, 2026-12-22:** everything has shipped except W2.7, which needs the maintainer's Pixel. What wasn't tried
+on a real phone or server is in [roadmap.md](../roadmap.md), Left over from the suite check.
+
 ## Rules for parallel work
 
 - Items in one wave don't share files, so they can run at the same time. Don't start a wave until the

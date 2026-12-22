@@ -25,7 +25,7 @@ the reason.
 build-logic/      convention plugins: tessera.android.application, .library, .compose
 core/design       TesseraTheme (MaterialExpressiveTheme + dynamic color), shared components
 core/settings     settings screen, theme and icon settings, theme sync between apps
-core/dav          CalDAV/CardDAV client, accounts, sign-in and sync schedule (Calendar, Contacts, Tasks, Feeds)
+core/dav          CalDAV/CardDAV client, accounts, sign-in and sync schedule (Calendar, Contacts, Tasks, Feeds, Notes)
 core/cast         casting to Chromecasts and TVs without Play Services (Music, Podcasts)
 core/player       the player UI Music and Podcasts share: full-player sheet, output row, smooth progress
 core/barcode      scanning and drawing barcodes (CameraX + ZXing): Authenticator, Wallet, Contacts
