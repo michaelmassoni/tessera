@@ -913,8 +913,10 @@ use. Generating tests from previews means screen authors write a preview, not te
 Paparazzi would also work, but it doesn't use Robolectric's real Android framework.
 
 **Pins:** `espresso-core` is forced to 3.7.0 because the 3.5.1 pulled in by Compose UI test
-crashes on SDK 37. `ComposablePreviewScanner` is pinned to 0.9.3 because 0.10.0 is
-binary-incompatible with Roborazzi 1.79.0. Remove both pins when upstream catches up.
+crashes on SDK 37. `ComposablePreviewScanner` was pinned to 0.9.3 because 0.10.0 is
+binary-incompatible with Roborazzi 1.79.0. Remove the espresso pin when upstream catches up.
+(2026-12-22: Roborazzi 1.82 is built against scanner 0.11 and refuses 0.9, so the two moved together.
+The scanner stays below 0.12 until a Roborazzi release is built against it.)
 
 ## 2026-11-19: Files requests all-files access by default (Accepted)
 
