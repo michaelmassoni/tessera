@@ -7,6 +7,7 @@ import android.provider.BlockedNumberContract
 import android.provider.Telephony
 import androidx.core.net.toUri
 import io.github.michaelmassoni.tessera.messages.engine.Pdu
+import java.io.IOException
 
 /**
  * Writes to the system SMS/MMS database. Android only allows this for the default SMS app,
@@ -65,11 +66,14 @@ class MessageStore(
             },
         )
 
-    /** Marks a sent SMS as sent or failed. A failure sticks even if a later part succeeds. */
+    /**
+     * Marks a sent SMS as sent or failed. A failure sticks even if a later part succeeds. True when
+     * this is what made it fail: not for a second part failing, or a message deleted meanwhile.
+     */
     fun setSmsSent(
         uri: Uri,
         ok: Boolean,
-    ) {
+    ): Boolean {
         val current =
             resolver
                 .query(
@@ -79,7 +83,7 @@ class MessageStore(
                     null,
                     null,
                 )?.use { if (it.moveToFirst()) it.getInt(0) else null }
-        if (ok && current == Telephony.Sms.MESSAGE_TYPE_FAILED) return
+        if (current == null || current == Telephony.Sms.MESSAGE_TYPE_FAILED) return false
         resolver.update(
             uri,
             ContentValues().apply {
@@ -91,7 +95,14 @@ class MessageStore(
             null,
             null,
         )
+        return !ok
     }
+
+    /** The conversation of the SMS or MMS at [uri], or null if it's gone or can't be read. */
+    fun threadOf(uri: Uri): Long? =
+        runCatching {
+            resolver.query(uri, arrayOf("thread_id"), null, null, null)?.use { if (it.moveToFirst()) it.getLong(0) else null }
+        }.getOrNull()
 
     // ---- MMS ----
 
@@ -114,7 +125,10 @@ class MessageStore(
         val read: Boolean = box != Telephony.Mms.MESSAGE_BOX_INBOX,
     )
 
-    /** Records an MMS with its addresses and parts in [thread]; returns its row. */
+    /**
+     * Records an MMS with its addresses and parts in [thread]; returns its row. If that throws part
+     * way, nothing is left behind.
+     */
     fun insertMms(
         thread: Long,
         info: MmsInfo,
@@ -146,6 +160,20 @@ class MessageStore(
             }
         val uri = resolver.insert(Telephony.Mms.CONTENT_URI, values) ?: return null
         val id = uri.lastPathSegment ?: return uri
+        try {
+            insertAddressesAndParts(id, info, parts)
+        } catch (e: Exception) {
+            val _ = runCatching { resolver.delete(uri, null, null) }
+            throw e
+        }
+        return uri
+    }
+
+    private fun insertAddressesAndParts(
+        id: String,
+        info: MmsInfo,
+        parts: List<Pdu.Part>,
+    ) {
         val addresses =
             listOfNotNull(info.from?.let { it to FROM }) + info.to.map { it to TO } + info.cc.map { it to CC } +
                 // A sent message is from us; the MMSC fills in the number.
@@ -168,8 +196,51 @@ class MessageStore(
             )
         }
         parts.forEach { part -> insertPart(id, part) }
-        return uri
     }
+
+    /**
+     * The parts of the stored MMS [id], ready to send again (without the layout, which is made when
+     * sending). Throws if one can't be read.
+     */
+    fun mmsParts(id: Long): List<Pdu.Part> =
+        resolver
+            .query(
+                "content://mms/part".toUri(),
+                arrayOf("_id", "ct", "name", "cid", "cl", "text"),
+                "mid = ?",
+                arrayOf(id.toString()),
+                "seq ASC, _id ASC",
+            )?.use { c ->
+                buildList {
+                    while (c.moveToNext()) {
+                        val type = c.getString(1) ?: continue
+                        if (type == "application/smil") continue
+                        val part =
+                            Pdu.Part(
+                                type,
+                                ByteArray(0),
+                                c.getString(2),
+                                contentId = c.getString(3),
+                                contentLocation = c.getString(4),
+                            )
+                        val text = if (part.isText) c.getString(5) else null
+                        val data = text?.toByteArray() ?: readPart(c.getLong(0))
+                        add(part.copy(data = data, charset = if (part.isText) Pdu.UTF_8 else null))
+                    }
+                }
+            } ?: throw IOException("No parts for MMS $id")
+
+    private fun readPart(id: Long): ByteArray =
+        resolver.openInputStream("content://mms/part/$id".toUri())?.use { it.readBytes() }?.takeIf { it.isNotEmpty() }
+            ?: throw IOException("MMS part $id is empty")
+
+    /** Everyone the stored MMS [id] was sent to. */
+    fun mmsRecipients(id: Long): List<String> =
+        resolver
+            .query("content://mms/$id/addr".toUri(), arrayOf("address", "type"), null, null, null)
+            ?.use { c -> buildList { while (c.moveToNext()) if (c.getInt(1) in RECIPIENTS) c.getString(0)?.let(::add) } }
+            .orEmpty()
+            .distinct()
 
     private fun insertPart(
         mmsId: String,
@@ -195,11 +266,12 @@ class MessageStore(
         if (!text) resolver.openOutputStream(uri)?.use { it.write(part.data) }
     }
 
+    /** Moves an MMS to [box]; false if it's gone. */
     fun setMmsBox(
         uri: Uri,
         box: Int,
         messageId: String? = null,
-    ) {
+    ): Boolean =
         resolver.update(
             uri,
             ContentValues().apply {
@@ -208,8 +280,7 @@ class MessageStore(
             },
             null,
             null,
-        )
-    }
+        ) > 0
 
     fun deleteMms(id: Long) = resolver.delete("content://mms/$id".toUri(), null, null)
 
@@ -299,6 +370,8 @@ class MessageStore(
         const val FROM = 137
         const val TO = 151
         const val CC = 130
+        private const val BCC = 129
+        private val RECIPIENTS = setOf(TO, CC, BCC)
 
         // MMS message types.
         const val TYPE_SEND_REQ = 128

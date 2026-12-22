@@ -5,14 +5,18 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.Person
 import androidx.core.app.RemoteInput
+import androidx.core.content.ContextCompat
 import androidx.core.content.LocusIdCompat
 import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
+import androidx.core.net.toUri
 import io.github.michaelmassoni.tessera.messages.MainActivity
 import io.github.michaelmassoni.tessera.messages.R
 import io.github.michaelmassoni.tessera.messages.engine.Codes
@@ -130,6 +134,74 @@ class Notifier(
     }
 
     fun cancel(thread: Long) = manager.cancel(thread.toInt())
+
+    /**
+     * Says that a message to [addresses] wasn't sent: a toast while its conversation is on screen
+     * (where it shows as not sent), otherwise a notification that opens it, one per conversation.
+     * [thread] is null when Android won't say; the notification then opens the conversation by number.
+     */
+    fun notSent(
+        thread: Long?,
+        addresses: List<String>,
+        text: String,
+    ) {
+        createNotSentChannel()
+        val onScreen = thread != null && Foreground.openThread == thread
+        if (onScreen || !canPostNotSent()) return toastNotSent()
+        val repository = MessagesRepository(context)
+        val name = addresses.joinToString { repository.name(it) ?: it }.ifEmpty { context.getString(R.string.unknown) }
+        val body = context.getString(R.string.not_sent_to, name, text.ifBlank { context.getString(R.string.picture_message) })
+        val id = notSentId(thread, addresses)
+        val open =
+            if (thread != null) {
+                openIntent(thread).putExtra(MainActivity.EXTRA_ADDRESSES, addresses.toTypedArray())
+            } else {
+                Intent(Intent.ACTION_SENDTO, "smsto:${Uri.encode(addresses.joinToString(","))}".toUri(), context, MainActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            }
+        val notification =
+            NotificationCompat
+                .Builder(context, NOT_SENT_CHANNEL)
+                .setSmallIcon(DesignR.drawable.ic_chat)
+                .setContentTitle(context.getString(R.string.send_failed))
+                .setContentText(body)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+                .setCategory(NotificationCompat.CATEGORY_ERROR)
+                .setContentIntent(
+                    PendingIntent.getActivity(context, id, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT),
+                ).setAutoCancel(true)
+                .build()
+        try {
+            manager.notify(NOT_SENT_TAG, id, notification)
+        } catch (_: SecurityException) {
+            toastNotSent()
+        }
+    }
+
+    /** The conversation was opened, or its message sent again. */
+    fun clearNotSent(thread: Long) = manager.cancel(NOT_SENT_TAG, thread.toInt())
+
+    private fun notSentId(
+        thread: Long?,
+        addresses: List<String>,
+    ) = thread?.toInt() ?: addresses.toSet().hashCode()
+
+    private fun canPostNotSent() =
+        manager.areNotificationsEnabled() &&
+            manager.getNotificationChannel(NOT_SENT_CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE
+
+    private fun toastNotSent() =
+        ContextCompat.getMainExecutor(context).execute {
+            Toast.makeText(context, R.string.send_failed, Toast.LENGTH_SHORT).show()
+        }
+
+    /** Its own channel, so muting new messages doesn't hide these (or the other way round). */
+    private fun createNotSentChannel() {
+        val name = context.getString(R.string.channel_not_sent)
+        val channel =
+            NotificationChannel(NOT_SENT_CHANNEL, name, NotificationManager.IMPORTANCE_HIGH).apply { enableVibration(true) }
+        context.getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+    }
 
     private fun openIntent(thread: Long) =
         Intent(context, MainActivity::class.java)
@@ -252,6 +324,10 @@ class Notifier(
 
     companion object {
         const val CHANNEL = "incoming_messages"
+        const val NOT_SENT_CHANNEL = "not_sent"
+
+        /** Keeps these apart from the same conversation's new messages, which share the id. */
+        const val NOT_SENT_TAG = "not_sent"
 
         /** Before 0.3.3: it didn't vibrate, and a channel's vibration can't be changed once made. */
         private const val OLD_CHANNEL = "messages"

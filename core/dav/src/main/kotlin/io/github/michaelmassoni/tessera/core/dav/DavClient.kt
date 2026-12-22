@@ -143,15 +143,25 @@ open class DavClient(
         collection: String,
         token: String?,
     ): Multistatus? {
-        val reply = send("REPORT", collection, Dav.syncCollectionBody(token), "1")
-        if (reply.code != 207) return null
-        val m = multistatus(reply)
-        return m.copy(
-            responses =
-                m.responses
+        val found = linkedMapOf<String, DavResponse>()
+        var from = token
+        while (true) {
+            val reply = send("REPORT", collection, Dav.syncCollectionBody(from), "1")
+            if (reply.code != 207) return null
+            val part = multistatus(reply)
+            val (own, resources) =
+                part.responses
                     .map { it.copy(href = Dav.resolve(collection, it.href)) }
-                    .filter { it.href.trimEnd('/') != collection.trimEnd('/') },
-        )
+                    .partition { it.href.trimEnd('/') == collection.trimEnd('/') }
+            for (r in resources) {
+                found.remove(r.href)
+                found[r.href] = r
+            }
+            // 507 for the collection itself: there's more, from this part's token on (RFC 6578, 3.6).
+            if (own.none { it.status == 507 }) return Multistatus(found.values.toList(), part.syncToken)
+            if (part.syncToken == null || part.syncToken == from) return null
+            from = part.syncToken
+        }
     }
 
     /** Every resource in [collection] with its etag. */

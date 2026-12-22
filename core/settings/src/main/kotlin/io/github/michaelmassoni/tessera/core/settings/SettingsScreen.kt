@@ -45,7 +45,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.colorResource
@@ -77,7 +81,13 @@ interface SettingsActions {
 
     fun restore()
 
-    /** One file with every Tessera app's data. */
+    /** Leaves an app out of the next suite backup, or puts it back. */
+    fun setBackedUp(
+        packageName: String,
+        on: Boolean,
+    )
+
+    /** One file with the chosen Tessera apps' data. */
     fun backUpAll()
 
     fun restoreAll()
@@ -108,12 +118,27 @@ fun SettingsScreen(
     snackbar: SnackbarHostState = remember { SnackbarHostState() },
     categories: List<SettingsCategory> = emptyList(),
     importExport: (@Composable ColumnScope.() -> Unit)? = null,
+    /** The apps "Back up all Tessera apps" offers; null while they're being looked for. */
+    backupChoice: BackupChoice? = null,
 ) {
-    val sharedCategories = sharedCategories(shared, icon, launcherIcon, about, actions, importExport)
-    val page = (categories + sharedCategories).firstOrNull { it.key == category }
+    val sharedCategories =
+        sharedCategories(shared, icon, launcherIcon, about, actions, importExport) { onOpen(SettingsCategory.BACKUP_APPS) }
+    val backupApps =
+        SettingsCategory(
+            key = SettingsCategory.BACKUP_APPS,
+            title = stringResource(R.string.backup_choose_title),
+            icon = DesignR.drawable.ic_settings_backup_restore,
+        ) { BackupChoiceList(backupChoice, actions::setBackedUp) }
+    val page = (categories + sharedCategories + backupApps).firstOrNull { it.key == category }
     TesseraPageTransition(
         targetState = page,
-        depth = { if (it == null) 0 else 1 },
+        depth = {
+            when (it?.key) {
+                null -> 0
+                SettingsCategory.BACKUP_APPS -> 2
+                else -> 1
+            }
+        },
         onBack = if (page != null) onClose else null,
         contentKey = { it?.key },
         modifier = modifier,
@@ -126,7 +151,10 @@ fun SettingsScreen(
                 sharedCategories.forEach { CategoryRow(it) { onOpen(it.key) } }
             }
         } else {
-            SettingsPage(shown.title, onClose, snackbar) { shown.content(this) }
+            val bottomBar: @Composable () -> Unit = {
+                if (shown.key == SettingsCategory.BACKUP_APPS) BackupChoiceButton(backupChoice, actions::backUpAll)
+            }
+            SettingsPage(shown.title, onClose, snackbar, bottomBar) { shown.content(this) }
         }
     }
 }
@@ -137,12 +165,14 @@ private fun SettingsPage(
     title: String,
     onBack: () -> Unit,
     snackbar: SnackbarHostState,
+    bottomBar: @Composable () -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Scaffold(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
         snackbarHost = { SnackbarHost(snackbar) },
+        bottomBar = bottomBar,
         topBar = {
             LargeTopAppBar(
                 title = { Text(title) },
@@ -200,6 +230,7 @@ private fun sharedCategories(
     about: AboutInfo,
     actions: SettingsActions,
     importExport: (@Composable ColumnScope.() -> Unit)?,
+    onChooseApps: () -> Unit,
 ): List<SettingsCategory> =
     listOf(
         SettingsCategory(
@@ -224,7 +255,7 @@ private fun sharedCategories(
                 stringResource(
                     if (importExport == null) R.string.settings_backup_summary else R.string.settings_backup_import_summary,
                 ),
-        ) { BackupSection(actions, importExport) },
+        ) { BackupSection(actions, importExport, onChooseApps) },
         SettingsCategory(
             key = SettingsCategory.ABOUT,
             title = stringResource(R.string.settings_about),
@@ -433,6 +464,7 @@ private fun IconStyle.label() =
 private fun BackupSection(
     actions: SettingsActions,
     importExport: (@Composable ColumnScope.() -> Unit)?,
+    onChooseApps: () -> Unit,
 ) {
     Column {
         InfoSetting(
@@ -450,7 +482,7 @@ private fun BackupSection(
         InfoSetting(
             stringResource(R.string.backup_all),
             stringResource(R.string.backup_all_summary),
-            onClick = actions::backUpAll,
+            onClick = onChooseApps,
             external = false,
         )
         InfoSetting(
@@ -486,6 +518,11 @@ private object PreviewActions : SettingsActions {
     override fun backUp() = Unit
 
     override fun restore() = Unit
+
+    override fun setBackedUp(
+        packageName: String,
+        on: Boolean,
+    ) = Unit
 
     override fun backUpAll() = Unit
 
@@ -523,6 +560,7 @@ private val previewCategories =
 @Composable
 private fun SettingsPreview(
     category: String?,
+    backupChoice: BackupChoice? = null,
     importExport: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     TesseraTheme(dynamicColor = false) {
@@ -538,6 +576,7 @@ private fun SettingsPreview(
             onBack = {},
             categories = previewCategories,
             importExport = importExport,
+            backupChoice = backupChoice,
         )
     }
 }
@@ -556,3 +595,42 @@ private fun SettingsBackupPreview() =
     SettingsPreview(category = SettingsCategory.BACKUP) {
         InfoSetting("Export subscriptions", "Save your shows as an OPML file", onClick = {}, external = false)
     }
+
+/** A stand-in for an app's launcher icon. */
+private fun previewAppIcon(color: Color): ImageBitmap =
+    ImageBitmap(PREVIEW_ICON, PREVIEW_ICON).also {
+        Canvas(it).drawCircle(Offset(PREVIEW_ICON / 2f, PREVIEW_ICON / 2f), PREVIEW_ICON / 2f, Paint().apply { this.color = color })
+    }
+
+private const val PREVIEW_ICON = 96
+
+private val previewChoice =
+    BackupChoice.of(
+        listOf(
+            BackupCandidate("notes", "Notes", previewAppIcon(Color(0xFFF9AB00)), own = true),
+            BackupCandidate("io.github.michaelmassoni.tessera.authenticator", "Authenticator", previewAppIcon(Color(0xFF5F6368))),
+            BackupCandidate("clock", "Clock", previewAppIcon(Color(0xFF1A73E8))),
+            BackupCandidate("tasks", "Tasks", previewAppIcon(Color(0xFF188038))),
+            BackupCandidate(
+                "music",
+                "Music",
+                previewAppIcon(Color(0xFFD93025)),
+                problem = BackupCandidate.Problem.OtherSignature,
+            ),
+            BackupCandidate("weather", "Weather", previewAppIcon(Color(0xFF12B5CB)), problem = BackupCandidate.Problem.TooOld),
+        ),
+        off = setOf("clock"),
+    )
+
+@TesseraPreviews
+@Composable
+private fun SettingsBackupAppsPreview() = SettingsPreview(category = SettingsCategory.BACKUP_APPS, backupChoice = previewChoice)
+
+// Nothing to back up: the button can't be pressed. At the largest text size.
+@Preview(name = "Phone large text", widthDp = 411, heightDp = 891, fontScale = 2f, showBackground = true)
+@Composable
+private fun SettingsBackupAppsNonePreview() =
+    SettingsPreview(
+        category = SettingsCategory.BACKUP_APPS,
+        backupChoice = previewChoice.copy(off = previewChoice.apps.map { it.packageName }.toSet()),
+    )

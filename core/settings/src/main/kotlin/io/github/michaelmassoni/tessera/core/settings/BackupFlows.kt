@@ -3,19 +3,13 @@ package io.github.michaelmassoni.tessera.core.settings
 import android.content.Context
 import android.net.Uri
 import android.text.format.DateFormat
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import io.github.michaelmassoni.tessera.core.design.TesseraPreviews
-import io.github.michaelmassoni.tessera.core.design.TesseraTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -45,7 +39,25 @@ internal data class AppResult(
     val label: String,
     val outcome: Outcome,
 ) {
-    enum class Outcome { BackedUp, Failed }
+    enum class Outcome { BackedUp, Failed, LeftOut }
+
+    companion object {
+        /** What became of [apps] when the ones in [off] weren't wanted and the ones in [written] are in the file. */
+        fun of(
+            apps: List<BackupCandidate>,
+            off: Set<String>,
+            written: List<String>,
+        ): List<AppResult> =
+            apps.map { app ->
+                val outcome =
+                    when (app.packageName) {
+                        in written -> Outcome.BackedUp
+                        in off -> Outcome.LeftOut
+                        else -> Outcome.Failed
+                    }
+                AppResult(app.packageName, app.label, outcome)
+            }
+    }
 }
 
 /** The backup and restore work behind the settings screen's Backup section. Call off the main thread. */
@@ -67,23 +79,34 @@ internal class BackupFlows(
             runCatching { resolver.openOutputStream(uri, "wt")!!.use(own::write) }.isSuccess
         }
 
-    /** @return what became of each app (this one first), or null if the file couldn't be written. */
-    suspend fun backUpAll(uri: Uri): List<AppResult>? =
+    /** The installed Tessera apps, to choose from before [backUpAll]. */
+    suspend fun candidates(): List<BackupCandidate> = withContext(Dispatchers.IO) { suite.candidates() }
+
+    /**
+     * Backs up every app that can be, except those in [off].
+     * @return what became of each app (this one first), or null if the file couldn't be written.
+     */
+    suspend fun backUpAll(
+        uri: Uri,
+        off: Set<String>,
+    ): List<AppResult>? =
         withContext(Dispatchers.IO) {
             runCatching {
                 resolver.openOutputStream(uri, "wt")!!.use { out ->
-                    val peers = suite.peers()
+                    val choice = BackupChoice.of(suite.candidates(icons = false), off)
+                    val peers = suite.peers().associateBy { it.packageName }
                     val written =
                         BackupArchive.writeSuite(
                             out,
                             BackupManifest(BackupArchive.SUITE, "Tessera", 0, System.currentTimeMillis()),
                             File(context.cacheDir, SUITE_OUT),
-                            listOf(context.packageName to own::write) +
-                                peers.map { p -> p.packageName to { o: OutputStream -> suite.backUp(p, o) } },
+                            choice.chosen.map { app ->
+                                app.packageName to { o: OutputStream ->
+                                    if (app.own) own.write(o) else suite.backUp(peers.getValue(app.packageName), o)
+                                }
+                            },
                         )
-                    (listOf(context.packageName to own.label) + peers.map { it.packageName to it.label }).map { (pkg, label) ->
-                        AppResult(pkg, label, if (pkg in written) AppResult.Outcome.BackedUp else AppResult.Outcome.Failed)
-                    }
+                    AppResult.of(choice.apps, off, written)
                 }
             }.getOrNull()
         }
@@ -185,25 +208,6 @@ internal fun RestoreDialog(
     )
 }
 
-/** After a suite backup that some apps are missing from: names them, and stays until it's read. */
-@Composable
-internal fun IncompleteBackupDialog(
-    results: List<AppResult>,
-    onDismiss: () -> Unit,
-) {
-    val (done, failed) = results.partition { it.outcome == AppResult.Outcome.BackedUp }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.backup_incomplete_title)) },
-        text = {
-            Text(
-                pluralStringResource(R.plurals.backup_incomplete_text, done.size, done.size, failed.joinToString(", ") { it.label }),
-            )
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.backup_incomplete_ok)) } },
-    )
-}
-
 /** Shown while a backup or restore runs: it can take a few seconds with many apps or photos. */
 @Composable
 internal fun WorkingDialog() {
@@ -222,18 +226,4 @@ internal fun WorkingDialog() {
         },
         confirmButton = {},
     )
-}
-
-@TesseraPreviews
-@Composable
-private fun IncompleteBackupDialogPreview() {
-    TesseraTheme(dynamicColor = false) {
-        Surface(Modifier.fillMaxSize()) {
-            IncompleteBackupDialog(
-                listOf("Notes", "Clock", "Tasks").map { AppResult(it, it, AppResult.Outcome.BackedUp) } +
-                    listOf("Music", "Recorder").map { AppResult(it, it, AppResult.Outcome.Failed) },
-                onDismiss = {},
-            )
-        }
-    }
 }

@@ -12,9 +12,13 @@ export their own formats, such as OPML), in every app (the shared settings scree
 - **Back up**: this app's data to "Tessera Notes 2026-11-22.zip".
 - **Restore**: from such a file, after a confirmation that names the app and the backup's date.
   The app then restarts.
-- **Back up all Tessera apps**: one file, "Tessera 2026-11-22.zip", with every installed Tessera
-  app signed like this one. A snackbar says how many were backed up. If any failed, a dialog names
-  them; the file still holds the others.
+- **Back up all Tessera apps**: opens **Apps to back up**, which lists every installed Tessera app,
+  this one first, each with a switch. All are on every time: a choice isn't remembered, so an app
+  can't be missing from a backup because it was turned off months ago. Authenticator's row says that
+  its keys are unencrypted in the file. Apps that can't be backed up from here are listed below with
+  the reason: signed differently, or from before backups. **Back up 18 apps** then asks where to save
+  one file, "Tessera 2026-11-22.zip"; with every app off it can't be pressed. Afterwards a dialog
+  names the apps in the file, those that failed and those left out.
 - **Restore all Tessera apps**: lists the installed apps the file has data for, then restores
   each (the others first; each restarts itself), and this one last.
 
@@ -71,7 +75,8 @@ a zip of app backups (`apps/<package>.zip`) after its own manifest (app "suite")
 same check: only callers signed with the same certificate are served. `openFile("backup")`
 streams the app's backup out through a pipe; `openFile("restore")` takes one in, and
 `call("restore_status")` reports when it's done (then that app restarts). Apps signed differently
-(a GitHub build beside an F-Droid build) are skipped.
+(a GitHub build beside an F-Droid build) can't be reached. An app from before backups doesn't know
+`restore_status` and answers nothing, which is how the list tells it's too old.
 
 An app that fails halfway ends its pipe with an error, so half a backup is never taken for a whole one;
 versions from before 2026-12-22 end it normally, so the app collecting the backups checks each one is

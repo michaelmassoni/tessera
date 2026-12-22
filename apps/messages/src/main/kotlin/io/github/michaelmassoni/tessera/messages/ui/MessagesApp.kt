@@ -124,7 +124,7 @@ interface MessagesActions {
 
     fun download(messageId: String)
 
-    /** Sends a failed SMS again ([messageId] is "s" and its provider id). */
+    /** Sends a failed message again, with its pictures. */
     fun retry(messageId: String) {}
 
     fun openAttachment(attachment: Attachment)

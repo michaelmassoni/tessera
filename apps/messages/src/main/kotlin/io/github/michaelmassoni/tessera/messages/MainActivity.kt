@@ -41,6 +41,7 @@ import io.github.michaelmassoni.tessera.messages.data.Notifier
 import io.github.michaelmassoni.tessera.messages.data.PhoneNumbers
 import io.github.michaelmassoni.tessera.messages.data.ScheduledMessages
 import io.github.michaelmassoni.tessera.messages.data.TAG
+import io.github.michaelmassoni.tessera.messages.data.UnreadablePictures
 import io.github.michaelmassoni.tessera.messages.data.isDefaultSmsApp
 import io.github.michaelmassoni.tessera.messages.engine.Attachment
 import io.github.michaelmassoni.tessera.messages.engine.Conversation
@@ -191,9 +192,11 @@ class MainActivity : ComponentActivity() {
         // From a notification: open that conversation.
         intent.getLongExtra(EXTRA_THREAD, -1).takeIf { it >= 0 }?.let { thread ->
             intent.removeExtra(EXTRA_THREAD)
+            val known = intent.getStringArrayExtra(EXTRA_ADDRESSES)?.toList().orEmpty()
             lifecycleScope.launch {
-                val addresses = withContext(Dispatchers.IO) { repository.addresses(thread) }
-                showThread(OpenThread(thread, addresses))
+                val (addresses, draft) =
+                    withContext(Dispatchers.IO) { repository.addresses(thread).ifEmpty { known } to local.draft(thread) }
+                showThread(OpenThread(thread, addresses, draft = draft))
             }
             return
         }
@@ -227,7 +230,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun scheduledFor(addresses: List<String>) = scheduled.all().filter { it.isFor(addresses) }
+    private fun scheduledFor(addresses: List<String>) = scheduled.waiting().filter { it.isFor(addresses) }
 
     private suspend fun refreshScheduled() {
         val addresses = open?.addresses ?: return
@@ -269,7 +272,10 @@ class MainActivity : ComponentActivity() {
         Foreground.openThread = if (resumed) thread else null
         if (thread == null || !resumed) return
         lifecycleScope.launch(Dispatchers.IO) {
-            Notifier(this@MainActivity).cancel(thread)
+            Notifier(this@MainActivity).apply {
+                cancel(thread)
+                clearNotSent(thread)
+            }
             if (isDefaultSmsApp()) {
                 val _ = runCatching { store.markRead(listOf(thread)) }
             }
@@ -385,6 +391,36 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /**
+     * [text] and [sentFrom]'s pictures weren't sent, recorded or scheduled: they go back in the
+     * composer, without any that can't be opened, before anything typed since. If another
+     * conversation is open by now, the text becomes a draft.
+     */
+    private fun restoreUnsent(
+        sentFrom: OpenThread,
+        text: String,
+        error: Throwable,
+    ) {
+        Log.w(TAG, "Not sent", error)
+        val unreadable = (error as? UnreadablePictures)?.uris.orEmpty().map(Uri::toString)
+
+        fun with(typed: String) = listOf(text, typed).filter(String::isNotBlank).joinToString("\n")
+        val current = open
+        if (current?.addresses == sentFrom.addresses) {
+            setOpenDraft(with(current.draft))
+            val pictures = (sentFrom.attachments - unreadable.toSet() + current.attachments).distinct().take(MAX_PICTURES)
+            open = open?.copy(attachments = pictures)
+        } else {
+            sentFrom.threadId?.let { saveDraft(it, with(state.drafts[it].orEmpty())) }
+        }
+        if (unreadable.isEmpty()) {
+            toast(R.string.send_failed)
+        } else {
+            val message = resources.getQuantityString(R.plurals.pictures_unreadable, unreadable.size, unreadable.size)
+            Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+        }
+    }
+
     private fun toast(text: Int) = Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
 
     private inner class Actions : MessagesActions {
@@ -426,11 +462,17 @@ class MainActivity : ComponentActivity() {
                     withContext(
                         Dispatchers.IO,
                     ) { runCatching { repository.send(current.addresses, text, current.attachments.map(String::toUri)) } }
-                if (result.isFailure) {
-                    toast(R.string.send_failed)
+                val error = result.exceptionOrNull()
+                if (error != null) {
+                    // Nothing was recorded: back into the composer it goes.
                     open = open?.let { o -> o.copy(messages = o.messages.filterNot { it.key == shown.key }) }
+                    restoreUnsent(current, text, error)
+                    reload()
+                } else if (current.threadId == null) {
+                    startThread(current.addresses)
+                } else {
+                    reload()
                 }
-                if (current.threadId == null) startThread(current.addresses) else reload()
             }
         }
 
@@ -515,7 +557,11 @@ class MainActivity : ComponentActivity() {
             write {
                 store.deleteThreads(threads)
                 local.forget(threads)
-                threads.forEach(Notifier(this@MainActivity)::cancel)
+                val notifier = Notifier(this@MainActivity)
+                threads.forEach {
+                    notifier.cancel(it)
+                    notifier.clearNotSent(it)
+                }
             }
         }
 
@@ -529,8 +575,15 @@ class MainActivity : ComponentActivity() {
         override fun deleteMessages(ids: Set<String>) = write { store.deleteMessages(ids) }
 
         override fun retry(messageId: String) {
-            val id = messageId.removePrefix("s").toLongOrNull() ?: return
-            write { repository.retrySms(id) }
+            lifecycleScope.launch {
+                val error = withContext(Dispatchers.IO) { runCatching { repository.retry(messageId) } }.exceptionOrNull()
+                if (error != null) {
+                    // The failed copy is still there to try again.
+                    Log.w(TAG, "Retry failed", error)
+                    toast(if (error is UnreadablePictures) R.string.retry_unreadable else R.string.send_failed)
+                }
+                reload()
+            }
         }
 
         override fun download(messageId: String) {
@@ -580,7 +633,11 @@ class MainActivity : ComponentActivity() {
             setOpenDraft("")
             open = open?.copy(attachments = emptyList())
             lifecycleScope.launch {
-                withContext(Dispatchers.IO) { scheduled.schedule(current.addresses, text, current.attachments.map(String::toUri), at) }
+                val result =
+                    withContext(Dispatchers.IO) {
+                        runCatching { scheduled.schedule(current.addresses, text, current.attachments.map(String::toUri), at) }
+                    }
+                result.exceptionOrNull()?.let { restoreUnsent(current, text, it) }
                 refreshScheduled()
             }
         }
@@ -594,8 +651,7 @@ class MainActivity : ComponentActivity() {
 
         override fun sendScheduledNow(id: Long) {
             lifecycleScope.launch {
-                val result = withContext(Dispatchers.IO) { runCatching { scheduled.send(id) } }
-                if (result.isFailure) toast(R.string.send_failed)
+                withContext(Dispatchers.IO) { scheduled.send(id, byUser = true) }
                 refreshScheduled()
                 reload()
             }
@@ -656,6 +712,9 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_THREAD = "io.github.michaelmassoni.tessera.messages.THREAD"
+
+        /** Who the conversation is with, in case Android no longer lists it. */
+        const val EXTRA_ADDRESSES = "io.github.michaelmassoni.tessera.messages.ADDRESSES"
         const val ACTION_NEW_MESSAGE = "io.github.michaelmassoni.tessera.messages.NEW_MESSAGE"
         private const val MAX_PICTURES = 5
         private const val RELOAD_DELAY_MS = 300L

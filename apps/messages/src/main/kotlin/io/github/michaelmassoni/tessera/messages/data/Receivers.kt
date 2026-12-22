@@ -21,7 +21,7 @@ internal const val TAG = "TesseraMessages"
 /** Database and network work from receivers runs here, off the main thread. */
 private val background = Executors.newSingleThreadExecutor()
 
-private fun BroadcastReceiver.inBackground(block: () -> Unit) {
+internal fun BroadcastReceiver.inBackground(block: () -> Unit) {
     val pending = goAsync()
     background.execute {
         try {
@@ -107,8 +107,12 @@ class MmsSentReceiver : BroadcastReceiver() {
         val ok = resultCode == Activity.RESULT_OK
         val file = File(intent.getStringExtra(Mms.EXTRA_FILE) ?: return)
         val row = intent.getStringExtra(Mms.EXTRA_ROW_URI)?.toUri()
-        inBackground { Mms(context).onSent(ok, file, row) }
-        if (!ok) SentReceiver.failed(context)
+        inBackground {
+            // Without addresses it was an acknowledgement, which nobody needs to hear about.
+            if (Mms(context).onSent(ok, file, row)) {
+                SentReceiver.notSent(context, intent, row?.let(MessageStore(context)::threadOf))
+            }
+        }
     }
 }
 
@@ -132,7 +136,7 @@ class NotificationActionReceiver : BroadcastReceiver() {
             if (intent.action == ACTION_REPLY && !reply.isNullOrEmpty()) {
                 val repository = MessagesRepository(context)
                 val addresses = repository.addresses(thread)
-                if (addresses.isNotEmpty()) repository.send(addresses, reply)
+                if (addresses.isNotEmpty()) repository.sendOrKeep(addresses, reply)
             }
             if (context.isDefaultSmsApp()) MessageStore(context).markRead(listOf(thread))
             // Android keeps a notification that was just replied to visible, ignoring a cancel, and
@@ -173,7 +177,7 @@ class HeadlessSmsSendService : Service() {
         val recipients = intent?.data?.let(::recipients).orEmpty()
         if (intent?.action == TelephonyManager.ACTION_RESPOND_VIA_MESSAGE && !text.isNullOrEmpty() && recipients.isNotEmpty()) {
             background.execute {
-                val _ = runCatching { MessagesRepository(this).send(recipients, text) }
+                val _ = runCatching { MessagesRepository(this).sendOrKeep(recipients, text) }
                 stopSelf(startId)
             }
         } else {

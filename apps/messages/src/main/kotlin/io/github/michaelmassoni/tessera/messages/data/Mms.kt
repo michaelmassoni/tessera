@@ -2,6 +2,7 @@ package io.github.michaelmassoni.tessera.messages.data
 
 import android.Manifest
 import android.app.PendingIntent
+import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -12,6 +13,7 @@ import android.os.Build
 import android.provider.Telephony
 import android.telephony.SmsManager
 import android.telephony.SubscriptionManager
+import android.util.Log
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.core.graphics.scale
@@ -19,7 +21,14 @@ import io.github.michaelmassoni.tessera.messages.engine.Addresses
 import io.github.michaelmassoni.tessera.messages.engine.Pdu
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.IOException
 import java.util.UUID
+
+/** Pictures ([uris]) that can't be opened or made small enough to send, so nothing was sent. */
+class UnreadablePictures(
+    val uris: List<Uri>,
+    cause: Throwable? = null,
+) : IOException("Pictures that can't be read: ${uris.size}", cause)
 
 /**
  * Picture and group messages. Android moves the bytes (`SmsManager` downloads and sends PDUs over
@@ -162,53 +171,129 @@ class Mms(
 
     // ---- Sending ----
 
-    /** Sends [text] and [images] to [recipients] as one MMS (a group message if several). */
+    /**
+     * Sends [text] and [images] to [recipients] as one MMS (a group message if several). False when
+     * it couldn't be sent but is kept in the conversation as not sent; throws when nothing was
+     * recorded, with [UnreadablePictures] if a picture can't be opened (nothing is sent without it).
+     */
     fun send(
         recipients: List<String>,
         text: String,
         images: List<Uri>,
-    ) {
+    ): Boolean {
         val manager = smsManager(-1)
         val limit =
             runCatching { manager.carrierConfigValues.getInt(SmsManager.MMS_CONFIG_MAX_MESSAGE_SIZE, DEFAULT_LIMIT) }
                 .getOrDefault(DEFAULT_LIMIT)
                 .takeIf { it > 0 } ?: DEFAULT_LIMIT
         val perImage = if (images.isEmpty()) 0 else (limit - OVERHEAD) / images.size
+        val pictures = images.map { it to compress(it, perImage) }
+        val unreadable = pictures.filter { it.second == null }.map { it.first }
+        if (unreadable.isNotEmpty()) throw UnreadablePictures(unreadable)
         val parts =
             buildList {
-                images.forEachIndexed { i, uri -> compress(uri, perImage)?.let { add(Pdu.Part("image/jpeg", it, name = "image_$i.jpg")) } }
+                pictures.forEachIndexed { i, (_, jpeg) -> jpeg?.let { add(Pdu.Part("image/jpeg", it, name = "image_$i.jpg")) } }
                 if (text.isNotBlank()) add(Pdu.Part("text/plain", text.toByteArray(), charset = Pdu.UTF_8))
             }
-        if (parts.isEmpty()) return
-        val pdu = Pdu.sendRequest(recipients, parts, transactionId = UUID.randomUUID().toString().take(TRANSACTION_LENGTH))
-        val row =
-            if (context.isDefaultSmsApp()) {
-                store.insertMms(
-                    store.threadId(recipients),
-                    MessageStore.MmsInfo(
-                        box = Telephony.Mms.MESSAGE_BOX_OUTBOX,
-                        type = MessageStore.TYPE_SEND_REQ,
-                        from = null,
-                        to = recipients,
-                    ),
-                    parts,
-                )
-            } else {
-                null
-            }
-        sendPdu(pdu, -1, row)
+        require(parts.isNotEmpty()) { "Nothing to send" }
+        val row = if (context.isDefaultSmsApp()) record(store.threadId(recipients), recipients, parts, null) else null
+        return handOver(recipients, parts, null, row)
     }
 
+    /**
+     * Sends the failed MMS [id] again from its stored parts, as a new message. The failed copy goes
+     * only once the new one is stored whole. Returns and throws like [send].
+     */
+    fun resend(id: Long): Boolean {
+        val uri = ContentUris.withAppendedId(Telephony.Mms.CONTENT_URI, id)
+        val (thread, subject) =
+            context.contentResolver
+                .query(
+                    uri,
+                    arrayOf(Telephony.Mms.THREAD_ID, Telephony.Mms.SUBJECT),
+                    "${Telephony.Mms.MESSAGE_BOX} = ${Telephony.Mms.MESSAGE_BOX_FAILED}",
+                    null,
+                    null,
+                )?.use { c -> if (c.moveToFirst()) c.getLong(0) to c.getString(1)?.takeIf(String::isNotBlank) else null }
+                // Already sent again, or deleted.
+                ?: return true
+        val recipients = store.mmsRecipients(id).ifEmpty { MessagesRepository(context).addresses(thread) }
+        val parts =
+            try {
+                store.mmsParts(id)
+            } catch (e: IOException) {
+                throw UnreadablePictures(emptyList(), e)
+            }
+        require(recipients.isNotEmpty() && parts.isNotEmpty()) { "Nothing to send again in MMS $id" }
+        val row = if (context.isDefaultSmsApp()) record(thread, recipients, parts, subject) ?: throw IOException("Not recorded") else null
+        if (row != null) {
+            val copied = runCatching { store.mmsParts(ContentUris.parseId(row)) }.getOrNull()
+            if (copied?.map { it.contentType to it.data.size } != parts.map { it.contentType to it.data.size }) {
+                context.contentResolver.delete(row, null, null)
+                throw IOException("MMS $id wasn't copied whole")
+            }
+            store.deleteMms(id)
+        }
+        Notifier(context).clearNotSent(thread)
+        return handOver(recipients, parts, subject, row)
+    }
+
+    private fun record(
+        thread: Long,
+        recipients: List<String>,
+        parts: List<Pdu.Part>,
+        subject: String?,
+    ): Uri? =
+        store.insertMms(
+            thread,
+            MessageStore.MmsInfo(
+                box = Telephony.Mms.MESSAGE_BOX_OUTBOX,
+                type = MessageStore.TYPE_SEND_REQ,
+                from = null,
+                to = recipients,
+                subject = subject,
+            ),
+            parts,
+        )
+
+    /** Gives the message to Android. If that throws, a recorded message is marked and reported as not sent. */
+    private fun handOver(
+        recipients: List<String>,
+        parts: List<Pdu.Part>,
+        subject: String?,
+        row: Uri?,
+    ): Boolean {
+        val text = parts.filter { it.isText }.joinToString("\n") { it.text() }
+        try {
+            val transaction = UUID.randomUUID().toString().take(TRANSACTION_LENGTH)
+            sendPdu(Pdu.sendRequest(recipients, parts, transaction, subject), -1, row, recipients, text)
+            return true
+        } catch (e: Exception) {
+            if (row == null) throw e
+            Log.w(TAG, "MMS not sent", e)
+            store.setMmsBox(row, Telephony.Mms.MESSAGE_BOX_FAILED)
+            Notifier(context).notSent(store.threadOf(row), recipients, text)
+            return false
+        }
+    }
+
+    /** Sends [pdu]. [recipients] and [text] describe a message, to report it if it fails; an acknowledgement has none. */
     private fun sendPdu(
         pdu: ByteArray,
         subscription: Int,
         row: Uri?,
+        recipients: List<String>? = null,
+        text: String = "",
     ) {
         val file = File(dir(), "send-${UUID.randomUUID()}.pdu").apply { writeBytes(pdu) }
         val sent =
             Intent(context, MmsSentReceiver::class.java)
                 .putExtra(EXTRA_FILE, file.path)
-                .apply { row?.let { putExtra(EXTRA_ROW_URI, it.toString()) } }
+                .putExtra(SentReceiver.EXTRA_TEXT, text.take(SentReceiver.PREVIEW))
+                .apply {
+                    recipients?.let { putExtra(SentReceiver.EXTRA_ADDRESSES, it.toTypedArray()) }
+                    row?.let { putExtra(EXTRA_ROW_URI, it.toString()) }
+                }
         val pending =
             PendingIntent.getBroadcast(
                 context,
@@ -216,31 +301,45 @@ class Mms(
                 sent,
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
-        smsManager(subscription).sendMultimediaMessage(context, uriFor(file), null, null, pending)
+        try {
+            smsManager(subscription).sendMultimediaMessage(context, uriFor(file), null, null, pending)
+        } catch (e: Exception) {
+            file.delete()
+            throw e
+        }
     }
 
+    /** Records the outcome; true if it failed and is still there to tell about. */
     fun onSent(
         ok: Boolean,
         file: File,
         row: Uri?,
-    ) {
+    ): Boolean {
         file.delete()
-        if (row != null) store.setMmsBox(row, if (ok) Telephony.Mms.MESSAGE_BOX_SENT else Telephony.Mms.MESSAGE_BOX_FAILED)
+        val box = if (ok) Telephony.Mms.MESSAGE_BOX_SENT else Telephony.Mms.MESSAGE_BOX_FAILED
+        // The database can refuse the write (no longer the default app): still say it failed.
+        val there = row == null || runCatching { store.setMmsBox(row, box) }.getOrDefault(true)
+        return !ok && there
     }
+
+    /** Whether [uri] opens as a picture, checked before keeping it for later. */
+    fun isReadable(uri: Uri): Boolean = decode(uri) != null
+
+    private fun decode(uri: Uri): Bitmap? =
+        runCatching {
+            ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, uri)) { decoder, info, _ ->
+                val longest = maxOf(info.size.width, info.size.height)
+                if (longest > MAX_SIDE) decoder.setTargetSampleSize((longest + MAX_SIDE - 1) / MAX_SIDE)
+                decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+            }
+        }.getOrNull()
 
     /** Scales and re-encodes a picture as JPEG to fit in [maxBytes]. */
     private fun compress(
         uri: Uri,
         maxBytes: Int,
     ): ByteArray? {
-        var bitmap =
-            runCatching {
-                ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, uri)) { decoder, info, _ ->
-                    val longest = maxOf(info.size.width, info.size.height)
-                    if (longest > MAX_SIDE) decoder.setTargetSampleSize((longest + MAX_SIDE - 1) / MAX_SIDE)
-                    decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-                }
-            }.getOrNull() ?: return null
+        var bitmap = decode(uri) ?: return null
         repeat(SHRINK_STEPS) {
             for (quality in QUALITIES) {
                 val out = ByteArrayOutputStream()

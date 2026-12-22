@@ -15,6 +15,22 @@ right size are ever read. Waveforms stay by id and leave the backups.
 Recorder still sees only recordings its own install made (2026-11-23), so transcripts don't yet show on
 recordings copied to another phone.
 
+## 2026-12-22: Workflow actions are pinned to commits; GitHub gets the list of shipped libraries (Accepted)
+
+From the suite check of 2026-12-22:
+
+- **Actions are pinned to a commit**, with the version in a comment, which Dependabot keeps up to date.
+  A tag can be moved to other code, and the release workflow holds the signing key.
+- **`dependencies.yml` sends GitHub the libraries in each app's release build** when a build file changes
+  on main. Before, GitHub listed only the actions, so Dependabot's alerts covered no library. Build and
+  test tools are left out: they aren't in the apps, and their alerts would bury the ones that matter.
+  It's a workflow of its own because it needs write access.
+- **Releases don't run lint.** The workflow and an entry below said `assembleRelease` runs
+  `lintVitalRelease`; `checkReleaseBuilds = false` has stopped it since 2026-11-19. That stays: `check`
+  runs all of lint, with warnings as errors, on every PR and on main.
+- **The Actions cache stays as it is.** It sits above 10 GB because each run on main saves about 2 GB,
+  and GitHub drops the oldest first. A run with a full cache takes about 7 minutes, an empty one 24.
+
 ## 2026-12-22: Journal and Translate are the next candidate apps (Accepted)
 
 The maintainer chose them from the suggestions in the suite check of 2026-12-22. Neither starts until
@@ -93,7 +109,7 @@ were left behind.
   and modules the PR changes; a push to main runs the full `assembleDebug check compileReleaseKotlin`.
   This replaces "CI still runs the full check on every PR" in the entry below. A clash between two
   PRs that each pass shows up on main, before anything is tagged.
-- **The release workflow only builds** (`assembleRelease`, which runs `lintVitalRelease`): the tagged
+- **The release workflow only builds** (`assembleRelease`; corrected 2026-12-22: no lint, `check` runs it): the tagged
   commit already passed its PR's check, and main's full run catches a clash between PRs. Don't tag
   a commit whose main run failed.
 - **One PR per change:** an unrelated fix (Music's flaky TLS test, fixed inside Health 1.5.0's PR)

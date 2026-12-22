@@ -7,8 +7,8 @@ android {
 
     defaultConfig {
         applicationId = "io.github.michaelmassoni.tessera.calendar"
-        versionCode = 36
-        versionName = "1.0.1"
+        versionCode = 37
+        versionName = "1.0.2"
     }
 }
 
@@ -17,4 +17,5 @@ dependencies {
     implementation(libs.glance.appwidget)
     implementation(libs.glance.material3)
     implementation(libs.work.runtime)
+    testImplementation(testFixtures(project(":core:dav")))
 }

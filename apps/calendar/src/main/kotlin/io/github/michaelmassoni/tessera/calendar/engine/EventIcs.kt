@@ -303,17 +303,8 @@ class EventIcs(
         val oldMain = oldEvents.firstOrNull { it.first("RECURRENCE-ID") == null }
 
         // Cancelled occurrences become EXDATEs on the series; the rest are RECURRENCE-ID events.
-        val cancelled = resource.exceptions.filter { it.cancelled && it.originalInstanceTime != null }
         val kept = resource.exceptions.filter { !it.cancelled && it.originalInstanceTime != null }
-        val exdate =
-            (
-                resource.main.exdate
-                    .orEmpty()
-                    .split(',')
-                    .map { it.trim() }
-                    .filter { it.isNotEmpty() } + cancelled.map { utcStamp.format(Instant.ofEpochMilli(it.originalInstanceTime!!)) }
-            ).distinct()
-        val main = resource.main.copy(exdate = exdate.ifEmpty { null }?.joinToString(","))
+        val main = resource.main.copy(exdate = exdates(resource))
         val mainComponent = oldMain ?: Component("VEVENT").also { calendar.children += it }
         apply(mainComponent, main, old?.main, resource.uid, null, now)
 
@@ -336,6 +327,21 @@ class EventIcs(
         ensureZones(calendar)
         return ICal.write(calendar)
     }
+
+    /** The series' EXDATE column with [resource]'s cancelled occurrences added, or null for none. */
+    fun exdates(resource: EventResource): String? =
+        (
+            resource.main.exdate
+                .orEmpty()
+                .split(',')
+                .map { it.trim() }
+                .filter { it.isNotEmpty() } +
+                resource.exceptions
+                    .filter { it.cancelled && it.originalInstanceTime != null }
+                    .map { utcStamp.format(Instant.ofEpochMilli(it.originalInstanceTime!!)) }
+        ).distinct()
+            .ifEmpty { null }
+            ?.joinToString(",")
 
     private fun sameInstant(
         rid: Property,

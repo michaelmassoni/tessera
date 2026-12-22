@@ -2,10 +2,14 @@ package io.github.michaelmassoni.tessera.core.settings
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.os.ParcelFileDescriptor
 import android.os.Process
 import android.util.Log
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.graphics.drawable.toBitmap
 import androidx.core.net.toUri
 import java.io.File
 import java.io.FileOutputStream
@@ -143,6 +147,57 @@ class SuiteBackup(
             Peer(info.packageName, info.loadLabel(app.packageManager).toString(), info.authority)
         }
 
+    /**
+     * Every installed Tessera app, this one included, with why it can't be backed up if it can't.
+     * Asks each one, which starts it if it isn't running: call off the main thread.
+     */
+    fun candidates(icons: Boolean = true): List<BackupCandidate> {
+        val pm = app.packageManager
+
+        fun candidate(
+            info: ApplicationInfo,
+            own: Boolean,
+            problem: BackupCandidate.Problem?,
+        ) = BackupCandidate(
+            info.packageName,
+            info.loadLabel(pm).toString(),
+            if (icons) icon(info) else null,
+            own,
+            problem,
+        )
+        return listOf(candidate(app.applicationInfo, own = true, problem = null)) +
+            ProviderPeers.installed(app).map { info ->
+                val problem =
+                    when {
+                        !ProviderPeers.trusted(app, info) -> BackupCandidate.Problem.OtherSignature
+                        !canBackUp(info.authority) -> BackupCandidate.Problem.TooOld
+                        else -> null
+                    }
+                candidate(info.applicationInfo, own = false, problem)
+            }
+    }
+
+    /**
+     * Whether the app at [authority] knows about backups: one from before them doesn't know the
+     * status call either, and answers it with nothing. If asking fails, the backup itself will tell.
+     */
+    private fun canBackUp(authority: String): Boolean =
+        runCatching {
+            app.contentResolver.acquireUnstableContentProviderClient(authority)?.use {
+                it.call(SharedSettingsProvider.METHOD_RESTORE_STATUS, null, null) != null
+            }
+        }.getOrNull() ?: true
+
+    /** The icon on the home screen (the person picks its style), not the manifest's own. */
+    private fun icon(info: ApplicationInfo): ImageBitmap? =
+        runCatching {
+            val pm = app.packageManager
+            val entry = pm.getLaunchIntentForPackage(info.packageName)?.component
+            val drawable = if (entry != null) pm.getActivityIcon(entry) else pm.getApplicationIcon(info)
+            val size = (ICON_DP * app.resources.displayMetrics.density).toInt()
+            drawable.toBitmap(size, size).asImageBitmap()
+        }.getOrNull()
+
     /** Streams [peer]'s backup into [out]. */
     fun backUp(
         peer: Peer,
@@ -179,6 +234,7 @@ class SuiteBackup(
 
     private companion object {
         const val TAG = "TesseraBackup"
+        const val ICON_DP = 40
     }
 }
 

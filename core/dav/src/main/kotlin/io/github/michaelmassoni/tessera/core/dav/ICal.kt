@@ -34,6 +34,8 @@ class Component(
  * keeping everything it doesn't understand. Pure, so it's unit tested.
  */
 object ICal {
+    private const val MAX_OCTETS = 75
+
     fun parse(text: String): Component? {
         val stack = ArrayDeque<Component>()
         var root: Component? = null
@@ -75,31 +77,43 @@ object ICal {
     /** Joins continuation lines (starting with a space or tab) onto the line before. */
     fun unfold(text: String): List<String> {
         val lines = mutableListOf<String>()
-        text.replace("\r\n", "\n").replace('\r', '\n').split('\n').forEach { line ->
-            if ((line.startsWith(" ") || line.startsWith("\t")) && lines.isNotEmpty()) {
-                lines[lines.lastIndex] = lines.last() + line.substring(1)
+        val current = StringBuilder()
+        text.replace("\r\n", "\n").replace('\r', '\n').split('\n').forEachIndexed { i, line ->
+            if (i > 0 && (line.startsWith(" ") || line.startsWith("\t"))) {
+                current.append(line, 1, line.length)
             } else {
-                lines += line
+                if (i > 0) lines += current.toString()
+                current.setLength(0)
+                current.append(line)
             }
         }
+        lines += current.toString()
         return lines
     }
 
-    /** Splits lines longer than 75 octets, as the RFC asks, without cutting a UTF-8 character. */
+    /** Splits lines longer than 75 octets, as the RFC asks, without cutting a character. */
     fun fold(line: String): String {
-        if (line.toByteArray().size <= 75) return line
-        val out = StringBuilder()
+        val out = StringBuilder(line.length + line.length / 32)
         var count = 0
-        var first = true
-        for (ch in line) {
-            val size = ch.toString().toByteArray().size
-            if (count + size > (if (first) 75 else 74)) {
+        var i = 0
+        while (i < line.length) {
+            // By code point: an emoji is two chars, which mean nothing apart.
+            val character = line.codePointAt(i)
+            val size =
+                when {
+                    character < 0x80 -> 1
+                    character < 0x800 -> 2
+                    character < 0x10000 -> 3
+                    else -> 4
+                }
+            if (count + size > MAX_OCTETS) {
                 out.append("\r\n ")
-                count = 0
-                first = false
+                // The space counts too.
+                count = 1
             }
-            out.append(ch)
+            out.appendCodePoint(character)
             count += size
+            i += Character.charCount(character)
         }
         return out.toString()
     }

@@ -94,7 +94,7 @@ internal fun SendButton(
     }
 }
 
-/** A message waiting to go out, above the composer: when, what, Send now and Cancel. */
+/** A message waiting to go out (or that couldn't), above the composer: when, what, Send now and Cancel. */
 @Composable
 internal fun ScheduledRow(
     message: ScheduledMessage,
@@ -113,9 +113,15 @@ internal fun ScheduledRow(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 16.dp)) {
-            Icon(painterResource(DesignR.drawable.ic_schedule), contentDescription = null)
+            Icon(
+                painterResource(if (message.failed) DesignR.drawable.ic_warning else DesignR.drawable.ic_schedule),
+                contentDescription = null,
+            )
             Column(Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 8.dp)) {
-                Text(stringResource(R.string.scheduled_for, time), style = MaterialTheme.typography.labelMedium)
+                Text(
+                    stringResource(if (message.failed) R.string.scheduled_not_sent else R.string.scheduled_for, time),
+                    style = MaterialTheme.typography.labelMedium,
+                )
                 Text(
                     message.text.ifEmpty { stringResource(R.string.picture) },
                     style = MaterialTheme.typography.bodyMedium,

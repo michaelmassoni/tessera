@@ -8,12 +8,14 @@ import android.net.Uri
 import android.provider.ContactsContract
 import android.provider.Telephony
 import android.telephony.SmsManager
+import android.util.Log
 import androidx.core.net.toUri
 import io.github.michaelmassoni.tessera.messages.engine.Addresses
 import io.github.michaelmassoni.tessera.messages.engine.Attachment
 import io.github.michaelmassoni.tessera.messages.engine.Conversation
 import io.github.michaelmassoni.tessera.messages.engine.Message
 import io.github.michaelmassoni.tessera.messages.engine.Reactions
+import java.util.UUID
 
 /**
  * Reads the system SMS/MMS database and sends messages. As the default SMS app, Messages records
@@ -407,26 +409,76 @@ class MessagesRepository(
 
     /**
      * Sends [text] (and [images]) to [addresses]: one SMS for a single person with text only,
-     * otherwise one MMS (a group message when there are several people).
+     * otherwise one MMS (a group message when there are several people). False when it couldn't be
+     * sent but is kept in the conversation as not sent (and [Notifier.notSent] has said so); throws
+     * when nothing was recorded, so the caller still has to keep it.
      */
     fun send(
         addresses: List<String>,
         text: String,
         images: List<Uri> = emptyList(),
-    ) {
+    ): Boolean =
         if (addresses.size > 1 || images.isNotEmpty()) {
             Mms(context).send(addresses, text, images)
         } else {
             sms(addresses.single(), text)
         }
+
+    /**
+     * Sends a reply written outside the conversation (a notification, the phone app). One that can't
+     * be sent or recorded becomes the conversation's draft.
+     */
+    fun sendOrKeep(
+        addresses: List<String>,
+        text: String,
+    ) {
+        try {
+            send(addresses, text)
+        } catch (e: Exception) {
+            Log.w(TAG, "Reply not sent", e)
+            val thread = threadFor(addresses)
+            if (thread != null) {
+                val local = LocalThreads(context)
+                local.saveDraft(thread, listOf(local.draft(thread), text).filter(String::isNotBlank).joinToString("\n"))
+            }
+            Notifier(context).notSent(thread, addresses, text)
+        }
     }
 
+    /**
+     * Records the text, then sends it. [replace] removes the failed copy it takes over from: called
+     * once the new one is recorded, so the text is never only in memory.
+     */
     private fun sms(
         address: String,
         text: String,
-    ) {
+        replace: () -> Unit = {},
+    ): Boolean {
         val default = context.isDefaultSmsApp()
-        val row = if (default) MessageStore(context).insertOutgoingSms(address, text) else null
+        val store = MessageStore(context)
+        val row = if (default) store.insertOutgoingSms(address, text) else null
+        val log = if (default) null else sentLog.add(address, text, System.currentTimeMillis())
+        val recorded = row != null || log != null
+        try {
+            if (recorded) replace()
+            handOver(address, text, row, log)
+            return true
+        } catch (e: Exception) {
+            if (!recorded) throw e
+            Log.w(TAG, "SMS not sent", e)
+            if (row != null) store.setSmsSent(row, false)
+            if (log != null) sentLog.setFailed(log)
+            Notifier(context).notSent(row?.let(store::threadOf) ?: threadFor(listOf(address)), listOf(address), text)
+            return false
+        }
+    }
+
+    private fun handOver(
+        address: String,
+        text: String,
+        row: Uri?,
+        log: Long?,
+    ) {
         val sms = context.getSystemService(SmsManager::class.java)
         val parts = sms.divideMessage(text)
         // Delivery reports (Settings > Sending): asked for on the last part only, so a long text reports once.
@@ -449,49 +501,77 @@ class MessagesRepository(
             } else {
                 null
             }
+        // The data URI keeps each message's results apart: request codes repeat, and an update to a
+        // shared PendingIntent would report the wrong message.
+        val message = UUID.randomUUID()
         val sent =
             ArrayList(
                 parts.indices.map {
                     val intent =
-                        Intent(context, SentReceiver::class.java).apply {
-                            row?.let { r ->
-                                putExtra(SentReceiver.EXTRA_ROW, r.toString())
+                        Intent(context, SentReceiver::class.java)
+                            .setData("tessera-sent://$message/$it".toUri())
+                            .putExtra(SentReceiver.EXTRA_ADDRESSES, arrayOf(address))
+                            .putExtra(SentReceiver.EXTRA_TEXT, text.take(SentReceiver.PREVIEW))
+                            .apply {
+                                row?.let { r -> putExtra(SentReceiver.EXTRA_ROW, r.toString()) }
+                                log?.let { l -> putExtra(SentReceiver.EXTRA_LOG, l) }
                             }
-                        }
                     PendingIntent.getBroadcast(
                         context,
-                        (row?.lastPathSegment?.toIntOrNull() ?: 0) * PARTS + it,
+                        it,
                         intent,
                         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
                     )
                 },
             )
         sms.sendMultipartTextMessage(address, null, parts, sent, delivered)
-        if (!default) sentLog.add(address, text, System.currentTimeMillis())
     }
 
     /**
-     * Sends a failed SMS again: the failed copy is removed and the text goes out as a new message
-     * (docs/messages.md, Retrying). [id] is the provider's SMS id.
+     * Sends the failed message [id] again, as a new message that takes the place of the failed copy
+     * (docs/messages.md, Failed messages): "s" and an SMS id, "m" and an MMS id, or "l" and a
+     * [SentLog] id. Returns and throws like [send]; the failed copy stays if it throws.
      */
-    fun retrySms(id: Long) {
+    fun retry(id: String): Boolean =
+        synchronized(RETRY) {
+            val n = id.drop(1).toLongOrNull() ?: return true
+            when (id.first()) {
+                's' -> retrySms(n)
+                'm' -> Mms(context).resend(n)
+                'l' -> retryLogged(n)
+                else -> true
+            }
+        }
+
+    private fun retrySms(id: Long): Boolean {
         val uri = ContentUris.withAppendedId(Telephony.Sms.CONTENT_URI, id)
-        val (address, body) =
+        val (address, body, thread) =
             resolver
-                .query(uri, arrayOf(Telephony.Sms.ADDRESS, Telephony.Sms.BODY), null, null, null)
-                ?.use { c -> if (c.moveToFirst()) c.getString(0).orEmpty() to c.getString(1).orEmpty() else null }
-                ?: return
-        if (address.isBlank() || body.isBlank()) return
-        resolver.delete(uri, null, null)
-        sms(address, body)
+                .query(
+                    uri,
+                    arrayOf(Telephony.Sms.ADDRESS, Telephony.Sms.BODY, Telephony.Sms.THREAD_ID),
+                    "${Telephony.Sms.TYPE} = ${Telephony.Sms.MESSAGE_TYPE_FAILED}",
+                    null,
+                    null,
+                )?.use { c -> if (c.moveToFirst()) Triple(c.getString(0).orEmpty(), c.getString(1).orEmpty(), c.getLong(2)) else null }
+                ?: return true
+        if (address.isBlank() || body.isBlank()) return true
+        Notifier(context).clearNotSent(thread)
+        return sms(address, body) { resolver.delete(uri, null, null) }
+    }
+
+    private fun retryLogged(id: Long): Boolean {
+        val (address, body) = sentLog.failed(id) ?: return true
+        threadFor(listOf(address))?.let(Notifier(context)::clearNotSent)
+        return sms(address, body) { sentLog.remove(id) }
     }
 
     private companion object {
+        /** One retry at a time: a second tap then finds the failed copy gone. */
+        val RETRY = Any()
+
         /** MMS ids per `IN (...)` query. */
         const val BATCH = 200
-
-        /** Request codes per sent message leave room for this many parts. */
-        const val PARTS = 64
 
         /** Delivery-report request codes start here, clear of the sent ones. */
         const val DELIVERY_REQUEST = 1 shl 28
