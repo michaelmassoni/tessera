@@ -1,0 +1,1 @@
+Automatic backups without a password also leave out Journal, the new diary app.

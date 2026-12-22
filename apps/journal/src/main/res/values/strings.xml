@@ -1,0 +1,142 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Journal</string>
+
+    <!-- Timeline -->
+    <string name="search_hint">Search your journal</string>
+    <string name="calendar">Calendar</string>
+    <string name="settings">Settings</string>
+    <string name="write">Write</string>
+    <string name="write_today">Write today</string>
+    <string name="on_this_day">On this day</string>
+    <plurals name="years_ago">
+        <item quantity="one">%d year ago</item>
+        <item quantity="other">%d years ago</item>
+    </plurals>
+    <plurals name="photos">
+        <item quantity="one">%d photo</item>
+        <item quantity="other">%d photos</item>
+    </plurals>
+    <string name="empty_title">Your journal is empty</string>
+    <string name="empty_text">Write a few lines about today. Only this phone can read them.</string>
+    <string name="no_matches">No pages match</string>
+    <string name="unreadable_title">Your journal can\'t be opened</string>
+    <string name="unreadable_text">The key that protects it is gone from this phone. Restore a Tessera backup in Settings to get it back. Nothing has been deleted.</string>
+    <string name="select_day">Select a day to read it</string>
+
+    <!-- Calendar -->
+    <string name="back">Back</string>
+    <string name="previous_month">Previous month</string>
+    <string name="next_month">Next month</string>
+    <string name="go_to_date">Go to date</string>
+    <string name="written">Written</string>
+    <string name="today">Today</string>
+    <plurals name="days_written">
+        <item quantity="one">%d day written this month</item>
+        <item quantity="other">%d days written this month</item>
+    </plurals>
+    <string name="ok">OK</string>
+    <string name="cancel">Cancel</string>
+
+    <!-- A day -->
+    <string name="close">Close</string>
+    <string name="undo">Undo</string>
+    <string name="redo">Redo</string>
+    <string name="add_photos">Add photos</string>
+    <string name="more_options">More options</string>
+    <string name="share">Share</string>
+    <string name="delete">Delete</string>
+    <string name="page_hint">Write about the day</string>
+    <string name="mood">Mood</string>
+    <string name="mood_is">Mood: %1$s</string>
+    <string name="mood_awful">Awful</string>
+    <string name="mood_bad">Bad</string>
+    <string name="mood_okay">Okay</string>
+    <string name="mood_good">Good</string>
+    <string name="mood_great">Great</string>
+    <string name="another_question">Another question</string>
+    <string name="answer">Answer</string>
+    <string name="open_photo">Open photo %1$d</string>
+    <string name="remove_photo">Remove photo %1$d</string>
+    <string name="photo_of">Photo %1$d of %2$d</string>
+    <string name="page_deleted">Page deleted</string>
+    <string name="save_failed">Couldn\'t save your page</string>
+    <string name="photos_failed">Couldn\'t add some of the photos</string>
+
+    <!-- The questions a page can start from. Keep the number of them from being a multiple of 7. -->
+    <string-array name="questions">
+        <item>What made you smile today?</item>
+        <item>What do you want to remember about today?</item>
+        <item>Who did you spend time with, and how was it?</item>
+        <item>What was the hardest part of today?</item>
+        <item>What are you grateful for right now?</item>
+        <item>What did you learn today?</item>
+        <item>What surprised you today?</item>
+        <item>What would you do differently if today started again?</item>
+        <item>What did you eat that was worth writing down?</item>
+        <item>What\'s on your mind tonight?</item>
+        <item>What are you looking forward to?</item>
+        <item>What did you put off, and why?</item>
+        <item>Where did you go today?</item>
+        <item>What did you do just for yourself?</item>
+        <item>What conversation stayed with you?</item>
+        <item>What made today different from yesterday?</item>
+        <item>What are you proud of today?</item>
+        <item>What did you notice that you usually miss?</item>
+        <item>What helped you today?</item>
+        <item>What would you tell a friend about today?</item>
+        <item>What did you read, watch or listen to?</item>
+        <item>How did you feel this morning, and how do you feel now?</item>
+        <item>What would make tomorrow a good day?</item>
+        <item>What are you worried about, and what can you do about it?</item>
+        <item>What small thing went well?</item>
+        <item>What did you change your mind about?</item>
+        <item>What was the best moment of the day?</item>
+        <item>What do you wish you\'d had more time for?</item>
+        <item>What did the weather make you do, or not do?</item>
+        <item>What would you like to let go of?</item>
+    </string-array>
+
+    <!-- Reminder -->
+    <string name="channel_reminder">Daily reminder</string>
+    <string name="reminder_title">Write in your journal</string>
+
+    <!-- Settings -->
+    <string name="settings_writing">Writing</string>
+    <string name="settings_questions">Questions to start from</string>
+    <string name="settings_questions_summary">Suggest a question on an empty page</string>
+    <string name="settings_questions_on">Questions on</string>
+    <string name="settings_questions_off">Questions off</string>
+    <string name="settings_notifications">Notifications</string>
+    <string name="settings_reminder">Daily reminder</string>
+    <string name="settings_reminder_summary">Only on days you haven\'t written yet</string>
+    <string name="settings_reminder_time">Time</string>
+    <string name="settings_reminder_at">Daily reminder at %1$s</string>
+    <string name="settings_reminder_off">No reminder</string>
+    <string name="notifications_blocked">Allow notifications for Journal in Android\'s settings first</string>
+    <string name="settings_screenshots_summary">Off, screenshots and the recent apps view hide your journal</string>
+    <string name="export_pages">Export pages</string>
+    <string name="export_summary">A zip of Markdown files and photos, readable in any editor</string>
+    <string name="export_warning_title">Export unencrypted?</string>
+    <string name="export_warning_text">Anyone with the file can read your whole journal. Keep it somewhere private.</string>
+    <string name="export">Export</string>
+    <string name="export_file_name">Journal %1$s.zip</string>
+    <plurals name="exported">
+        <item quantity="one">Exported %d page</item>
+        <item quantity="other">Exported %d pages</item>
+    </plurals>
+    <string name="export_failed">Couldn\'t write the file</string>
+    <string name="import_pages">Import pages</string>
+    <string name="import_summary">From a zip exported here. Days that already have a page are left as they are.</string>
+    <string name="import_failed">Couldn\'t read that file</string>
+    <string name="import_nothing">No pages to import in that file</string>
+    <plurals name="imported">
+        <item quantity="one">Imported %d page</item>
+        <item quantity="other">Imported %d pages</item>
+    </plurals>
+    <plurals name="import_skipped">
+        <item quantity="one">%d day already had a page, and was left as it is</item>
+        <item quantity="other">%d days already had a page, and were left as they are</item>
+    </plurals>
+    <string name="backup_warning">Tessera backups of this app hold your journal unencrypted. Keep backup files somewhere private. Automatic backups leave it out unless they have a password.</string>
+</resources>

@@ -59,6 +59,7 @@
     </plurals>
     <string name="backup_choose_own">This app</string>
     <string name="backup_choose_unencrypted">Your accounts\' keys are stored unencrypted in the file</string>
+    <string name="backup_choose_unencrypted_journal">What you wrote is stored unencrypted in the file</string>
     <string name="backup_choose_unavailable">Can\'t be backed up from here</string>
     <string name="backup_choose_other_signature">Installed from a different source than this app. Back it up in its own settings.</string>
     <string name="backup_choose_too_old">Too old. Update it first.</string>
@@ -117,7 +118,7 @@
     <string name="auto_backup_monthly">Every month</string>
     <string name="auto_backup_password">Password</string>
     <string name="auto_backup_password_on">Backups are encrypted</string>
-    <string name="auto_backup_password_off">None. Anyone with a backup can read it, so Authenticator is left out.</string>
+    <string name="auto_backup_password_off">None. Anyone with a backup can read it, so Authenticator and Journal are left out.</string>
     <string name="auto_backup_password_set">Set a password</string>
     <string name="auto_backup_password_change">Change the password</string>
     <string name="auto_backup_password_text">Backups are encrypted with it, and you need it to restore them. Keep it somewhere safe: if it\'s lost, nobody can open them.</string>
@@ -142,7 +143,7 @@
     <string name="auto_backup_failed_title">Automatic backup didn\'t work</string>
     <string name="auto_backup_problem_folder">The folder is gone, or this app can\'t use it any more. Choose a folder again.</string>
     <string name="auto_backup_problem_password">The password has to be set again.</string>
-    <string name="auto_backup_problem_nothing">There was nothing to back up. Authenticator needs a password.</string>
+    <string name="auto_backup_problem_nothing">There was nothing to back up. Authenticator and Journal need a password.</string>
     <string name="auto_backup_problem_missed">Couldn\'t back up: %1$s. It\'ll be tried again.</string>
     <string name="auto_backup_problem_failed">Couldn\'t write the backup. It\'ll be tried again.</string>
     <string name="restore_password_title">Encrypted backup</string>
@@ -171,4 +172,21 @@
     <string name="test_timed_out">The server didn\'t answer in time. Check the address, and that the server is running.</string>
     <string name="test_tls">Couldn\'t make a secure connection. The server\'s certificate may be expired, self-signed or for another name, or the server doesn\'t use https.</string>
     <string name="test_http_error">The server answered with HTTP error %1$d. Check the address, or the proxy in front of the server.</string>
+
+    <!-- The lock (Authenticator, Journal) -->
+    <string name="lock_locked">%1$s is locked</string>
+    <string name="lock_unlock">Unlock</string>
+    <string name="lock_unlock_subtitle">Use your fingerprint, face or screen lock</string>
+    <string name="lock_settings">Security</string>
+    <string name="lock_settings_on">Locked · screenshots blocked</string>
+    <string name="lock_settings_on_screenshots">Locked</string>
+    <string name="lock_settings_off">Not locked</string>
+    <string name="lock_switch">Lock with fingerprint or screen lock</string>
+    <string name="lock_switch_summary">Ask to unlock when the app opens</string>
+    <string name="lock_unavailable">Set a screen lock on this phone first</string>
+    <string name="lock_after">Lock after</string>
+    <string name="lock_immediately">Immediately</string>
+    <string name="lock_one_minute">1 minute</string>
+    <string name="lock_five_minutes">5 minutes</string>
+    <string name="lock_screenshots">Allow screenshots</string>
 </resources>

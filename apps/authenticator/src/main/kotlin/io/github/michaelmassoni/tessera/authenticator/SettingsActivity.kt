@@ -22,21 +22,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import io.github.michaelmassoni.tessera.authenticator.data.LockAfter
-import io.github.michaelmassoni.tessera.authenticator.data.Security
-import io.github.michaelmassoni.tessera.authenticator.data.Unlock
 import io.github.michaelmassoni.tessera.authenticator.engine.Accounts
 import io.github.michaelmassoni.tessera.authenticator.engine.Imported
 import io.github.michaelmassoni.tessera.authenticator.engine.Imports
 import io.github.michaelmassoni.tessera.authenticator.engine.OtpUri
 import io.github.michaelmassoni.tessera.authenticator.engine.Source
 import io.github.michaelmassoni.tessera.core.design.TesseraPasswordField
-import io.github.michaelmassoni.tessera.core.settings.ChoiceSetting
 import io.github.michaelmassoni.tessera.core.settings.InfoSetting
 import io.github.michaelmassoni.tessera.core.settings.LauncherIcon
 import io.github.michaelmassoni.tessera.core.settings.SettingsCategory
-import io.github.michaelmassoni.tessera.core.settings.SwitchSetting
 import io.github.michaelmassoni.tessera.core.settings.TesseraSettingsActivity
+import io.github.michaelmassoni.tessera.core.settings.Unlock
+import io.github.michaelmassoni.tessera.core.settings.securityCategory
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -53,64 +50,10 @@ class SettingsActivity : TesseraSettingsActivity() {
         )
 
     @Composable
-    override fun categories(): List<SettingsCategory> {
-        val security = remember { Security(this) }
-        var lock by remember { mutableStateOf(security.lock) }
-        var lockAfter by remember { mutableStateOf(security.lockAfter) }
-        var screenshots by remember { mutableStateOf(security.allowScreenshots) }
-        val canLock = remember { security.canLock() }
-        return listOf(
-            SettingsCategory(
-                key = "security",
-                title = stringResource(R.string.settings_security),
-                icon = R.drawable.ic_lock,
-                summary = stringResource(if (lock) R.string.settings_security_on else R.string.settings_security_off),
-            ) {
-                SwitchSetting(
-                    title = stringResource(R.string.settings_lock),
-                    summary = stringResource(if (canLock) R.string.settings_lock_summary else R.string.settings_lock_unavailable),
-                    checked = lock,
-                    onCheckedChange = { on ->
-                        if (!canLock) return@SwitchSetting
-                        // Turning it on proves the prompt works; turning it off needs the unlock too.
-                        Unlock.prompt(this@SettingsActivity, onUnlocked = {
-                            lock = on
-                            security.lock = on
-                        })
-                    },
-                )
-                if (lock) {
-                    ChoiceSetting(
-                        title = stringResource(R.string.settings_lock_after),
-                        options = LockAfter.entries,
-                        selected = lockAfter,
-                        label = {
-                            stringResource(
-                                when (it) {
-                                    LockAfter.Immediately -> R.string.lock_immediately
-                                    LockAfter.OneMinute -> R.string.lock_one_minute
-                                    LockAfter.FiveMinutes -> R.string.lock_five_minutes
-                                },
-                            )
-                        },
-                        onSelect = {
-                            lockAfter = it
-                            security.lockAfter = it
-                        },
-                    )
-                }
-                SwitchSetting(
-                    title = stringResource(R.string.settings_screenshots),
-                    summary = stringResource(R.string.settings_screenshots_summary),
-                    checked = screenshots,
-                    onCheckedChange = {
-                        screenshots = it
-                        security.allowScreenshots = it
-                    },
-                )
-            },
+    override fun categories(): List<SettingsCategory> =
+        listOf(
+            securityCategory(this, stringResource(R.string.settings_screenshots_summary)),
         )
-    }
 
     override val importExport: @Composable ColumnScope.() -> Unit = {
         val context = this@SettingsActivity

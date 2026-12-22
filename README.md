@@ -5,12 +5,12 @@
 Tessera
 ===
 
-[![19 apps][apps badge]](#the-apps)
+[![20 apps][apps badge]](#the-apps)
 [![Android 12+][android badge]][releases]
 [![Built with Kotlin][kotlin badge]][kotlin]
 [![License: GPL-3.0][license badge]][license]
 
-Free, open-source replacements for the apps that come with your phone. Nineteen apps that look and feel
+Free, open-source replacements for the apps that come with your phone. Twenty apps that look and feel
 first-party on current Android, with no ads, no tracking and no Google Play Services.
 
 [<img src="docs/badges/badge_obtainium.png" alt="Get it on Obtainium" height="48">](#install)
@@ -56,6 +56,7 @@ A *tessera* is one tile in a mosaic. Each app is its own tile, and together they
 | <img src="docs/icons/authenticator.svg" width="48" alt=""/> | **Authenticator**<br/>Two-step verification codes from a QR code, a screenshot or a typed key; moves over from Google Authenticator, Aegis, 2FAS, Bitwarden and others; app lock. | [![authenticator][v authenticator]][releases] | [<img src="docs/badges/badge_obtainium.png" height="32" alt="Add Tessera Authenticator to Obtainium">][obtainium authenticator] |
 | <img src="docs/icons/wallet.svg" width="48" alt=""/> | **Wallet**<br/>Loyalty cards and passes at full brightness, from the camera, a picture, a typed number, "Add to Google Wallet" links, Apple Wallet passes or Catima. | [![wallet][v wallet]][releases] | [<img src="docs/badges/badge_obtainium.png" height="32" alt="Add Tessera Wallet to Obtainium">][obtainium wallet] |
 | <img src="docs/icons/health.svg" width="48" alt=""/> | **Health**<br/>Steps, sleep, weight and blood pressure from Health Connect, with charts, your own measurements, and habits with streaks and reminders. Counts steps with the phone; nothing leaves it. | [![health][v health]][releases] | [<img src="docs/badges/badge_obtainium.png" height="32" alt="Add Tessera Health to Obtainium">][obtainium health] |
+| <img src="docs/icons/journal.svg" width="48" alt=""/> | **Journal**<br/>A private diary, one page a day: photos, mood, a calendar, this day in earlier years and a daily reminder. Encrypted on the phone, with an optional fingerprint lock. | [![journal][v journal]][releases] | [<img src="docs/badges/badge_obtainium.png" height="32" alt="Add Tessera Journal to Obtainium">][obtainium journal] |
 
 Each app has a short spec in [docs/](docs) describing what it does and why it asks for each
 permission.
@@ -90,6 +91,7 @@ permission.
 <td align="center"><img src="docs/screenshots/authenticator-light.png#gh-light-mode-only" width="150"/><img src="docs/screenshots/authenticator-dark.png#gh-dark-mode-only" width="150"/><br/>Authenticator</td>
 <td align="center"><img src="docs/screenshots/wallet-light.png#gh-light-mode-only" width="150"/><img src="docs/screenshots/wallet-dark.png#gh-dark-mode-only" width="150"/><br/>Wallet</td>
 <td align="center"><img src="docs/screenshots/health-light.png#gh-light-mode-only" width="150"/><img src="docs/screenshots/health-dark.png#gh-dark-mode-only" width="150"/><br/>Health</td>
+<td align="center"><img src="docs/screenshots/journal-light.png#gh-light-mode-only" width="150"/><img src="docs/screenshots/journal-dark.png#gh-dark-mode-only" width="150"/><br/>Journal</td>
 </tr>
 </table>
 </div>
@@ -157,7 +159,7 @@ Bug reports and ideas are welcome in [Issues](../../issues).
 
 [GNU GPL v3.0](LICENSE).
 
-[apps badge]: https://img.shields.io/badge/Apps-19-5B4B8A?style=for-the-badge
+[apps badge]: https://img.shields.io/badge/Apps-20-5B4B8A?style=for-the-badge
 [releases]: https://github.com/michaelmassoni/tessera/releases
 [android badge]: https://img.shields.io/badge/Android-12%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white
 [kotlin badge]: https://img.shields.io/badge/Built%20with-Kotlin-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white
@@ -183,6 +185,7 @@ Bug reports and ideas are welcome in [Issues](../../issues).
 [v authenticator]: https://img.shields.io/github/v/release/michaelmassoni/tessera?filter=authenticator-v*&label=&color=00695C&style=flat-square
 [v wallet]: https://img.shields.io/github/v/release/michaelmassoni/tessera?filter=wallet-v*&label=&color=1565C0&style=flat-square
 [v health]: https://img.shields.io/github/v/release/michaelmassoni/tessera?filter=health-v*&label=&color=E8453C&style=flat-square
+[v journal]: https://img.shields.io/github/v/release/michaelmassoni/tessera?filter=journal-v*&label=&color=6D4C41&style=flat-square
 [obtainium calculator]: https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22io.github.michaelmassoni.tessera.calculator%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fmichaelmassoni%2Ftessera%22%2C%22author%22%3A%22michaelmassoni%22%2C%22name%22%3A%22Tessera%20Calculator%22%2C%22preferredApkIndex%22%3A0%2C%22additionalSettings%22%3A%22%7B%5C%22includePrereleases%5C%22%3Afalse%2C%5C%22fallbackToOlderReleases%5C%22%3Atrue%2C%5C%22filterReleaseTitlesByRegEx%5C%22%3A%5C%22%5ETessera%20Calculator%20%5C%22%2C%5C%22apkFilterRegEx%5C%22%3A%5C%22%5Etessera-calculator-%5C%22%2C%5C%22versionDetection%5C%22%3Atrue%2C%5C%22autoApkFilterByArch%5C%22%3Atrue%2C%5C%22appName%5C%22%3A%5C%22Tessera%20Calculator%5C%22%7D%22%7D
 [obtainium clock]: https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22io.github.michaelmassoni.tessera.clock%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fmichaelmassoni%2Ftessera%22%2C%22author%22%3A%22michaelmassoni%22%2C%22name%22%3A%22Tessera%20Clock%22%2C%22preferredApkIndex%22%3A0%2C%22additionalSettings%22%3A%22%7B%5C%22includePrereleases%5C%22%3Afalse%2C%5C%22fallbackToOlderReleases%5C%22%3Atrue%2C%5C%22filterReleaseTitlesByRegEx%5C%22%3A%5C%22%5ETessera%20Clock%20%5C%22%2C%5C%22apkFilterRegEx%5C%22%3A%5C%22%5Etessera-clock-%5C%22%2C%5C%22versionDetection%5C%22%3Atrue%2C%5C%22autoApkFilterByArch%5C%22%3Atrue%2C%5C%22appName%5C%22%3A%5C%22Tessera%20Clock%5C%22%7D%22%7D
 [obtainium files]: https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22io.github.michaelmassoni.tessera.files%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fmichaelmassoni%2Ftessera%22%2C%22author%22%3A%22michaelmassoni%22%2C%22name%22%3A%22Tessera%20Files%22%2C%22preferredApkIndex%22%3A0%2C%22additionalSettings%22%3A%22%7B%5C%22includePrereleases%5C%22%3Afalse%2C%5C%22fallbackToOlderReleases%5C%22%3Atrue%2C%5C%22filterReleaseTitlesByRegEx%5C%22%3A%5C%22%5ETessera%20Files%20%5C%22%2C%5C%22apkFilterRegEx%5C%22%3A%5C%22%5Etessera-files-%5C%22%2C%5C%22versionDetection%5C%22%3Atrue%2C%5C%22autoApkFilterByArch%5C%22%3Atrue%2C%5C%22appName%5C%22%3A%5C%22Tessera%20Files%5C%22%7D%22%7D
@@ -202,3 +205,4 @@ Bug reports and ideas are welcome in [Issues](../../issues).
 [obtainium authenticator]: https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22io.github.michaelmassoni.tessera.authenticator%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fmichaelmassoni%2Ftessera%22%2C%22author%22%3A%22michaelmassoni%22%2C%22name%22%3A%22Tessera%20Authenticator%22%2C%22preferredApkIndex%22%3A0%2C%22additionalSettings%22%3A%22%7B%5C%22includePrereleases%5C%22%3Afalse%2C%5C%22fallbackToOlderReleases%5C%22%3Atrue%2C%5C%22filterReleaseTitlesByRegEx%5C%22%3A%5C%22%5ETessera%20Authenticator%20%5C%22%2C%5C%22apkFilterRegEx%5C%22%3A%5C%22%5Etessera-authenticator-%5C%22%2C%5C%22versionDetection%5C%22%3Atrue%2C%5C%22autoApkFilterByArch%5C%22%3Atrue%2C%5C%22appName%5C%22%3A%5C%22Tessera%20Authenticator%5C%22%7D%22%7D
 [obtainium wallet]: https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22io.github.michaelmassoni.tessera.wallet%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fmichaelmassoni%2Ftessera%22%2C%22author%22%3A%22michaelmassoni%22%2C%22name%22%3A%22Tessera%20Wallet%22%2C%22preferredApkIndex%22%3A0%2C%22additionalSettings%22%3A%22%7B%5C%22includePrereleases%5C%22%3Afalse%2C%5C%22fallbackToOlderReleases%5C%22%3Atrue%2C%5C%22filterReleaseTitlesByRegEx%5C%22%3A%5C%22%5ETessera%20Wallet%20%5C%22%2C%5C%22apkFilterRegEx%5C%22%3A%5C%22%5Etessera-wallet-%5C%22%2C%5C%22versionDetection%5C%22%3Atrue%2C%5C%22autoApkFilterByArch%5C%22%3Atrue%2C%5C%22appName%5C%22%3A%5C%22Tessera%20Wallet%5C%22%7D%22%7D
 [obtainium health]: https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22io.github.michaelmassoni.tessera.health%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fmichaelmassoni%2Ftessera%22%2C%22author%22%3A%22michaelmassoni%22%2C%22name%22%3A%22Tessera%20Health%22%2C%22preferredApkIndex%22%3A0%2C%22additionalSettings%22%3A%22%7B%5C%22includePrereleases%5C%22%3Afalse%2C%5C%22fallbackToOlderReleases%5C%22%3Atrue%2C%5C%22filterReleaseTitlesByRegEx%5C%22%3A%5C%22%5ETessera%20Health%20%5C%22%2C%5C%22apkFilterRegEx%5C%22%3A%5C%22%5Etessera-health-%5C%22%2C%5C%22versionDetection%5C%22%3Atrue%2C%5C%22autoApkFilterByArch%5C%22%3Atrue%2C%5C%22appName%5C%22%3A%5C%22Tessera%20Health%5C%22%7D%22%7D
+[obtainium journal]: https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22io.github.michaelmassoni.tessera.journal%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fmichaelmassoni%2Ftessera%22%2C%22author%22%3A%22michaelmassoni%22%2C%22name%22%3A%22Tessera%20Journal%22%2C%22preferredApkIndex%22%3A0%2C%22additionalSettings%22%3A%22%7B%5C%22includePrereleases%5C%22%3Afalse%2C%5C%22fallbackToOlderReleases%5C%22%3Atrue%2C%5C%22filterReleaseTitlesByRegEx%5C%22%3A%5C%22%5ETessera%20Journal%20%5C%22%2C%5C%22apkFilterRegEx%5C%22%3A%5C%22%5Etessera-journal-%5C%22%2C%5C%22versionDetection%5C%22%3Atrue%2C%5C%22autoApkFilterByArch%5C%22%3Atrue%2C%5C%22appName%5C%22%3A%5C%22Tessera%20Journal%5C%22%7D%22%7D

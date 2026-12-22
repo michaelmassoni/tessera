@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Long-press the app icon: "Write today". -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:icon="@drawable/ic_shortcut_write"
+        android:shortcutId="write"
+        android:shortcutShortLabel="@string/write_today">
+        <intent
+            android:action="io.github.michaelmassoni.tessera.journal.TODAY"
+            android:targetClass="io.github.michaelmassoni.tessera.journal.MainActivity"
+            android:targetPackage="io.github.michaelmassoni.tessera.journal" />
+    </shortcut>
+</shortcuts>

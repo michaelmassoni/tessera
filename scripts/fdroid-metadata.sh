@@ -19,7 +19,7 @@ category() {
     notes) echo Note ;; phone) echo "Phone & SMS" ;; podcasts) echo Podcast ;;
     recorder) echo Multimedia ;; sports) echo "Sports & Health" ;; tasks) echo Task ;;
     weather) echo Weather ;; authenticator) echo "Password & 2FA" ;; wallet) echo Money ;;
-    health) echo "Sports & Health" ;;
+    health) echo "Sports & Health" ;; journal) echo Note ;;
   esac
 }
 # Apps that talk to a service that isn't free software (F-Droid's NonFreeNet anti-feature).

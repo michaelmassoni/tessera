@@ -4,6 +4,25 @@ Newest first. Each entry records the date, the decision, the reason and its stat
 entries wait for the maintainer's sign-off. Agreed changes to the founding decisions are recorded
 here.
 
+## 2026-12-22: Journal is a page a day, locked and encrypted, and left out of backups anyone can read (Accepted)
+
+The maintainer settled the open questions before the spec (docs/journal.md):
+
+- **One page a day**, not several entries: a paper diary, and clearly not Notes. With photos, mood, On this day,
+  and a daily reminder and questions, in the first version.
+- **An optional lock, and pages sealed** with a key only this phone has, like Authenticator.
+- **Backups:** manual ones include it, unencrypted, and say so. Automatic ones without a password leave it out, as
+  they do Authenticator.
+- **Sync** is left for later.
+
+As built:
+
+- **The lock moved to `core:settings`** (`AppLock`), as a second app needs it. It now remembers when the app was
+  left: before, if Android ended Authenticator in the background, it could open again unlocked, however long
+  after. A picker or settings page opened from the app still doesn't lock it, but for 5 minutes at most.
+- **One random key seals the pages**, and the Keystore seals that key. Authenticator seals its one file with the
+  Keystore directly; for thousands of pages that's too slow.
+
 ## 2026-12-22: Automatic backups: an optional password, and one app that runs them (Accepted)
 
 - **Password:** automatic backups land in a folder that's often copied elsewhere, so this settles what the

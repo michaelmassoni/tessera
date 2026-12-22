@@ -1,0 +1,14 @@
+A diary with one page for each day, that only you can read.
+
+* Write as much or as little as you like: it saves itself as you type
+* Photos and a mood for each day
+* A timeline and a calendar of the days you've written
+* On this day: what you wrote on this date in earlier years
+* A question to start from when the page is empty, and a daily reminder if you want one
+* Search everything you've written
+* Every page and photo is encrypted on the phone, and you can lock the app with your fingerprint, face or screen lock
+* Export everything as Markdown files and photos, readable in any editor
+
+No internet access, no account, no ads, no analytics. Backups you make yourself aren't encrypted unless you turn on automatic backups with a password.
+
+Part of Tessera, a suite of free apps that replace Google's defaults with Material 3 Expressive design, dynamic colour and dark mode. No ads, no tracking, no Google services. Licensed under GPL-3.0.

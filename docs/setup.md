@@ -39,6 +39,7 @@ screen (Allow, or the app's settings). Phone and Messages now use the shared
 |---|---|---|
 | Calculator | No setup | |
 | Notes | Welcome only | Yes |
+| Journal | Welcome only (the reminder asks for notifications when it is turned on) | Yes |
 | Clock | Notifications; *Alarms over the lock screen* (Android 14+, when not already allowed) | Yes |
 | Phone | *Default phone app*; Calls and contacts; *Notifications* | Yes |
 | Messages | *Default SMS app*; Texts and contacts; *Notifications* | Yes |

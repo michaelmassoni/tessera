@@ -15,9 +15,9 @@ export their own formats, such as OPML), in every app (the shared settings scree
 - **Back up all Tessera apps**: opens **Apps to back up**, which lists every installed Tessera app,
   this one first, each with a switch. All are on every time: a choice isn't remembered, so an app
   can't be missing from a backup because it was turned off months ago. Authenticator's row says that
-  its keys are unencrypted in the file. Apps that can't be backed up from here are listed below with
-  the reason: signed differently, or from before backups. **Back up 18 apps** then asks where to save
-  one file, "Tessera 2026-11-22.zip"; with every app off it can't be pressed. Afterwards a dialog
+  its keys are unencrypted in the file, and Journal's that its pages are. Apps that can't be backed up
+  from here are listed below with the reason: signed differently, or from before backups. **Back up 18
+  apps** then asks where to save one file, "Tessera 2026-11-22.zip"; with every app off it can't be pressed. Afterwards a dialog
   names the apps in the file, those that failed and those left out.
 - **Restore all Tessera apps**: lists the installed apps the file has data for, then restores
   each (the others first; each restarts itself), and this one last.
@@ -40,7 +40,8 @@ and per app, through `<meta-data android:name="io.github.michaelmassoni.tessera.
 An app whose data can't be copied as it is implements `PortableBackup` on its `Application`: the
 backup then also holds a portable copy (`portable/`), handed back after a restore. Authenticator uses
 it because its accounts are sealed with a Keystore key that never leaves the phone; its portable copy
-is the accounts unencrypted (docs/authenticator.md).
+is the accounts unencrypted (docs/authenticator.md). Journal does the same with its pages and photos
+(docs/journal.md).
 
 What isn't Tessera's own data isn't included: contacts, calendar events, messages and the call
 log live in Android's providers (Contacts can export vCards and Calendar can import ICS), and
@@ -70,10 +71,11 @@ schedule, to a folder the person picks (a tree from the Storage Access Framework
   Restore all restores it. The newest 5 are kept. Only files this app made are ever deleted, by their
   own address, never by name. After choosing another folder, what's in the old one stays.
 - **Password (optional):** with one, backups are encrypted (below) and end in `.tessera`. Without one
-  they still run but leave Authenticator out, since anyone with the file could read its keys; the page
-  says so. The password isn't kept: the key made from it is, sealed with a Keystore key. If that no
-  longer opens, nothing is written until a password is set again; it never falls back to a file anyone
-  can read. A lost password can't be recovered, which the dialog says.
+  they still run but leave Authenticator and Journal out, since anyone with the file could read what they
+  keep encrypted on the phone; the page says so. An app older than Journal that runs the backups doesn't know
+  to leave it out, so all the apps are released together with Journal's first version. The password isn't
+  kept: the key made from it is, sealed with a Keystore key. If that no longer opens,
+  nothing is written until a password is set again; it never falls back to a file anyone can read. A lost password can't be recovered, which the dialog says.
 - **An app that fails** is named, and the backup counts as incomplete: it's kept, but it never pushes
   out a complete one, and the next run tries again. Apps that can't be reached at all (signed
   differently, too old) are listed under Last backup and don't count as failures.
