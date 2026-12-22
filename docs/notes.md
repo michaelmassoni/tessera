@@ -5,8 +5,8 @@ Package `io.github.michaelmassoni.tessera.notes`. Status: v0.1, first implementa
 ## Goals
 
 A fast, private notebook that feels first-party. You can jot something down in two taps, find it
-again, and it never leaves the device unless you share or export it. It needs no permissions
-and no network.
+again, and it never leaves the device unless you share or export it, or sync it with your own server.
+Without a server it uses no network.
 
 ## Features
 
@@ -68,6 +68,36 @@ and no network.
 - **Import:** from the same format (`ACTION_OPEN_DOCUMENT`). Imported notes get new IDs, so
   importing twice duplicates instead of overwriting.
 - No storage permission is needed.
+
+## Sync (1.1)
+
+Notes sync with the person's own file server (WebDAV: OpenCloud, Nextcloud and others), set up in Settings >
+Sync or the first run, with the settings every syncing app has (docs/sync.md: how often, after changes, Wi-Fi
+only, Sync now). `INTERNET` and, for a server at home, `ACCESS_LOCAL_NETWORK` are only for this.
+
+- **Files:** each note is a Markdown file in the folder `Notes` of the person's files, which is also where
+  Nextcloud Notes keeps its own. It's named after the title when it's made, and keeps that name. Images are in
+  `Notes/images`.
+- **What's in a file:** the title as the first heading, the text as it is, and a checklist as `- [ ]` lines. The
+  rest (labels, colour, pinned, archived, Trash, reminder, times, images) is front matter that Markdown editors
+  hide or show as properties.
+- **Other apps' files:** any `.md` or `.txt` file in the folder becomes a note; without a heading, the file's name
+  is the title. Reading a file doesn't change it, and front matter Tessera doesn't know is kept when the note is
+  edited. `tags` are read as labels. Folders inside `Notes` are left alone.
+- **Changed on both sides:** both are kept. The server's version stays the note, and the phone's becomes one of
+  its own, "<title> (from this phone)", without the pin and the reminder.
+- **Deleted:** a note deleted elsewhere goes to Trash here, not away. One in Trash here is still a file, marked
+  `trashed`, until it's deleted for good. A deletion never wins over an edit made on the other side.
+- **The note being edited** waits until it's closed.
+- **Nothing is deleted on a guess:** if a note on the phone can't be read, no file is deleted. If the `Notes`
+  folder is gone, the sync stops and says so instead of emptying the app; signing in again uploads everything.
+- **After a restore, or signing in again,** notes are matched by their id: the same ones are left alone, and where
+  they differ both are kept.
+- **How:** a sync lists the folder's ETags and compares both sides with what they last agreed on (`NoteSync`,
+  kept outside backups). Uploads only replace the version they were based on (`If-Match`), so two phones syncing
+  at once can't undo each other.
+
+The account isn't in backups.
 
 ## Colours, links and reminders (0.5)
 

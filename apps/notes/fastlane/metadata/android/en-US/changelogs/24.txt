@@ -1,0 +1,1 @@
+Sync your notes with your own server (OpenCloud, Nextcloud or any WebDAV server), as Markdown files
