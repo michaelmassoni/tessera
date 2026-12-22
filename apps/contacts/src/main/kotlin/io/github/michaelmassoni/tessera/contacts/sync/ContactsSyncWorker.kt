@@ -3,8 +3,10 @@ package io.github.michaelmassoni.tessera.contacts.sync
 import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
+import io.github.michaelmassoni.tessera.core.dav.DavClient
 import io.github.michaelmassoni.tessera.core.dav.SyncException
 import io.github.michaelmassoni.tessera.core.dav.SyncProblem
+import io.github.michaelmassoni.tessera.core.dav.SyncProblems
 import io.github.michaelmassoni.tessera.core.dav.SyncSchedule
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -25,20 +27,7 @@ class ContactsSyncWorker(
             val store = ContactsDavStore(applicationContext)
             val client = store.client() ?: return@withContext Result.success()
             try {
-                lock.withLock {
-                    val method = ContactsAccounts.groupMethod(applicationContext)
-                    val next = ContactsAccounts.pendingGroupMethod(applicationContext)
-                    for (account in ContactsAccounts.accounts(applicationContext)) {
-                        ContactsSync(applicationContext, account, client, method).sync()
-                        if (next != null) {
-                            ContactsSync(applicationContext, account, client, next).apply {
-                                wipe()
-                                sync()
-                            }
-                        }
-                    }
-                    if (next != null) ContactsAccounts.completeGroupMethod(applicationContext, next)
-                }
+                lock.withLock { syncAll(applicationContext, client) }
                 store.lastSync = System.currentTimeMillis()
                 store.lastProblem = null
                 Result.success()
@@ -50,6 +39,28 @@ class ContactsSyncWorker(
 
     companion object {
         private val lock = Mutex()
+
+        /** Every address book, then the change of group method if one is waiting. */
+        internal fun syncAll(
+            context: Context,
+            client: DavClient,
+        ) {
+            val method = ContactsAccounts.groupMethod(context)
+            val next = ContactsAccounts.pendingGroupMethod(context)
+            val accounts = ContactsAccounts.accounts(context)
+            val problems = SyncProblems()
+            accounts.forEach { problems.carryOn { ContactsSync(context, it, client, method).sync() } }
+            // Reading the address books again would lose what the server refused: change the method another time.
+            problems.report()
+            if (next == null) return
+            for (account in accounts) {
+                ContactsSync(context, account, client, next).apply {
+                    wipe()
+                    sync()
+                }
+            }
+            ContactsAccounts.completeGroupMethod(context, next)
+        }
 
         /** Periodic (as Settings say), soon after changes, and now. */
         val schedule = SyncSchedule(ContactsSyncWorker::class.java)
