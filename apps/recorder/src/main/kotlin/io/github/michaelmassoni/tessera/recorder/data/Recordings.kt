@@ -10,6 +10,8 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
+import io.github.michaelmassoni.tessera.core.settings.AppBackup
+import io.github.michaelmassoni.tessera.recorder.engine.AudioKey
 import io.github.michaelmassoni.tessera.recorder.engine.Names
 import io.github.michaelmassoni.tessera.recorder.engine.Transcript
 import io.github.michaelmassoni.tessera.recorder.engine.Trim
@@ -29,6 +31,8 @@ data class Recording(
     val dateMs: Long,
     val durationMs: Long,
     val sizeBytes: Long,
+    /** When the file last changed, seconds since the epoch. */
+    val modified: Long = 0,
 )
 
 /**
@@ -41,8 +45,14 @@ class Recordings(
     private val context = context.applicationContext
     private val resolver = context.contentResolver
     private val collection: Uri = MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
-    private val waves = File(context.filesDir, "waves")
-    private val transcripts = File(context.filesDir, "transcripts")
+    private val transcripts =
+        TranscriptStore(
+            files = context.filesDir,
+            noBackup = context.noBackupFilesDir,
+            mediaVersion = { MediaStore.getVersion(this.context, MediaStore.VOLUME_EXTERNAL_PRIMARY) },
+            restoredAt = { AppBackup.restoredAt(this.context) },
+            keyOf = { audioKey(ContentUris.withAppendedId(collection, it)) },
+        )
 
     /** Newest first. Pending (being recorded) and trashed ones are left out. */
     fun list(): List<Recording> = query(includePending = false).filter { !it.second }.map { it.first }
@@ -86,7 +96,7 @@ class Recordings(
     fun delete(uri: Uri) {
         val _ = runCatching { resolver.delete(uri, null, null) }
         waveFile(ContentUris.parseId(uri)).delete()
-        transcriptFile(ContentUris.parseId(uri)).delete()
+        transcripts.delete(ContentUris.parseId(uri))
     }
 
     /** Renames the file to [title]; false if Android refused. */
@@ -116,7 +126,8 @@ class Recordings(
         try {
             if (!AudioTrim.cut(context, recording.uri, startMs, endMs, tmp)) return null
             val wave = waveform(recording.id)?.let { Trim.waveform(it, startMs, endMs) }
-            val words = transcript(recording.id)?.trim(startMs, endMs)
+            val words = transcripts(listOf(recording))[recording.id]?.trim(startMs, endMs)
+            val key = tmp.inputStream().use(AudioKey::of)
             val target = if (copyTitle == null) recording.uri else create(copyTitle) ?: return null
             val ok =
                 runCatching {
@@ -128,15 +139,13 @@ class Recordings(
             }
             if (copyTitle != null) {
                 publish(target, wave ?: Waveform(ByteArray(0)))
-                words?.let { saveTranscript(ContentUris.parseId(target), it) }
             } else if (wave != null) {
                 saveWaveform(recording.id, wave)
             } else {
                 waveFile(recording.id).delete()
             }
-            if (copyTitle == null) {
-                if (words != null) saveTranscript(recording.id, words) else transcriptFile(recording.id).delete()
-            }
+            if (copyTitle == null) transcripts.delete(recording.id)
+            if (words != null) get(ContentUris.parseId(target))?.let { saveTranscript(it, key, words) }
             return target
         } finally {
             tmp.delete()
@@ -150,31 +159,20 @@ class Recordings(
 
     fun waveform(id: Long): Waveform? = runCatching { Waveform.decode(waveFile(id).readBytes()) }.getOrNull()
 
-    /** The transcript of recording [id], if it has one (docs/recorder.md, "Where transcripts live"). */
-    fun transcript(id: Long): Transcript? =
-        transcriptFile(id).takeIf { it.exists() }?.let { f -> runCatching { Transcript.decode(f.readText()) }.getOrNull() }
+    /** The transcripts of [recordings], by id (docs/recorder.md, "Where transcripts live"). */
+    fun transcripts(recordings: List<Recording>): Map<Long, Transcript> = transcripts.all(recordings.map { it.audioFile() })
 
-    /** Every transcript there is, by recording id, for search. */
-    fun transcripts(): Map<Long, Transcript> =
-        transcripts
-            .listFiles { f -> f.name.endsWith(".tsv") }
-            ?.mapNotNull { f ->
-                f.name
-                    .removeSuffix(".tsv")
-                    .toLongOrNull()
-                    ?.let { id -> transcript(id)?.let { id to it } }
-            }?.toMap()
-            .orEmpty()
-
+    /** Keeps the [transcript] of the audio [key], which [recording] held when it was made. */
     fun saveTranscript(
-        id: Long,
+        recording: Recording,
+        key: AudioKey,
         transcript: Transcript,
-    ) {
-        transcripts.mkdirs()
-        val tmp = File(transcripts, "$id.tmp")
-        tmp.writeText(transcript.encode())
-        tmp.renameTo(transcriptFile(id))
-    }
+    ) = transcripts.save(recording.audioFile(), key, transcript)
+
+    /** Reads the recording at [uri] to identify it; null if it can't be read. */
+    fun audioKey(uri: Uri): AudioKey? = runCatching { resolver.openInputStream(uri)?.use(AudioKey::of) }.getOrNull()
+
+    private fun Recording.audioFile() = AudioFile(id, sizeBytes, modified)
 
     /** A recording by [id], unless it was deleted or trashed. */
     fun get(id: Long): Recording? = list().firstOrNull { it.id == id }
@@ -218,18 +216,17 @@ class Recordings(
         id: Long,
         waveform: Waveform,
     ) {
-        waves.mkdirs()
-        val tmp = File(waves, "$id.tmp")
+        transcripts.waveforms.mkdirs()
+        val tmp = File(transcripts.waveforms, "$id.tmp")
         tmp.writeBytes(waveform.encode())
         tmp.renameTo(waveFile(id))
     }
 
-    private fun waveFile(id: Long) = File(waves, "$id.bin")
-
-    private fun transcriptFile(id: Long) = File(transcripts, "$id.tsv")
+    private fun waveFile(id: Long) = File(transcripts.waveforms, "$id.bin")
 
     /** Our recordings, each with whether it's still pending. */
     private fun query(includePending: Boolean): List<Pair<Recording, Boolean>> {
+        transcripts.prepare()
         val projection =
             arrayOf(
                 MediaStore.MediaColumns._ID,
@@ -238,6 +235,7 @@ class Recordings(
                 MediaStore.MediaColumns.DURATION,
                 MediaStore.MediaColumns.SIZE,
                 MediaStore.MediaColumns.IS_PENDING,
+                MediaStore.MediaColumns.DATE_MODIFIED,
             )
         val args =
             Bundle().apply {
@@ -262,6 +260,7 @@ class Recordings(
                                 dateMs = c.getLong(2) * 1000,
                                 durationMs = c.getLong(3).takeIf { it > 0 } ?: (waveform(id)?.durationMs ?: 0),
                                 sizeBytes = c.getLong(4),
+                                modified = c.getLong(6),
                             )
                         out += recording to (c.getInt(5) == 1)
                     }

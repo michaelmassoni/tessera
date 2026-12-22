@@ -93,7 +93,11 @@ class AppBackup(
                 } finally {
                     dir.deleteRecursively()
                 }
-                File(app.noBackupFilesDir, RESTORED).createNewFile()
+                File(app.noBackupFilesDir, RESTORED).apply {
+                    createNewFile()
+                    // It may still be there from an earlier restore; see restoredAt.
+                    setLastModified(System.currentTimeMillis())
+                }
                 // Its first-run setup won't offer to restore again.
                 Setup.markRestored(app)
             }
@@ -111,6 +115,9 @@ class AppBackup(
          * up again from the restored data).
          */
         fun consumeRestored(context: Context): Boolean = File(context.noBackupFilesDir, RESTORED).delete()
+
+        /** When this app's data was last restored, unless [consumeRestored] has cleared that. Files as old or older came with it. */
+        fun restoredAt(context: Context): Long? = File(context.noBackupFilesDir, RESTORED).takeIf { it.exists() }?.lastModified()
 
         /** Restarts the app on its launcher entry, so everything reloads from the restored data. */
         fun relaunch(context: Context) {

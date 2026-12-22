@@ -33,8 +33,9 @@ and per app, through `<meta-data android:name="io.github.michaelmassoni.tessera.
 - Music: the queue (content URIs that only mean something on this phone) and downloaded songs
   (they download again).
 - Files: the trash index (paths on this phone; trashed files themselves aren't backed up).
-- Recorder: the speech model (57 MB, downloaded again when transcription is turned on). A restore leaves
-  an installed one alone.
+- Recorder: the speech model (57 MB, downloaded again when transcription is turned on; a restore leaves
+  an installed one alone) and the waveforms. Transcripts are included, filed by their recording's
+  content (docs/recorder.md).
 
 An app whose data can't be copied as it is implements `PortableBackup` on its `Application`: the
 backup then also holds a portable copy (`portable/`), handed back after a restore. Authenticator uses

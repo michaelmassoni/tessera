@@ -4,6 +4,17 @@ Newest first. Each entry records the date, the decision, the reason and its stat
 entries wait for the maintainer's sign-off. Agreed changes to the founding decisions are recorded
 here.
 
+## 2026-12-22: Recorder's transcripts are in backups, filed by their audio's hash (Accepted)
+
+The maintainer chose to keep transcripts in Tessera backups and match them to their recordings. They
+were filed by MediaStore id, which differs between phones, so a restored one could show on the wrong
+recording. They're now filed by the size and SHA-256 of the audio: name, length and size together are
+cheaper but can be the same for two recordings, and a rename breaks them. Only recordings of exactly the
+right size are ever read. Waveforms stay by id and leave the backups.
+
+Recorder still sees only recordings its own install made (2026-11-23), so transcripts don't yet show on
+recordings copied to another phone.
+
 ## 2026-12-22: Workflow actions are pinned to commits; GitHub gets the list of shipped libraries (Accepted)
 
 From the suite check of 2026-12-22:
