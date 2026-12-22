@@ -4,6 +4,12 @@ Newest first. Each entry records the date, the decision, the reason and its stat
 entries wait for the maintainer's sign-off. Agreed changes to the founding decisions are recorded
 here.
 
+## 2026-12-22: Journal and Translate are the next candidate apps (Accepted)
+
+The maintainer chose them from the suggestions in the suite check of 2026-12-22. Neither starts until
+the bugs and missing features in that check are done (docs/reviews/2026-12-22-suite-check.md). Each gets
+its own spec first, and Translate needs research into engines, model licences and download sizes.
+
 ## 2026-12-21: One page transition for every app (Accepted)
 
 An audit on 2026-12-21 found five kinds of page change across the suite: Settings slid and faded
