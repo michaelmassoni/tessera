@@ -148,7 +148,12 @@ private fun PageRow(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Row(
+            Modifier.padding(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            // With nothing written, what there is sits beside the day, not at the top of an empty space.
+            verticalAlignment = if (entry.text.isBlank()) Alignment.CenterVertically else Alignment.Top,
+        ) {
             Column(
                 // Read as the whole date, not "22 Tue".
                 Modifier.widthIn(min = 40.dp).clearAndSetSemantics { contentDescription = date },
@@ -192,9 +197,14 @@ private fun Preview(
     lines: Int,
     modifier: Modifier = Modifier,
 ) {
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    val blank = entry.text.isBlank()
+    Row(
+        modifier,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = if (blank) Alignment.CenterVertically else Alignment.Top,
+    ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (entry.text.isNotBlank()) {
+            if (!blank) {
                 Text(entry.text.trim(), style = MaterialTheme.typography.bodyLarge, maxLines = lines, overflow = TextOverflow.Ellipsis)
             }
             entry.mood?.let { mood ->
@@ -202,11 +212,11 @@ private fun Preview(
                 val description = stringResource(R.string.mood_is, label)
                 Row(
                     Modifier.clearAndSetSemantics { contentDescription = description },
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(if (blank) 12.dp else 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(painterResource(mood.face), contentDescription = null, modifier = Modifier.size(20.dp))
-                    Text(label, style = MaterialTheme.typography.labelLarge)
+                    Icon(painterResource(mood.face), contentDescription = null, modifier = Modifier.size(if (blank) 28.dp else 20.dp))
+                    Text(label, style = if (blank) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.labelLarge)
                 }
             }
         }

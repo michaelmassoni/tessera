@@ -29,9 +29,10 @@ private val sampleEntries =
             listOf("river.jpg", "dinner.jpg"),
         ),
         Entry(today.minusDays(1), "Slept badly. Got through the list anyway.", Mood.Bad),
+        Entry(today.minusDays(2), mood = Mood.Okay),
         Entry(today.minusDays(3), "Long call with Mum about the garden. The tomatoes are winning.", Mood.Good),
         Entry(today.minusDays(6), "Quiet day. Read most of the lighthouse book on the balcony."),
-        Entry(today.minusDays(10), mood = Mood.Okay),
+        Entry(today.minusDays(10), mood = Mood.Good),
         Entry(today.minusDays(24), "Moved the desk to the window. Should have done it a year ago.", Mood.Great),
         Entry(today.minusYears(1), "Drove to the coast with everyone in one car. Sand in everything.", Mood.Great, listOf("coast.jpg")),
         Entry(today.minusYears(3), "First day in the new flat. Ate noodles on the floor."),
@@ -48,7 +49,11 @@ private object PreviewActions : JournalActions {
 
     override fun search(query: String) = Unit
 
-    override fun draft(date: LocalDate) = TextFieldState(sampleEntries[date]?.text.orEmpty())
+    /** The 16th has been edited, so its page shows Undo and Redo beside a long date. */
+    override fun draft(date: LocalDate) =
+        TextFieldState(sampleEntries[date]?.text.orEmpty()).apply {
+            if (date.dayOfMonth == 16) edit { append(" Slept well.") }
+        }
 
     override fun setMood(
         date: LocalDate,
@@ -128,7 +133,11 @@ private fun DayPreview() = Shown(Page.Timeline, Page.Day(today))
 
 @TesseraPreviews
 @Composable
-private fun NewDayPreview() = Shown(Page.Timeline, Page.Day(today.minusDays(2)))
+private fun NewDayPreview() = Shown(Page.Timeline, Page.Day(today.minusDays(4)))
+
+@TesseraPreviews
+@Composable
+private fun EditedDayPreview() = Shown(Page.Timeline, Page.Day(today.minusDays(6)))
 
 @TesseraPreviews
 @Composable

@@ -196,7 +196,7 @@ private fun DayCell(
     val (container, content) =
         when {
             entry == null -> scheme.surface to if (future) scheme.onSurfaceVariant else scheme.onSurface
-            entry.mood != null -> entry.mood.colors()
+            entry.mood != null -> entry.mood.colors(MaterialTheme.colorScheme)
             else -> scheme.secondaryContainer to scheme.onSecondaryContainer
         }
     val description =
