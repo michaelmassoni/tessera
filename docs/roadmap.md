@@ -46,8 +46,8 @@ receiving. No issues.
 
 ## Next, in this order
 
-0. **Journal**, then **Translate**, the next new apps: see [New apps](#new-apps-2026-12-22). Nothing is written
-   for either yet.
+0. **Translate**, the next new app: see [New apps](#new-apps-2026-12-22). Nothing is written for it yet.
+   **Journal** 0.1.0 is built (docs/journal.md).
 1. **`androidx.pdf` for Files:** Files 1.0 ships on `1.0.0-beta01` (accepted 2026-12-16). Move to
    stable when it comes.
 2. **Real-phone checks still open:** Phone call waiting, Bluetooth and proximity; the Podcasts widget
@@ -67,15 +67,8 @@ receiving. No issues.
 
 The maintainer chose both on 2026-12-22 (docs/decisions.md).
 
-**Journal**, a private diary on the phone, comes first. Only that line is decided. The spec (`docs/journal.md`)
-comes before any code, and needs answers to:
-
-- How it differs from Notes, so it isn't Notes with dates: one entry a day or several, a calendar view, looking
-  back at earlier years, photos, mood, prompts, a daily reminder.
-- Whether it locks, and what the lock protects. Authenticator already has a lock and encrypted storage.
-- Whether its entries go in backups without a password, given that Authenticator's don't.
-- Whether it syncs, now or later. Notes' format (Markdown files over WebDAV, docs/notes.md) could be reused; its
-  code moves to `core:*` only when a second app needs it.
+**Journal**, a private diary on the phone, came first (docs/journal.md, 0.1.0). Still to do: a hand-drawn icon (its
+present one is a placeholder), the lock and the reminder on a real phone, and deciding whether it syncs.
 
 Outside its own folder a new app touches `settings.gradle.kts`, `README.md`, `docs/obtainium.json`, `docs/icons/`,
 `fdroid/metadata/`, `scripts/fdroid-metadata.sh` and the number of apps in CLAUDE.md. `git grep -il wallet` shows
@@ -179,6 +172,7 @@ Current versions on 2026-12-16: every app is 1.0.0.
 | Authenticator | 0.1: codes, imports, app lock, encrypted backup | Time in daily use (tests done 2026-12-19) |
 | Wallet | 0.2: cards, pictures, logos | Google Wallet importer (needs a Takeout sample) |
 | Health | 1.6: dashboard, steps, habits, widget, workouts, maps, weekly summary | The spec's remaining roadmap |
+| Journal | 0.1: a page a day, photos, mood, On this day, reminder, lock, encrypted | Hand-drawn icon; checks on a real phone; sync undecided |
 
 ## Order
 

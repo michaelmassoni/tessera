@@ -125,7 +125,9 @@ also be shown as a QR code (**Show QR code**) to scan into another phone.
   from the account name when it repeats the issuer.
 - An encrypted Aegis vault whose only slot is biometric (no password slot) can't be opened: the
   message asks for a password-protected or plain export.
-- Lock: the prompt cancelled leaves the lock screen up; removing the phone's screen lock turns the
+- Lock (shared with Journal: `AppLock` in `core:settings`): it goes by when the app was left, also when Android
+  ended the app meanwhile. The photo picker or settings opened from the app don't lock it for 5 minutes. The
+  prompt cancelled leaves the lock screen up; removing the phone's screen lock turns the
   lock off (Android would refuse the prompt).
 
 ## Accessibility

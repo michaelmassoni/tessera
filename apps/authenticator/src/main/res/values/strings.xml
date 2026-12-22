@@ -88,24 +88,9 @@
     <string name="save">Save</string>
     <string name="edit_key_note">The key and its settings can\'t be changed: they\'re what the site set up.</string>
 
-    <!-- Lock -->
-    <string name="locked">Authenticator is locked</string>
-    <string name="unlock">Unlock</string>
-    <string name="unlock_subtitle">Use your fingerprint, face or screen lock</string>
 
     <!-- Settings -->
-    <string name="settings_security">Security</string>
-    <string name="settings_lock">Lock with fingerprint or screen lock</string>
-    <string name="settings_lock_summary">Ask to unlock when the app opens</string>
-    <string name="settings_lock_unavailable">Set a screen lock on this phone first</string>
-    <string name="settings_lock_after">Lock after</string>
-    <string name="lock_immediately">Immediately</string>
-    <string name="lock_one_minute">1 minute</string>
-    <string name="lock_five_minutes">5 minutes</string>
-    <string name="settings_screenshots">Allow screenshots</string>
     <string name="settings_screenshots_summary">Off, screenshots and the recent apps view hide your codes</string>
-    <string name="settings_security_on">Locked · screenshots blocked</string>
-    <string name="settings_security_off">Not locked</string>
     <string name="import_accounts">Import accounts</string>
     <string name="import_summary">From Aegis, 2FAS, andOTP, FreeOTP+, Bitwarden, Proton, Ente or a list of otpauth links</string>
     <string name="export_accounts">Export accounts</string>

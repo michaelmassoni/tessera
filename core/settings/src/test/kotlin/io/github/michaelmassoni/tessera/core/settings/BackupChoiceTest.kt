@@ -37,7 +37,8 @@ class BackupChoiceTest {
     }
 
     @Test fun `only Authenticator's row warns about its keys`() {
-        assertTrue(BackupCandidate("io.github.michaelmassoni.tessera.authenticator", "Authenticator").unencryptedKeys)
-        assertFalse(notes.unencryptedKeys)
+        assertTrue(BackupCandidate("io.github.michaelmassoni.tessera.authenticator", "Authenticator").unencrypted)
+        assertTrue(BackupCandidate("io.github.michaelmassoni.tessera.journal", "Journal").unencrypted)
+        assertFalse(notes.unencrypted)
     }
 }

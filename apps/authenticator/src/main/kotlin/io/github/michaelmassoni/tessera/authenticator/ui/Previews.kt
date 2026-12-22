@@ -14,6 +14,7 @@ import io.github.michaelmassoni.tessera.authenticator.engine.Base32
 import io.github.michaelmassoni.tessera.authenticator.engine.OtpType
 import io.github.michaelmassoni.tessera.core.design.TesseraPreviews
 import io.github.michaelmassoni.tessera.core.design.TesseraTheme
+import io.github.michaelmassoni.tessera.core.settings.LockScreen
 
 /** 2026-11-29 10:00:10 UTC: 20 seconds left on 30-second codes. */
 private const val NOW = 1_795_946_410_000L
@@ -138,7 +139,7 @@ private fun EditPreview() {
 @TesseraPreviews
 @Composable
 private fun LockPreview() {
-    TesseraTheme(dynamicColor = false) { LockScreen(onUnlock = {}) }
+    TesseraTheme(dynamicColor = false) { LockScreen(appName = "Authenticator", onUnlock = {}) }
 }
 
 @Preview

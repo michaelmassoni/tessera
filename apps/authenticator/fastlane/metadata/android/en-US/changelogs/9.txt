@@ -1,0 +1,1 @@
+Fixed: the lock could be skipped when Android had closed the app in the background. Automatic backups without a password also leave out Journal, the new diary app.

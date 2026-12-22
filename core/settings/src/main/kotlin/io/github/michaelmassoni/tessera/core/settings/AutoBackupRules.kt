@@ -22,7 +22,7 @@ enum class AutoBackupProblem {
     /** The sealed key won't open (Android lost its Keystore key): the password has to be set again. */
     Password,
 
-    /** No app could go in: only Authenticator is installed, and there's no password. */
+    /** No app could go in: only Authenticator or Journal is installed, and there's no password. */
     Nothing,
 
     /** The file couldn't be written, or an app failed. */

@@ -24,7 +24,7 @@ the reason.
 ```
 build-logic/      convention plugins: tessera.android.application, .library, .compose
 core/design       TesseraTheme (MaterialExpressiveTheme + dynamic color), shared components
-core/settings     settings screen, theme and icon settings, theme sync between apps
+core/settings     settings screen, theme and icon settings, theme sync between apps, backups, the app lock (Authenticator, Journal)
 core/dav          CalDAV/CardDAV client, accounts, sign-in and sync schedule (Calendar, Contacts, Tasks, Feeds, Notes)
 core/cast         casting to Chromecasts and TVs without Play Services (Music, Podcasts)
 core/player       the player UI Music and Podcasts share: full-player sheet, output row, smooth progress
@@ -199,7 +199,7 @@ compiles through it, with one cache shared by every worktree, so only the first 
 
 ## Apps
 
-The 19 apps are listed in `settings.gradle.kts`; docs/roadmap.md has the order they were built in
+The 20 apps are listed in `settings.gradle.kts`; docs/roadmap.md has the order they were built in
 and what's next. Phone and Messages need a real device for testing. Out of scope: Keyboard, Launcher
 and Camera (dropped 2026-11-19, see docs/decisions.md), Maps, cloud Photos and Gmail-style services
 (no offline equivalent).

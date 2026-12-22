@@ -7,13 +7,10 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.PersistableBundle
-import android.os.SystemClock
-import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -22,17 +19,15 @@ import androidx.core.content.IntentCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.google.zxing.BarcodeFormat
-import io.github.michaelmassoni.tessera.authenticator.data.Security
-import io.github.michaelmassoni.tessera.authenticator.data.Unlock
 import io.github.michaelmassoni.tessera.authenticator.engine.Account
 import io.github.michaelmassoni.tessera.authenticator.engine.Accounts
 import io.github.michaelmassoni.tessera.authenticator.engine.OtpUri
 import io.github.michaelmassoni.tessera.authenticator.engine.Scans
 import io.github.michaelmassoni.tessera.authenticator.ui.AuthActions
 import io.github.michaelmassoni.tessera.authenticator.ui.AuthenticatorApp
-import io.github.michaelmassoni.tessera.authenticator.ui.LockScreen
 import io.github.michaelmassoni.tessera.core.barcode.BarcodeReader
 import io.github.michaelmassoni.tessera.core.barcode.CameraScanner
+import io.github.michaelmassoni.tessera.core.settings.AppLock
 import io.github.michaelmassoni.tessera.core.settings.SetupGate
 import io.github.michaelmassoni.tessera.core.settings.SetupSpec
 import io.github.michaelmassoni.tessera.core.settings.setTesseraContent
@@ -41,41 +36,25 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
-    private val security by lazy { Security(this) }
+    private lateinit var lock: AppLock
     private val snackbar = SnackbarHostState()
-    private var locked by mutableStateOf(false)
-
-    /** Bumped to raise the unlock prompt (on opening locked; not again after a cancel). */
-    private var promptRequests by mutableIntStateOf(0)
     private var microsoft by mutableStateOf(false)
 
     /** Bumped to open the Scan screen (the launcher shortcut). */
     private var scanRequests by mutableIntStateOf(0)
-    private var leftAt = 0L
-
-    /** Set while the app's own picker or settings are in front, so coming back doesn't lock. */
-    private var away = false
 
     private val pickScreenshot =
         registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri -> uri?.let(::readImage) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (savedInstanceState == null) {
-            locked = security.lock
-            if (locked) promptRequests++
-        } else {
-            locked = savedInstanceState.getBoolean(STATE_LOCKED, security.lock)
-        }
+        lock = AppLock(this)
         lifecycleScope.launch(Dispatchers.IO) { vault.load() }
         if (savedInstanceState == null) handle(intent)
         val actions = Actions()
         setTesseraContent {
             SetupGate(SetupSpec(offerRestore = true)) {
-                if (locked) {
-                    LockScreen(onUnlock = ::unlock)
-                    LaunchedEffect(promptRequests) { if (promptRequests > 0) unlock() }
-                } else {
+                lock.Gate {
                     val state by vault.state.collectAsStateWithLifecycle()
                     AuthenticatorApp(
                         state = state,
@@ -91,49 +70,9 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    override fun onSaveInstanceState(outState: Bundle) {
-        super.onSaveInstanceState(outState)
-        outState.putBoolean(STATE_LOCKED, locked)
-    }
-
-    override fun onResume() {
-        super.onResume()
-        // Screenshots and the recents thumbnail hide the codes unless allowed (Settings may have changed it).
-        if (security.allowScreenshots) {
-            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        } else {
-            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        }
-    }
-
-    override fun onStart() {
-        super.onStart()
-        val wasAway = away
-        away = false
-        if (leftAt > 0 && !wasAway && !locked && security.lock &&
-            SystemClock.elapsedRealtime() - leftAt >= security.lockAfter.millis
-        ) {
-            locked = true
-            promptRequests++
-        }
-    }
-
-    override fun onStop() {
-        super.onStop()
-        leftAt = SystemClock.elapsedRealtime()
-    }
-
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handle(intent)
-    }
-
-    private fun unlock() {
-        if (!security.lock) {
-            locked = false
-            return
-        }
-        Unlock.prompt(this, onUnlocked = { locked = false })
     }
 
     private fun handle(intent: Intent?) {
@@ -236,12 +175,12 @@ class MainActivity : ComponentActivity() {
         override fun delete(account: Account) = change { list -> list.filterNot { it.id == account.id } }
 
         override fun chooseScreenshot() {
-            away = true
+            lock.leaveOpen()
             pickScreenshot.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
         }
 
         override fun openSettings() {
-            away = true
+            lock.leaveOpen()
             startActivity(Intent(this@MainActivity, SettingsActivity::class.java))
         }
     }
@@ -250,7 +189,6 @@ class MainActivity : ComponentActivity() {
         /** From the launcher shortcut: open the scanner. */
         const val ACTION_SCAN = "io.github.michaelmassoni.tessera.authenticator.SCAN"
         private val QR_ONLY = setOf(BarcodeFormat.QR_CODE)
-        private const val STATE_LOCKED = "locked"
         private const val EXTRA_IS_SENSITIVE = "android.content.extra.IS_SENSITIVE"
     }
 }

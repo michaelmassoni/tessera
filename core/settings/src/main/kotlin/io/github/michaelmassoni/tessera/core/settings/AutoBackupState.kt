@@ -26,7 +26,7 @@ data class AutoBackupState(
     val problem: AutoBackupProblem? = null,
     /** The apps that failed the last time. */
     val missed: List<String> = emptyList(),
-    /** The apps the last backup couldn't have: signed differently, too old, or Authenticator without a password. */
+    /** The apps the last backup couldn't have: signed differently, too old, or private ones without a password. */
     val leftOut: List<String> = emptyList(),
     val failures: Int = 0,
     /** Whether this [problem] has been notified. */

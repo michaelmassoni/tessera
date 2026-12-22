@@ -1,0 +1,1 @@
+The first version: a page for each day with photos and mood, a timeline and calendar, this day in earlier years, a daily reminder and questions to start from. Encrypted on the phone, with an optional lock.

@@ -322,9 +322,8 @@ class AutoBackup private constructor(
         fun get(context: Context): AutoBackup =
             instance ?: synchronized(this) { instance ?: AutoBackup(context.applicationContext).also { instance = it } }
 
-        /** Apps a backup leaves out: Authenticator's keys never go into a file anyone can read. */
-        internal fun leftOut(state: AutoBackupState): Set<String> =
-            if (state.encrypted) emptySet() else setOf(BackupCandidate.AUTHENTICATOR)
+        /** Apps a backup leaves out: some never go into a file anyone can read. */
+        internal fun leftOut(state: AutoBackupState): Set<String> = if (state.encrypted) emptySet() else BackupCandidate.PRIVATE
 
         internal fun describe(
             context: Context,

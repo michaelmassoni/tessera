@@ -57,11 +57,15 @@ data class BackupCandidate(
         TooOld,
     }
 
-    /** Its backup holds secrets anyone with the file can read: Authenticator's keys (docs/authenticator.md). */
-    val unencryptedKeys: Boolean get() = packageName == AUTHENTICATOR
+    /** Its backup holds what it keeps encrypted on the phone, readable by anyone with the file: see [PRIVATE]. */
+    val unencrypted: Boolean get() = packageName in PRIVATE
 
     internal companion object {
         const val AUTHENTICATOR = "io.github.michaelmassoni.tessera.authenticator"
+        const val JOURNAL = "io.github.michaelmassoni.tessera.journal"
+
+        /** Apps that automatic backups leave out unless they're encrypted: Authenticator's keys and Journal's pages. */
+        val PRIVATE = setOf(AUTHENTICATOR, JOURNAL)
     }
 }
 
@@ -110,7 +114,8 @@ internal fun ColumnScope.BackupChoiceList(
         val on = choice.isOn(app)
         val note =
             when {
-                app.unencryptedKeys -> stringResource(R.string.backup_choose_unencrypted)
+                app.packageName == BackupCandidate.JOURNAL -> stringResource(R.string.backup_choose_unencrypted_journal)
+                app.unencrypted -> stringResource(R.string.backup_choose_unencrypted)
                 app.own -> stringResource(R.string.backup_choose_own)
                 else -> null
             }

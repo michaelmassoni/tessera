@@ -151,6 +151,14 @@
       "name": "Tessera Health",
       "preferredApkIndex": 0,
       "additionalSettings": "{\"includePrereleases\":false,\"fallbackToOlderReleases\":true,\"filterReleaseTitlesByRegEx\":\"^Tessera Health \",\"apkFilterRegEx\":\"^tessera-health-\",\"versionDetection\":true,\"autoApkFilterByArch\":true,\"appName\":\"Tessera Health\"}"
+    },
+    {
+      "id": "io.github.michaelmassoni.tessera.journal",
+      "url": "https://github.com/michaelmassoni/tessera",
+      "author": "michaelmassoni",
+      "name": "Tessera Journal",
+      "preferredApkIndex": 0,
+      "additionalSettings": "{\"includePrereleases\":false,\"fallbackToOlderReleases\":true,\"filterReleaseTitlesByRegEx\":\"^Tessera Journal \",\"apkFilterRegEx\":\"^tessera-journal-\",\"versionDetection\":true,\"autoApkFilterByArch\":true,\"appName\":\"Tessera Journal\"}"
     }
   ]
 }
