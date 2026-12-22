@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -42,10 +43,10 @@ fun TesseraPasswordField(
     val state = rememberTextFieldState(value)
     var show by rememberSaveable { mutableStateOf(false) }
     val change by rememberUpdatedState(onValueChange)
-    val current by rememberUpdatedState(value)
     // Typing reports the new text; a change from outside (the form cleared) replaces it.
-    LaunchedEffect(state) { snapshotFlow { state.text.toString() }.collect { if (it != current) change(it) } }
-    LaunchedEffect(value) { if (state.text.toString() != value) state.setTextAndPlaceCursorAtEnd(value) }
+    val typed = remember(state) { TypedText(value) }
+    LaunchedEffect(state) { snapshotFlow { state.text.toString() }.collect { if (typed.typed(it)) change(it) } }
+    LaunchedEffect(value) { if (typed.isFromOutside(value)) state.setTextAndPlaceCursorAtEnd(value) }
     OutlinedSecureTextField(
         state = state,
         modifier = modifier,

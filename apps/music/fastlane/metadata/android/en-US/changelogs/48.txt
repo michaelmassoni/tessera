@@ -1,0 +1,1 @@
+Typing quickly in a password field no longer loses letters
