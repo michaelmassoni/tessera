@@ -96,7 +96,14 @@ open class FakeProvider(
     ): List<Map<String, String?>> =
         db.query(table, null, where, null, null, null, "_id").use { c ->
             buildList {
-                while (c.moveToNext()) add(c.columnNames.indices.associate { c.getColumnName(it) to if (c.getType(it) == Cursor.FIELD_TYPE_BLOB) "(blob)" else c.getString(it) })
+                while (c.moveToNext()) {
+                    add(
+                        c.columnNames.indices.associate {
+                            c.getColumnName(it) to
+                                if (c.getType(it) == Cursor.FIELD_TYPE_BLOB) "(blob)" else c.getString(it)
+                        },
+                    )
+                }
             }
         }
 
