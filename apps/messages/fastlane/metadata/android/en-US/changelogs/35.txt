@@ -1,0 +1,1 @@
+On a phone with two SIMs, replies go out on the SIM that received the message, and you can choose the SIM next to the message box.

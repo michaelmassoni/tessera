@@ -44,10 +44,7 @@ class Mms(
 
     private fun uriFor(file: File): Uri = FileProvider.getUriForFile(context, "${context.packageName}.mms", file)
 
-    private fun smsManager(subscription: Int): SmsManager {
-        val default = context.getSystemService(SmsManager::class.java)
-        return if (subscription >= 0) default.createForSubscriptionId(subscription) else default
-    }
+    private fun smsManager(subscription: Int): SmsManager = SimCards(context).smsManager(subscription)
 
     // ---- Receiving ----
 
@@ -172,7 +169,8 @@ class Mms(
     // ---- Sending ----
 
     /**
-     * Sends [text] and [images] to [recipients] as one MMS (a group message if several). False when
+     * Sends [text] and [images] to [recipients] as one MMS (a group message if several) on the SIM
+     * [subscription] (-1: Android's default). False when
      * it couldn't be sent but is kept in the conversation as not sent; throws when nothing was
      * recorded, with [UnreadablePictures] if a picture can't be opened (nothing is sent without it).
      */
@@ -180,8 +178,9 @@ class Mms(
         recipients: List<String>,
         text: String,
         images: List<Uri>,
+        subscription: Int,
     ): Boolean {
-        val manager = smsManager(-1)
+        val manager = smsManager(subscription)
         val limit =
             runCatching { manager.carrierConfigValues.getInt(SmsManager.MMS_CONFIG_MAX_MESSAGE_SIZE, DEFAULT_LIMIT) }
                 .getOrDefault(DEFAULT_LIMIT)
@@ -196,8 +195,8 @@ class Mms(
                 if (text.isNotBlank()) add(Pdu.Part("text/plain", text.toByteArray(), charset = Pdu.UTF_8))
             }
         require(parts.isNotEmpty()) { "Nothing to send" }
-        val row = if (context.isDefaultSmsApp()) record(store.threadId(recipients), recipients, parts, null) else null
-        return handOver(recipients, parts, null, row)
+        val row = if (context.isDefaultSmsApp()) record(store.threadId(recipients), recipients, parts, null, subscription) else null
+        return handOver(recipients, parts, null, row, subscription)
     }
 
     /**
@@ -206,15 +205,15 @@ class Mms(
      */
     fun resend(id: Long): Boolean {
         val uri = ContentUris.withAppendedId(Telephony.Mms.CONTENT_URI, id)
-        val (thread, subject) =
+        val (thread, subject, sim) =
             context.contentResolver
                 .query(
                     uri,
-                    arrayOf(Telephony.Mms.THREAD_ID, Telephony.Mms.SUBJECT),
+                    arrayOf(Telephony.Mms.THREAD_ID, Telephony.Mms.SUBJECT, Telephony.Mms.SUBSCRIPTION_ID),
                     "${Telephony.Mms.MESSAGE_BOX} = ${Telephony.Mms.MESSAGE_BOX_FAILED}",
                     null,
                     null,
-                )?.use { c -> if (c.moveToFirst()) c.getLong(0) to c.getString(1)?.takeIf(String::isNotBlank) else null }
+                )?.use { c -> if (c.moveToFirst()) Triple(c.getLong(0), c.getString(1)?.takeIf(String::isNotBlank), c.getInt(2)) else null }
                 // Already sent again, or deleted.
                 ?: return true
         val recipients = store.mmsRecipients(id).ifEmpty { MessagesRepository(context).addresses(thread) }
@@ -225,7 +224,13 @@ class Mms(
                 throw UnreadablePictures(emptyList(), e)
             }
         require(recipients.isNotEmpty() && parts.isNotEmpty()) { "Nothing to send again in MMS $id" }
-        val row = if (context.isDefaultSmsApp()) record(thread, recipients, parts, subject) ?: throw IOException("Not recorded") else null
+        val subscription = SimCards(context).forSending(sim) { thread }
+        val row =
+            if (context.isDefaultSmsApp()) {
+                record(thread, recipients, parts, subject, subscription) ?: throw IOException("Not recorded")
+            } else {
+                null
+            }
         if (row != null) {
             val copied = runCatching { store.mmsParts(ContentUris.parseId(row)) }.getOrNull()
             if (copied?.map { it.contentType to it.data.size } != parts.map { it.contentType to it.data.size }) {
@@ -235,7 +240,7 @@ class Mms(
             store.deleteMms(id)
         }
         Notifier(context).clearNotSent(thread)
-        return handOver(recipients, parts, subject, row)
+        return handOver(recipients, parts, subject, row, subscription)
     }
 
     private fun record(
@@ -243,6 +248,7 @@ class Mms(
         recipients: List<String>,
         parts: List<Pdu.Part>,
         subject: String?,
+        subscription: Int,
     ): Uri? =
         store.insertMms(
             thread,
@@ -252,6 +258,7 @@ class Mms(
                 from = null,
                 to = recipients,
                 subject = subject,
+                subscription = subscription,
             ),
             parts,
         )
@@ -262,11 +269,12 @@ class Mms(
         parts: List<Pdu.Part>,
         subject: String?,
         row: Uri?,
+        subscription: Int,
     ): Boolean {
         val text = parts.filter { it.isText }.joinToString("\n") { it.text() }
         try {
             val transaction = UUID.randomUUID().toString().take(TRANSACTION_LENGTH)
-            sendPdu(Pdu.sendRequest(recipients, parts, transaction, subject), -1, row, recipients, text)
+            sendPdu(Pdu.sendRequest(recipients, parts, transaction, subject), subscription, row, recipients, text)
             return true
         } catch (e: Exception) {
             if (row == null) throw e

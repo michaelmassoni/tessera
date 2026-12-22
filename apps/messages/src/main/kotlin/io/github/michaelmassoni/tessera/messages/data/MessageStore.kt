@@ -52,10 +52,12 @@ class MessageStore(
     fun insertOutgoingSms(
         address: String,
         body: String,
+        subscription: Int,
     ): Uri? =
         resolver.insert(
             Telephony.Sms.Outbox.CONTENT_URI,
             ContentValues().apply {
+                if (subscription >= 0) put(Telephony.Sms.SUBSCRIPTION_ID, subscription)
                 put(Telephony.Sms.ADDRESS, address)
                 put(Telephony.Sms.BODY, body)
                 put(Telephony.Sms.DATE, System.currentTimeMillis())

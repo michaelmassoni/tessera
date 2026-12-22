@@ -40,6 +40,7 @@ import io.github.michaelmassoni.tessera.messages.data.Mms
 import io.github.michaelmassoni.tessera.messages.data.Notifier
 import io.github.michaelmassoni.tessera.messages.data.PhoneNumbers
 import io.github.michaelmassoni.tessera.messages.data.ScheduledMessages
+import io.github.michaelmassoni.tessera.messages.data.SimCards
 import io.github.michaelmassoni.tessera.messages.data.TAG
 import io.github.michaelmassoni.tessera.messages.data.UnreadablePictures
 import io.github.michaelmassoni.tessera.messages.data.isDefaultSmsApp
@@ -61,6 +62,7 @@ class MainActivity : ComponentActivity() {
     private val repository by lazy { MessagesRepository(this) }
     private val phoneNumbers by lazy { PhoneNumbers(this) }
     private val scheduled by lazy { ScheduledMessages(this) }
+    private val simCards by lazy { SimCards(this) }
     private val store by lazy { MessageStore(this) }
     private val local by lazy { LocalThreads(this) }
     private var state by mutableStateOf(MessagesState())
@@ -311,6 +313,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             val (names, photos, largePhotos) = contacts
+            val sims = withContext(Dispatchers.IO) { simCards.current() }
             state =
                 state.copy(
                     loaded = true,
@@ -323,10 +326,14 @@ class MainActivity : ComponentActivity() {
                     pinned = local.pinned,
                     archived = local.archived,
                     drafts = local.drafts,
+                    sims = sims,
                 )
             loadOpen()
         }
     }
+
+    /** The SIM [thread]'s next message goes out on, as its compose bar shows. */
+    private fun simFor(thread: OpenThread) = state.sims.pickFor(thread.sim, thread.messages)
 
     private fun loadOpen() {
         val current = open ?: return
@@ -453,27 +460,36 @@ class MainActivity : ComponentActivity() {
             val current = open ?: return
             val text = current.draft.trim()
             if ((text.isEmpty() && current.attachments.isEmpty()) || !granted(Manifest.permission.SEND_SMS)) return
+            val sim = simFor(current)
             // Show it straight away; the stored copy replaces it on the next reload.
-            val shown = Sending.message(text, current.attachments.map { Attachment(it, "image/jpeg") }, System.currentTimeMillis())
+            val shown = Sending.message(text, current.attachments.map { Attachment(it, "image/jpeg") }, System.currentTimeMillis(), sim)
             setOpenDraft("")
-            open = open?.copy(attachments = emptyList(), messages = current.messages + shown)
+            // From here the message itself says which SIM the conversation uses, unless it's kept by
+            // [SentLog], which doesn't.
+            val picked = current.sim.takeUnless { state.isDefault }
+            open = open?.copy(attachments = emptyList(), messages = current.messages + shown, sim = picked)
             lifecycleScope.launch {
                 val result =
                     withContext(
                         Dispatchers.IO,
-                    ) { runCatching { repository.send(current.addresses, text, current.attachments.map(String::toUri)) } }
+                    ) { runCatching { repository.send(current.addresses, text, current.attachments.map(String::toUri), sim) } }
                 val error = result.exceptionOrNull()
                 if (error != null) {
                     // Nothing was recorded: back into the composer it goes.
-                    open = open?.let { o -> o.copy(messages = o.messages.filterNot { it.key == shown.key }) }
+                    open = open?.let { o -> o.copy(messages = o.messages.filterNot { it.key == shown.key }, sim = o.sim ?: current.sim) }
                     restoreUnsent(current, text, error)
                     reload()
                 } else if (current.threadId == null) {
                     startThread(current.addresses)
+                    open = open?.copy(sim = picked)
                 } else {
                     reload()
                 }
             }
+        }
+
+        override fun pickSim(id: Int) {
+            open = open?.copy(sim = id)
         }
 
         override fun attach() = picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
@@ -635,7 +651,15 @@ class MainActivity : ComponentActivity() {
             lifecycleScope.launch {
                 val result =
                     withContext(Dispatchers.IO) {
-                        runCatching { scheduled.schedule(current.addresses, text, current.attachments.map(String::toUri), at) }
+                        runCatching {
+                            scheduled.schedule(
+                                current.addresses,
+                                text,
+                                current.attachments.map(String::toUri),
+                                at,
+                                simFor(current),
+                            )
+                        }
                     }
                 result.exceptionOrNull()?.let { restoreUnsent(current, text, it) }
                 refreshScheduled()

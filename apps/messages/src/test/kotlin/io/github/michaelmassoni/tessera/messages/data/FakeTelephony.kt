@@ -27,7 +27,7 @@ class FakeTelephony : ContentProvider() {
     private val db by lazy {
         SQLiteDatabase.create(null).apply {
             execSQL(
-                "CREATE TABLE sms (_id INTEGER PRIMARY KEY, thread_id INTEGER, address, body, date, date_sent, read, seen, type, status)",
+                "CREATE TABLE sms (_id INTEGER PRIMARY KEY, thread_id INTEGER, address, body, date, date_sent, read, seen, type, status, sub_id)",
             )
             execSQL(
                 "CREATE TABLE pdu (_id INTEGER PRIMARY KEY, thread_id INTEGER, date, date_sent, msg_box, read, seen, m_type, v, ct_t, " +

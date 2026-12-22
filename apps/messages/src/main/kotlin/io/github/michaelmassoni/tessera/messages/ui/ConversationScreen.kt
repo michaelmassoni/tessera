@@ -43,6 +43,8 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -53,6 +55,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Surface
@@ -119,6 +122,8 @@ import io.github.michaelmassoni.tessera.messages.engine.MessageLink
 import io.github.michaelmassoni.tessera.messages.engine.MessageLinks
 import io.github.michaelmassoni.tessera.messages.engine.Reactions
 import io.github.michaelmassoni.tessera.messages.engine.Row
+import io.github.michaelmassoni.tessera.messages.engine.Sim
+import io.github.michaelmassoni.tessera.messages.engine.Sims
 import io.github.michaelmassoni.tessera.messages.engine.SmsLength
 import kotlinx.coroutines.launch
 import java.time.ZoneId
@@ -363,7 +368,7 @@ internal fun ConversationScreen(
                         }
                     }
                 }
-                Composer(thread, actions)
+                Composer(thread, state.sims, actions)
             }
         }
     }
@@ -388,7 +393,7 @@ internal fun ConversationScreen(
         }
 
         DIALOG_DETAILS -> {
-            chosen.singleOrNull()?.let { m -> Details(m, thread, names) { dialog = null } } ?: run { dialog = null }
+            chosen.singleOrNull()?.let { m -> Details(m, thread, names, state.sims) { dialog = null } } ?: run { dialog = null }
         }
 
         DIALOG_SELECT_TEXT -> {
@@ -410,6 +415,7 @@ private fun Details(
     m: Message,
     thread: OpenThread,
     names: Map<String, String>,
+    sims: Sims,
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -433,6 +439,7 @@ private fun Details(
                 Text(stringResource(R.string.detail_type, type))
                 Text(stringResource(if (m.outgoing) R.string.detail_to else R.string.detail_from, who))
                 Text(stringResource(if (m.outgoing) R.string.detail_sent else R.string.detail_received, time))
+                if (sims.choice) sims.byId(m.sim)?.let { Text(stringResource(R.string.detail_sim, it.name)) }
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.ok)) } },
@@ -680,6 +687,7 @@ private fun AttachmentView(
 @Composable
 private fun Composer(
     thread: OpenThread,
+    sims: Sims,
     actions: MessagesActions,
 ) {
     val draft = thread.draft
@@ -747,6 +755,10 @@ private fun Composer(
                             },
                         modifier = Modifier.weight(1f).padding(start = 4.dp),
                     )
+                    if (sims.choice) {
+                        val sim = sims.byId(sims.pickFor(thread.sim, thread.messages))
+                        if (sim != null) SimButton(sim, sims.active, actions::pickSim)
+                    }
                     // A picture from Photos, or a new one from the camera.
                     Box(Modifier.padding(end = 4.dp)) {
                         var attachMenu by remember { mutableStateOf(false) }
@@ -783,6 +795,43 @@ private fun Composer(
         }
     }
     if (scheduling) ScheduleSheet(actions, onDismiss = { scheduling = false })
+}
+
+/** Which SIM sends the message, by its number, and a menu to change it. Only shown with two SIMs. */
+@Composable
+private fun SimButton(
+    sim: Sim,
+    sims: List<Sim>,
+    onPick: (Int) -> Unit,
+) {
+    Box {
+        var menu by remember { mutableStateOf(false) }
+        val label = stringResource(R.string.send_with, sim.name)
+        IconButton(onClick = { menu = true }) {
+            BadgedBox(
+                badge = {
+                    Badge(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        // The button's label already names the SIM.
+                        modifier = Modifier.clearAndSetSemantics {},
+                    ) { Text(sim.number.toString()) }
+                },
+            ) { Icon(painterResource(DesignR.drawable.ic_sim_card), contentDescription = label) }
+        }
+        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            sims.forEach {
+                DropdownMenuItem(
+                    text = { Text(it.name) },
+                    leadingIcon = { RadioButton(selected = it.id == sim.id, onClick = null) },
+                    onClick = {
+                        menu = false
+                        onPick(it.id)
+                    },
+                    modifier = Modifier.semantics { selected = it.id == sim.id },
+                )
+            }
+        }
+    }
 }
 
 /** [text] with its web links, email addresses and phone numbers underlined and tappable. */

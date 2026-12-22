@@ -14,6 +14,8 @@ data class ScheduledMessage(
     val at: Long,
     val attachments: List<String> = emptyList(),
     val failed: Boolean = false,
+    /** The SIM chosen when it was scheduled; if that's gone by then, another is picked ([Sims.pick]). */
+    val sim: Int = Sims.NONE,
 ) {
     /** Whether this belongs to the conversation with [others], ignoring order and formatting. */
     fun isFor(others: List<String>): Boolean = addresses.map(Recipients::dialable).toSet() == others.map(Recipients::dialable).toSet()
