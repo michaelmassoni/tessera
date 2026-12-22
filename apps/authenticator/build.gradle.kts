@@ -9,7 +9,7 @@ android {
     defaultConfig {
         applicationId = "io.github.michaelmassoni.tessera.authenticator"
         versionCode = 8
-        versionName = "1.0.4"
+        versionName = "1.1.0"
     }
 }
 

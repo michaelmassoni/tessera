@@ -1,0 +1,1 @@
+Automatic backups of every Tessera app to a folder you choose (Settings > Backup), with an optional password

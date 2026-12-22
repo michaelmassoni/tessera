@@ -1,1 +1,1 @@
-Typing quickly in a password field no longer loses letters
+Typing quickly in a password field no longer loses letters Automatic backups to a folder you choose (Settings > Backup), with an optional password. Authenticator is only in them with one

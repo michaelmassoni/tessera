@@ -9,7 +9,7 @@ android {
     defaultConfig {
         applicationId = "io.github.michaelmassoni.tessera.feeds"
         versionCode = 21
-        versionName = "1.0.3"
+        versionName = "1.1.0"
     }
 }
 

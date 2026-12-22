@@ -8,8 +8,8 @@ android {
 
     defaultConfig {
         applicationId = "io.github.michaelmassoni.tessera.sports"
-        versionCode = 21
-        versionName = "1.1.2"
+        versionCode = 22
+        versionName = "1.2.0"
     }
 }
 

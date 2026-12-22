@@ -8,8 +8,8 @@ android {
 
     defaultConfig {
         applicationId = "io.github.michaelmassoni.tessera.clock"
-        versionCode = 23
-        versionName = "1.0.2"
+        versionCode = 24
+        versionName = "1.1.0"
     }
 }
 
