@@ -4,6 +4,17 @@ Newest first. Each entry records the date, the decision, the reason and its stat
 entries wait for the maintainer's sign-off. Agreed changes to the founding decisions are recorded
 here.
 
+## 2026-12-22: Calendar can show contacts' birthdays, and may read contacts for it (Accepted)
+
+The maintainer added a birthday to a contact and expected it in Calendar. Google Calendar makes those events
+itself; a CalDAV server may or may not (Nextcloud does, OpenCloud doesn't). The maintainer asked for them as an
+option read from the contacts.
+
+**Decision:** an option in Calendar, off at first, that asks for `READ_CONTACTS` when it's turned on. It keeps a
+read-only local calendar in the system database, rather than mixing birthdays into the app's own views, so
+widgets and other calendar apps get them too. Its colour is fixed until the person picks another, like any
+calendar's.
+
 ## 2026-12-22: Recorder's transcripts are in backups, filed by their audio's hash (Accepted)
 
 The maintainer chose to keep transcripts in Tessera backups and match them to their recordings. They

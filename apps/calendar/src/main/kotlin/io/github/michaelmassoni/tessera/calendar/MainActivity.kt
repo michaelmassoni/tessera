@@ -28,6 +28,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import io.github.michaelmassoni.tessera.calendar.data.BirthdayCalendar
 import io.github.michaelmassoni.tessera.calendar.data.CalendarRepository
 import io.github.michaelmassoni.tessera.calendar.data.DefaultCalendar
 import io.github.michaelmassoni.tessera.calendar.data.Reminders
@@ -147,6 +148,13 @@ class MainActivity : ComponentActivity() {
             if (loadedOnCreate) loadedOnCreate = false else viewModel.refresh()
             // Widgets pick up a new permission, and keep watching for calendar changes.
             CalendarWidgets.refreshSoon(this)
+            // Contacts allowed again since, or a change its watch missed.
+            lifecycleScope.launch(Dispatchers.IO) {
+                val _ =
+                    runCatching { BirthdayCalendar.refresh(applicationContext) }
+                        .onFailure { android.util.Log.w("TesseraCalendar", "Couldn't update birthdays", it) }
+                BirthdayCalendar.watch(applicationContext)
+            }
         }
     }
 

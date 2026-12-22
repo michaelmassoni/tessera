@@ -13,6 +13,8 @@ data class CalendarInfo(
     val addresses: Set<String> = emptySet(),
     /** Whether the server passes answers on to the organiser; null when it isn't known (another app syncs it). */
     val sendsAnswers: Boolean? = null,
+    /** A server's own calendar of the contacts' birthdays (Nextcloud makes one). */
+    val birthdays: Boolean = false,
 )
 
 /** An answer to an invitation, with its value in CalendarContract.Attendees.ATTENDEE_STATUS. */

@@ -500,7 +500,7 @@ private fun CalendarsDialog(
                         Checkbox(checked = cal.visible, onCheckedChange = { onVisible(cal, it) })
                         Column(Modifier.weight(1f)) {
                             Text(calendarName(cal, resources))
-                            if (cal.accountName.isNotBlank() && cal.accountName != cal.name) {
+                            if (cal.accountName.isNotBlank() && cal.accountName != cal.name && !isBirthdayCalendar(cal)) {
                                 Text(
                                     cal.accountName,
                                     style = MaterialTheme.typography.bodySmall,
