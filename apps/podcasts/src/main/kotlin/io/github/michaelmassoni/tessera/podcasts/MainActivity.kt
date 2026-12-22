@@ -62,6 +62,7 @@ class MainActivity : ComponentActivity() {
         val store = podcasts.store
         // Background refresh every 6 hours; scheduling again (KEEP) doesn't move the next run.
         RefreshWorker.schedule(this)
+        if (savedInstanceState == null) lifecycleScope.launch { Downloads.cleanUp(applicationContext) }
         val work = WorkManager.getInstance(this).getWorkInfosByTagFlow(Downloads.TAG)
         val actions = Actions()
         setTesseraContent {
@@ -80,9 +81,7 @@ class MainActivity : ComponentActivity() {
                         downloads
                             .filter { !it.state.isFinished }
                             .mapNotNull { info ->
-                                val id =
-                                    info.progress.getString(Downloads.KEY_EPISODE)
-                                        ?: info.tags.firstOrNull { it.startsWith("episode:") }?.removePrefix("episode:")
+                                val id = Downloads.episodeOf(info)
                                 id?.let {
                                     it to
                                         if (info.state == WorkInfo.State.RUNNING) info.progress.getInt(Downloads.KEY_PROGRESS, -1) else -1
@@ -197,7 +196,9 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        override fun cancelDownload(id: String) = Downloads.cancel(this@MainActivity, id)
+        override fun cancelDownload(id: String) {
+            lifecycleScope.launch { Downloads.cancel(applicationContext, id) }
+        }
 
         override fun deleteDownload(id: String) {
             lifecycleScope.launch(Dispatchers.IO) { Downloads.delete(this@MainActivity, podcasts.store, id) }

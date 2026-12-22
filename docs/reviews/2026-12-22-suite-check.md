@@ -93,7 +93,7 @@ Each starts with its app's spec. The order is a suggestion.
 - [ ] **W3.1 Scheduled automatic backups** (suite), to a folder the person picks. Authenticator's keys
   are unencrypted in Tessera backups (decision of 2026-11-29): settle that first.
 - [ ] **W3.2 Messages:** choose the SIM, and answer on the SIM that received the message.
-- [ ] **W3.3 Podcasts:** carry on an interrupted download instead of starting again.
+- [x] **W3.3 Podcasts (1.1.0):** carry on an interrupted download instead of starting again.
 - [ ] **W3.4 Calendar:** answer invitations, and see who's invited.
 - [ ] **W3.5 Notes:** sync with your own server.
 - [ ] **W3.6 Files:** with an SD card out, Trash says it's empty: say that items on the card come back with it.

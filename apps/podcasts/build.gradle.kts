@@ -8,8 +8,8 @@ android {
 
     defaultConfig {
         applicationId = "io.github.michaelmassoni.tessera.podcasts"
-        versionCode = 16
-        versionName = "1.0.2"
+        versionCode = 17
+        versionName = "1.1.0"
     }
 }
 
@@ -28,4 +28,5 @@ dependencies {
     implementation(libs.work.runtime)
     implementation(libs.reorderable)
     implementation(libs.kotlinx.serialization.json)
+    testImplementation(libs.okhttp.mockwebserver)
 }

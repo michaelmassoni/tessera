@@ -25,7 +25,7 @@
              outside files/ and aren't backed up either. -->
         <meta-data
             android:name="io.github.michaelmassoni.tessera.BACKUP_EXCLUDE"
-            android:value="files/feeds/,files/notes/" />
+            android:value="files/feeds/,files/notes/,files/downloads/" />
         <!-- Android Auto: Podcasts is a media app; the car browses PlaybackService's library. -->
         <meta-data
             android:name="com.google.android.gms.car.application"
