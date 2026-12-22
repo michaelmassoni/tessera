@@ -46,7 +46,7 @@ before fixing it.
   - Calendar: after uploading a deleted changed occurrence, its row is removed but the series gets no
     EXDATE, so it may come back. Needs a device or emulator to confirm.
   - Tests for `CalendarSync` and `ContactsSync`, which have none.
-- [ ] **W1.5 Music saving.** Playlist saves run at once and share one temporary file, so a quick second
+- [x] **W1.5 Music saving.** Playlist saves run at once and share one temporary file, so a quick second
   edit can be lost. `saveQueue` has the same race, encodes the whole queue on the main thread every
   10 s, and its last save is cancelled in `onDestroy`: save the position apart from the queue.
   `LikeStore.set` reads and writes outside its lock. Set an unreadable file aside.
