@@ -26,7 +26,7 @@ A clean SMS and MMS app over the system message database. It works in two modes:
 | `READ_SMS`, `SEND_SMS` | Show and send messages |
 | `RECEIVE_SMS`, `RECEIVE_MMS`, `RECEIVE_WAP_PUSH` | Receive as the default SMS app |
 | `READ_CONTACTS` | Names instead of numbers; contact suggestions |
-| `POST_NOTIFICATIONS` | New-message notifications |
+| `POST_NOTIFICATIONS` | New-message and "Message not sent" notifications |
 | `SCHEDULE_EXACT_ALARM` | Scheduled messages go out on time. Optional: without it they may be a few minutes late, and the schedule sheet says so with a link to allow it |
 | `RECEIVE_BOOT_COMPLETED` | Set scheduled messages' alarms again after a reboot |
 | `READ_PHONE_STATE`, `READ_PHONE_NUMBERS` | Leave your own number out of group conversations. Only used if the SMS role grants them; never asked for. |
@@ -87,7 +87,7 @@ A clean SMS and MMS app over the system message database. It works in two modes:
     messages (0.3.4).
   - Pictures show inline (Coil). Tapping one opens it in another app through a private copy.
     Video and audio show as chips that open the same way.
-  - Failed messages are marked "Not sent".
+  - Failed messages say "Not sent · Tap to try again" (see Failed messages).
   - A sent message shows at once (as sending), fades in, and the list scrolls to it. The stored
     copy takes over the same list item when it arrives, so it doesn't flicker. Incoming messages
     scroll into view only if you're already at the bottom.
@@ -147,11 +147,9 @@ A clean SMS and MMS app over the system message database. It works in two modes:
 - **Contact photos** in the list for one-to-one conversations, read with the names in one
   Contacts query (thumbnail URIs); groups keep the group icon, unknown numbers the person icon.
 
-## Out of scope for v0.2
+## Out of scope
 
 - RCS.
-- Retrying a failed message (delete it and send again).
-- Delivery reports.
 - Spam detection.
 - Choosing the SIM on dual-SIM phones (the system default is used).
 
@@ -193,8 +191,8 @@ actions for each link.
 
 ## Retrying, delivery reports, selecting text (0.11)
 
-- **Retrying:** a text that failed to send says "Not sent · Tap to try again"; tapping it removes the
-  failed copy and sends the text again (`retrySms`). Picture messages keep their own retry.
+- **Retrying:** a text that failed to send says "Not sent · Tap to try again". Picture messages do too
+  since 1.5.3 (see Failed messages).
 - **Delivery reports** (Settings > Sending, off by default): the carrier is asked to report when a
   text reaches the other phone (on the last part of a long text); the message then shows
   "Delivered · time" (`DeliveredReceiver` records the SMS `STATUS`). Texts only: MMS reports vary
@@ -326,3 +324,34 @@ import > Import & export has **Export messages** and **Import messages**.
   A file that isn't such a backup says "Not a messages backup".
 - Not included: scheduled messages, drafts, pins and archive (the shared Tessera backup has
   those), and call logs (Phone's).
+
+## Failed messages (1.5.3)
+
+A message that can't be sent is never lost, and you hear about it once.
+
+- **Telling you** (`Notifier.notSent`):
+  - A "Message not sent" notification names the person or group, shows the start of the message and
+    opens the conversation. One per conversation, however many parts a long text had, on its own
+    channel (Messages not sent).
+  - While that conversation is on screen, a toast instead: the message itself says "Not sent".
+    The toast is also the fallback when notifications or the channel are off (Android may hide it
+    while the app is closed).
+  - It goes when the conversation is opened or deleted, or the message is sent again. New messages
+    and Mark as read leave it.
+  - A message deleted while it was being sent isn't reported, nor is a failed MMS acknowledgement.
+- **Sending again:** tap the message. Texts and picture messages (text, pictures, subject, group)
+  go out as a new message made from the stored one. The failed copy is removed only once the new
+  one is stored; for an MMS its parts are read back and compared first. Tapping a failed message's
+  picture sends it again too, rather than opening the picture.
+- **When sending throws** (no permission, no modem) rather than reporting a failure:
+  - Recorded messages are marked as not sent, like any other.
+  - A scheduled message that couldn't be recorded stays above the composer as "Not sent", with its
+    pictures, Send now and Cancel. It is marked before it's tried, so no alarm, reboot or app start
+    sends it again; only Send now does.
+  - Text from the composer goes back there; a notification or "Can't talk now" reply becomes the
+    conversation's draft.
+- **Pictures that can't be opened** (or made small enough) stop the message, or scheduling it. The
+  rest goes back in the composer without them, and a toast says how many were removed.
+- **Not the default SMS app:** there is no database row, so the `SentLog` copy is marked as not sent
+  and can be sent again. A picture message that Android accepts and then fails to send gets the
+  notification, but its copy is only in the default SMS app.

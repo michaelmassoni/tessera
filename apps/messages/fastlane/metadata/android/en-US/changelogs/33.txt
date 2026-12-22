@@ -1,0 +1,1 @@
+A message that can't be sent now tells you with a notification that opens the conversation, scheduled messages included. Picture and group messages that failed can be sent again with a tap. If a picture can't be opened, Messages says so instead of sending without it.

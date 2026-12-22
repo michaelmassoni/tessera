@@ -23,85 +23,6 @@ private val conversations =
 
 private val names = mapOf("+61 412 345 678" to "Ada Lovelace", "0298765432" to "Alan Turing")
 
-private object NoActions : MessagesActions {
-    override fun open(conversation: Conversation) = Unit
-
-    override fun startNew(addresses: List<String>) = Unit
-
-    override fun close() = Unit
-
-    override fun compose(draft: String) = Unit
-
-    override fun cancelCompose() = Unit
-
-    override fun setDraft(text: String) = Unit
-
-    override fun send() = Unit
-
-    override fun attach() = Unit
-
-    override fun takePhoto() = Unit
-
-    override fun removeAttachment(uri: String) = Unit
-
-    override fun suggestions(query: String) = emptyList<Pair<String, String>>()
-
-    override fun formatNumber(dialable: String) =
-        if (dialable.length ==
-            10
-        ) {
-            "${dialable.take(4)} ${dialable.substring(4, 7)} ${dialable.substring(7)}"
-        } else {
-            null
-        }
-
-    override fun isValidNumber(dialable: String) = dialable.length == 10
-
-    override fun grant() = Unit
-
-    override fun openSettings() = Unit
-
-    override fun makeDefault() = Unit
-
-    override fun pin(
-        threads: Set<Long>,
-        on: Boolean,
-    ) = Unit
-
-    override fun archive(
-        threads: Set<Long>,
-        on: Boolean,
-    ) = Unit
-
-    override fun markRead(threads: Set<Long>) = Unit
-
-    override fun markUnread(threads: Set<Long>) = Unit
-
-    override fun openBlockedNumbers() = Unit
-
-    override fun deleteThreads(threads: Set<Long>) = Unit
-
-    override fun block(address: String) = Unit
-
-    override fun deleteMessages(ids: Set<String>) = Unit
-
-    override fun download(messageId: String) = Unit
-
-    override fun openAttachment(attachment: Attachment) = Unit
-
-    override fun share(text: String) = Unit
-
-    override fun schedule(at: Long) = Unit
-
-    override fun cancelScheduled(id: Long) = Unit
-
-    override fun sendScheduledNow(id: Long) = Unit
-
-    override fun scheduleIsExact() = true
-
-    override fun allowExactSchedule() = Unit
-}
-
 private val state =
     MessagesState(true, conversations, names, isDefault = true, pinned = setOf(2L), drafts = mapOf(2L to "Can you send me the address?"))
 
@@ -206,4 +127,23 @@ private fun CodePreview() {
             Message("2", "Your Telstra verification code is 482913. Don't share it with anyone.", T - 60_000, outgoing = false),
         )
     PreviewTheme { MessagesApp(state, OpenThread(4, listOf("Telstra"), messages, loaded = true), NoActions) }
+}
+
+@Preview(widthDp = 411, heightDp = 600)
+@Composable
+private fun NotSentPreview() {
+    val messages =
+        listOf(
+            Message("s1", "Are you home?", T - 600_000, outgoing = true),
+            Message("m2", "Here's the picture", T - 500_000, outgoing = true, failed = true, hasMedia = true),
+            Message("s3", "Did you get it?", T - 60_000, outgoing = true, failed = true),
+        )
+    val scheduled = ScheduledMessage(1, listOf("+61 412 345 678"), "Happy birthday!", T - 30_000, failed = true)
+    PreviewTheme {
+        MessagesApp(
+            state,
+            OpenThread(1, listOf("+61 412 345 678"), messages, loaded = true, scheduled = listOf(scheduled)),
+            NoActions,
+        )
+    }
 }

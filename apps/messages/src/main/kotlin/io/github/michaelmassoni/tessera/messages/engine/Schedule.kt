@@ -3,13 +3,17 @@ package io.github.michaelmassoni.tessera.messages.engine
 import java.time.LocalDateTime
 import java.time.LocalTime
 
-/** A message waiting to be sent at [at] (epoch milliseconds). [attachments] are app-private copies. */
+/**
+ * A message waiting to be sent at [at] (epoch milliseconds). [attachments] are app-private copies.
+ * [failed] once it was tried and couldn't be sent: it then waits for you, never for an alarm.
+ */
 data class ScheduledMessage(
     val id: Long,
     val addresses: List<String>,
     val text: String,
     val at: Long,
     val attachments: List<String> = emptyList(),
+    val failed: Boolean = false,
 ) {
     /** Whether this belongs to the conversation with [others], ignoring order and formatting. */
     fun isFor(others: List<String>): Boolean = addresses.map(Recipients::dialable).toSet() == others.map(Recipients::dialable).toSet()
