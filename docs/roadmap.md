@@ -42,6 +42,9 @@ receiving. No issues.
 
 ## Next, in this order
 
+0. **The suite check of 2026-12-22:** bugs, then the build, then missing features, in waves that
+   several sessions can share: [reviews/2026-12-22-suite-check.md](reviews/2026-12-22-suite-check.md).
+   After it, the next new apps are **Journal** and **Translate**.
 1. **`androidx.pdf` for Files:** Files 1.0 ships on `1.0.0-beta01` (accepted 2026-12-16). Move to
    stable when it comes.
 2. **Real-phone checks still open:** Phone call waiting, Bluetooth and proximity; the Podcasts widget

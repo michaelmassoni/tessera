@@ -1,0 +1,95 @@
+# Suite check and plan: 22 December 2026
+
+A check of all 19 apps, `core:*`, the build and the GitHub repository, and the plan for fixing what it
+found. **Working from this file:** pick the first item that isn't done in the earliest open wave, do it
+in its own worktree and PR, and tick it here with the PR number and version once it merges.
+
+**How it was checked:** sync, backup, storage, Messages and Music playback were read closely; most
+screens were only searched for known problem patterns. Nothing was run on a phone. *Confirmed* means
+built or tested; everything else is from reading the code, so reproduce it (a failing test first)
+before fixing it.
+
+## Rules for parallel work
+
+- Items in one wave don't share files, so they can run at the same time. Don't start a wave until the
+  one before it has merged.
+- One Gradle build at a time on the maintainer's machine (15 GB of memory).
+- A PR bumps only the apps whose own code it changes. A `core:*` change that shows in other apps is
+  bumped for the rest in one PR at the end of its wave (W1.7), or every PR would conflict.
+
+## Wave 1: bugs
+
+- [ ] **W1.1 Health widget, shared R8 rules, CI check.** *Confirmed.* Health 1.6.1's APK has no
+  constructor for `TickHabit`, which Glance creates by reflection, so ticking a habit from the widget
+  can't work. Health and Podcasts lack the keep rules in the other widget apps' `proguard-rules.pro`.
+  Move the rules to `build-logic/` for every app, and have CI build release APKs and check them.
+- [ ] **W1.2 Backups.** `core:settings`, Music and Recorder.
+  - `BackupArchive.writeSuite` holds each app's backup in memory and leaves out one that fails without
+    naming it. Stream through a temporary file and name the apps left out.
+  - `SharedSettingsProvider.openFile` closes the pipe normally when a backup fails, so half a backup is
+    saved as a whole one. Close with an error. The same goes for `SuiteBackup.restore`.
+  - A restore must refuse a cut-off zip before it empties the app's data.
+  - Leave out Music's `files/downloads/` and Recorder's `files/models/`.
+  - `SuiteBackup.restore` gives up after 10 seconds, though a big restore may still finish.
+- [ ] **W1.3 Files trash.** `Trash.purge` runs at every launch and forgets items whose file it can't
+  see, so an SD card that's out loses its trash. Forget only when the volume is mounted; bring back
+  items found in `.Trash-tessera` but not in the index; don't treat an unreadable index as empty; cope
+  with names too long for the `<uuid>-` prefix.
+- [ ] **W1.4 DAV sync.** `core:dav`, Calendar, Contacts and Tasks.
+  - `ICal.fold` can split a surrogate pair: an emoji there reaches the server as `??`. *Confirmed.*
+  - `ICal.unfold` is quadratic: 10 s for a 2 MB photo on a desktop. *Confirmed.* `VCard.kt` and
+    `Ics.kt` have the same loop.
+  - A refused DELETE (403, 5xx) is ignored: the item goes here and stays on the server.
+  - One refused PUT throws and stops the whole sync, every time (a read-only list in Tasks: 403).
+    Skip that item, carry on, and report it.
+  - Contacts writes row by row: use `applyBatch`, so an interrupted sync leaves no half contact.
+  - Calendar: after uploading a deleted changed occurrence, its row is removed but the series gets no
+    EXDATE, so it may come back. Needs a device or emulator to confirm.
+  - Tests for `CalendarSync` and `ContactsSync`, which have none.
+- [ ] **W1.5 Music saving.** Playlist saves run at once and share one temporary file, so a quick second
+  edit can be lost. `saveQueue` has the same race, encodes the whole queue on the main thread every
+  10 s, and its last save is cancelled in `onDestroy`: save the position apart from the queue.
+  `LikeStore.set` reads and writes outside its lock. Set an unreadable file aside.
+- [ ] **W1.6 Messages: failed sends.** A failure only shows a toast. Post a notification that opens the
+  conversation (scheduled messages above all), and let a failed MMS be sent again. A picture that
+  can't be read is dropped silently: say so.
+- [ ] **W1.7 Bump the other apps** for W1.1 and W1.2 (`scripts/release.sh bump`), once those merge.
+
+## Wave 2: shared foundations and the build
+
+- [ ] **W2.1 One safe file store.** Tasks, Feeds, Podcasts, Sports and Weather treat an unreadable file
+  as empty and then write over it. Give `core:settings` one atomic JSON file helper (temporary file,
+  sync to disk, rename; an unreadable file is set aside), and move every app's copy to it.
+- [ ] **W2.2 Startup:** Feeds and Tasks read their whole data file on the main thread at launch. Load
+  off it, after W2.1.
+- [ ] **W2.3 Release lint and workflow.** `release.yml` and decisions.md say releases run
+  `lintVitalRelease`; `checkReleaseBuilds = false` stops it (*confirmed*). Turn it on or correct them.
+  Pin the actions to commits. Bring the Actions cache under 10 GB (12.3 GB on 2026-12-22).
+- [ ] **W2.4 Dependencies:** core-ktx 1.20.0, Coil 3.7.0, Roborazzi 1.82.0 (check the preview scanner
+  pin), libphonenumber 9.0.46. Dependabot's last PR was on 2026-12-09: check its log.
+- [ ] **W2.5 README:** it says 16 apps and offers custom icon colours, removed on 2026-12-16.
+- [ ] **W2.6 Repository settings (needs the maintainer's yes):** protect `main`, turn on Dependabot
+  alerts, secret scanning and push protection, delete the leftover `faster-checks` branch.
+- [ ] **W2.7 Measure** cold start and scrolling on the Pixel, then decide on baseline profiles (on hold
+  since 2026-11-27).
+
+## Wave 3: missing features
+
+Each starts with its app's spec. The order is a suggestion.
+
+- [ ] **W3.1 Scheduled automatic backups** (suite), to a folder the person picks. Authenticator's keys
+  are unencrypted in Tessera backups (decision of 2026-11-29): settle that first.
+- [ ] **W3.2 Messages:** choose the SIM, and answer on the SIM that received the message.
+- [ ] **W3.3 Podcasts:** carry on an interrupted download instead of starting again.
+- [ ] **W3.4 Calendar:** answer invitations, and see who's invited.
+- [ ] **W3.5 Notes:** sync with your own server.
+
+## Then: new apps
+
+Agreed with the maintainer on 2026-12-22 as the next candidates, once everything above is done:
+
+- **Journal:** a private diary on the phone.
+- **Translate:** translation on the phone, with downloaded language models, as Recorder does for
+  speech. Research engines, model licences and sizes before the spec.
+
+An ebook reader and a password manager were also raised, and not chosen.
