@@ -1,11 +1,15 @@
 # Roadmap to 1.0
 
 Written 2026-11-26 from each app's spec and a check of the code; updated 2026-11-27, 2026-11-29,
-2026-12-16 and 2026-12-21. It replaces [feature-gaps.md](feature-gaps.md) (2026-11-19/20), which is
+2026-12-16, 2026-12-21 and 2026-12-22. It replaces [feature-gaps.md](feature-gaps.md) (2026-11-19/20), which is
 kept as a record. Strike items through when they ship, with the version.
 
-## Since 1.0 (2026-12-21)
+## Since 1.0 (2026-12-22)
 
+- **The suite check** ([reviews/2026-12-22-suite-check.md](reviews/2026-12-22-suite-check.md)): every item has
+  shipped but W2.7. All 19 apps were released with automatic backups (docs/backup.md) on 2026-12-22.
+- **Calendar** 1.1: guests and answering invitations, birthdays from contacts. **Notes** 1.1: sync as Markdown
+  files over WebDAV. **Messages** 1.6: two SIMs. **Podcasts** 1.1: downloads carry on where they stopped.
 - **Health** 1.1 to 1.6: widget, Google Health's look, timed and strength workouts with supersets,
   maps for walks, runs, rides and hikes, workout pages, a weekly summary, habits by week.
 - **Messages** 1.1 to 1.5.1: Google Messages' look, conversation details, iPhone reactions, drafts,
@@ -42,9 +46,8 @@ receiving. No issues.
 
 ## Next, in this order
 
-0. **The suite check of 2026-12-22:** bugs, then the build, then missing features, in waves that
-   several sessions can share: [reviews/2026-12-22-suite-check.md](reviews/2026-12-22-suite-check.md).
-   After it, the next new apps are **Journal** and **Translate**.
+0. **Journal**, then **Translate**, the next new apps: see [New apps](#new-apps-2026-12-22). Nothing is written
+   for either yet.
 1. **`androidx.pdf` for Files:** Files 1.0 ships on `1.0.0-beta01` (accepted 2026-12-16). Move to
    stable when it comes.
 2. **Real-phone checks still open:** Phone call waiting, Bluetooth and proximity; the Podcasts widget
@@ -59,6 +62,37 @@ receiving. No issues.
 
 **Waiting on GitHub Support:** purging the old PR refs #90 to #167 after the history rewrite of
 2026-11-27.
+
+## New apps (2026-12-22)
+
+The maintainer chose both on 2026-12-22 (docs/decisions.md).
+
+**Journal**, a private diary on the phone, comes first. Only that line is decided. The spec (`docs/journal.md`)
+comes before any code, and needs answers to:
+
+- How it differs from Notes, so it isn't Notes with dates: one entry a day or several, a calendar view, looking
+  back at earlier years, photos, mood, prompts, a daily reminder.
+- Whether it locks, and what the lock protects. Authenticator already has a lock and encrypted storage.
+- Whether its entries go in backups without a password, given that Authenticator's don't.
+- Whether it syncs, now or later. Notes' format (Markdown files over WebDAV, docs/notes.md) could be reused; its
+  code moves to `core:*` only when a second app needs it.
+
+Outside its own folder a new app touches `settings.gradle.kts`, `README.md`, `docs/obtainium.json`, `docs/icons/`,
+`fdroid/metadata/`, `scripts/fdroid-metadata.sh` and the number of apps in CLAUDE.md. `git grep -il wallet` shows
+how an earlier one did it.
+
+**Translate**, translation on the phone with downloaded language models (as Recorder does for speech), comes
+after. Research engines, model licences and download sizes before its spec.
+
+## Left over from the suite check
+
+- **W2.7:** measure cold start and scrolling on the Pixel, then decide on baseline profiles. Needs the phone.
+- **Not tried on a real phone or server yet:** choosing a SIM with two SIMs; answering an invitation on a server
+  that sends them; Notes sync with OpenCloud or Nextcloud, and its images on any real server; automatic backups to
+  a synced folder, after a restart, and an encrypted one restored during first-run setup.
+- **Recorder:** `TranscriptStore` still writes its own temporary files instead of using `DataFile`.
+- **Proposed in docs/decisions.md, for the maintainer:** Notes as Markdown files; `RECEIVE_BOOT_COMPLETED` and
+  `POST_NOTIFICATIONS` in every app; Dependabot and guava.
 
 ## Under consideration (2026-12-16)
 
