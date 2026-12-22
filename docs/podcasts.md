@@ -92,10 +92,31 @@ bar. A mini player sits above the navigation whenever something is loaded.
 ## Downloads
 
 - Stored in the app's own external folder (`Android/data/…/files/Podcasts`), so no storage
-  permission; uninstalling removes them. Not in Tessera backups.
+  permission; uninstalling removes them. Not in Tessera backups, partial files included.
 - Manual: the download button on any episode. Downloads run in a WorkManager job with a
   foreground notification showing progress (type `dataSync`) and a Cancel action, retried when
   the network comes back.
+- **An interrupted download carries on** from where it was (1.1.0), instead of starting again: when
+  the network goes, the system stops the job, or the app's process dies.
+  - What has arrived stays in `<file>.part`, beside `<file>.part.json`: the episode's address, the
+    promised length, and the server's mark of that version (a strong `ETag`, or a `Last-Modified`
+    at least a minute older than the reply). The next try asks for the rest with `Range` and
+    `If-Range`, so a file that has changed (publishers put different ads in) is sent whole.
+  - **Two versions are never joined.** The rest is added only if the server's reply (206) starts at
+    the right byte, runs to the end, and has the same total length and the same mark. Anything else
+    starts again from nothing: the whole file (200), another range, 416, a new address in the
+    feed, or a server that gives no mark to compare. Redirects are followed afresh each time, and
+    another CDN has to pass the same test.
+  - Audio is asked for uncompressed (`Accept-Encoding: identity`), so byte positions are the file's.
+    A server that sends gzip anyway is unpacked, and that download can't be carried on.
+  - It counts as downloaded only at the promised length. With no length promised, the end of the
+    reply is the end of the file, as before.
+  - A partial file that is already complete is used without asking the server.
+  - Progress carries on from the same percentage, in the app and the notification.
+  - If the phone's storage fills up, the partial file goes, to give the space back.
+  - Cancelling (in the app or the notification), unfollowing the show, or running out of tries
+    deletes the partial file. Any other left behind, with no download queued for its episode, goes
+    when the app opens or feeds refresh in the background.
 - **Settings:**
   - **Download new episodes** (default on): episodes published after the last refresh of a
     followed show download automatically, on unmetered networks (Wi-Fi) only, when storage isn't

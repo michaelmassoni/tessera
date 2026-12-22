@@ -13,18 +13,23 @@ import androidx.work.ForegroundInfo
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.OutOfQuotaPolicy
+import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import androidx.work.await
 import androidx.work.workDataOf
 import io.github.michaelmassoni.tessera.podcasts.R
+import io.github.michaelmassoni.tessera.podcasts.engine.Ids
 import io.github.michaelmassoni.tessera.podcasts.podcasts
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import okhttp3.Request
 import java.io.File
 import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
+import kotlin.coroutines.cancellation.CancellationException
 
 /** Downloaded episodes: in the app's own external folder, one file per episode. */
 object Downloads {
@@ -32,6 +37,8 @@ object Downloads {
     const val KEY_EPISODE = "episode"
     const val KEY_PROGRESS = "progress"
     const val CHANNEL = "downloads"
+
+    private const val EPISODE_TAG = "episode:"
 
     fun dir(context: Context): File =
         (context.getExternalFilesDir(Environment.DIRECTORY_PODCASTS) ?: File(context.filesDir, "downloads")).also { it.mkdirs() }
@@ -60,18 +67,67 @@ object Downloads {
                         .setRequiresStorageNotLow(true)
                         .build(),
                 ).addTag(TAG)
-                .addTag("episode:$episodeId")
+                .addTag(EPISODE_TAG + episodeId)
+                .addTag(showTag(Ids.showOf(episodeId)))
                 .apply { if (manual) setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST) }
                 .build()
         WorkManager.getInstance(context).enqueueUniqueWork(workName(episodeId), ExistingWorkPolicy.KEEP, request)
     }
 
-    fun cancel(
+    /** Stops [episodeId]'s download and deletes what had arrived. */
+    suspend fun cancel(
         context: Context,
         episodeId: String,
     ) {
-        WorkManager.getInstance(context).cancelUniqueWork(workName(episodeId))
+        WorkManager.getInstance(context).cancelUniqueWork(workName(episodeId)).await()
+        discardPartials(context, PartialFile.baseName(episodeId) + ".")
     }
+
+    /** [cancel], for every episode of [showId]. */
+    suspend fun cancelShow(
+        context: Context,
+        showId: String,
+    ) {
+        WorkManager.getInstance(context).cancelAllWorkByTag(showTag(showId)).await()
+        discardPartials(context, PartialFile.baseName("$showId:"))
+    }
+
+    /** A download still running deletes its own (see [DownloadWorker]), so this is for those that were waiting. */
+    private suspend fun discardPartials(
+        context: Context,
+        prefix: String,
+    ) = withContext(Dispatchers.IO) {
+        PartialFile.partials(names(context)).filter { it.startsWith(prefix) }.forEach { file(context, it).delete() }
+    }
+
+    /** Deletes partial files no waiting or running download will carry on. */
+    suspend fun cleanUp(context: Context) =
+        withContext(Dispatchers.IO) {
+            // Listed before asking what's queued: a download that starts in between keeps its file.
+            val names = names(context)
+            if (PartialFile.partials(names).isEmpty()) return@withContext
+            val queued =
+                WorkManager
+                    .getInstance(context)
+                    .getWorkInfosByTagFlow(TAG)
+                    .first()
+                    .filterNot { it.state.isFinished }
+                    .mapNotNull(::episodeOf)
+                    .toSet()
+            PartialFile.leftovers(names, queued).forEach { file(context, it).delete() }
+        }
+
+    /** Which episode a download is for. */
+    fun episodeOf(info: WorkInfo): String? = info.tags.firstOrNull { it.startsWith(EPISODE_TAG) }?.removePrefix(EPISODE_TAG)
+
+    private fun names(context: Context): List<String> = dir(context).list().orEmpty().toList()
+
+    /** One download at a time writes an episode's files: a cancelled one may still be stopping when the next starts. */
+    internal fun lock(episodeId: String): Mutex = locks.getOrPut(episodeId) { Mutex() }
+
+    private val locks = ConcurrentHashMap<String, Mutex>()
+
+    private fun showTag(showId: String) = "show:$showId"
 
     /** Deletes the episode's download, if any. */
     fun delete(
@@ -131,7 +187,7 @@ object Downloads {
                     "video/mp4" -> "mp4"
                     else -> "mp3"
                 }
-        return episodeId.replace(':', '-') + "." + ext
+        return PartialFile.baseName(episodeId) + "." + ext
     }
 }
 
@@ -177,51 +233,39 @@ class DownloadWorker(
         Downloads.ensureChannel(applicationContext)
         val _ = runCatching { setForeground(foreground(0)) }
         val name = Downloads.fileName(episodeId, episode.audioUrl, episode.audioType)
-        val target = Downloads.file(applicationContext, name)
-        val part = File(target.path + ".part")
         return withContext(Dispatchers.IO) {
-            try {
-                download(episode.audioUrl, part)
-                if (!part.renameTo(target)) throw IOException("rename failed")
-                store.update { lib -> lib.withState(episodeId) { it.copy(download = name) } }
-                Result.success()
-            } catch (e: IOException) {
-                part.delete()
-                if (runAttemptCount < MAX_ATTEMPTS) Result.retry() else Result.failure()
-            }
+            Downloads.lock(episodeId).withLock { download(episode.audioUrl, name) }
         }
     }
 
     private suspend fun download(
         url: String,
-        part: File,
-    ) {
-        Net.client.newCall(Request.Builder().url(url).build()).execute().use { response ->
-            if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
-            val total = response.body.contentLength()
-            var done = 0L
-            var shown = -1
-            response.body.byteStream().use { input ->
-                part.outputStream().use { output ->
-                    val buffer = ByteArray(64 * 1024)
-                    while (true) {
-                        currentCoroutineContext().ensureActive()
-                        val n = input.read(buffer)
-                        if (n < 0) break
-                        output.write(buffer, 0, n)
-                        done += n
-                        if (total > 0) {
-                            val percent = (done * 100 / total).toInt()
-                            if (percent != shown) {
-                                shown = percent
-                                setProgress(workDataOf(Downloads.KEY_EPISODE to episodeId, Downloads.KEY_PROGRESS to percent))
-                                val _ = runCatching { setForeground(foreground(percent)) }
-                            }
-                        }
-                    }
-                }
+        name: String,
+    ): Result {
+        val partial = PartialFile(Downloads.file(applicationContext, name))
+        return try {
+            showProgress(partial.percent(url))
+            ResumableDownload(Net.client).fetch(url, partial, ::showProgress)
+            partial.finish()
+            applicationContext.podcasts.store.update { lib -> lib.withState(episodeId) { it.copy(download = name) } }
+            Result.success()
+        } catch (e: CancellationException) {
+            // Stopped by the system, it carries on later. Cancelled (in the app or the notification), it doesn't.
+            if (stopReason == WorkInfo.STOP_REASON_CANCELLED_BY_APP) partial.discard()
+            throw e
+        } catch (_: IOException) {
+            if (runAttemptCount < MAX_ATTEMPTS) {
+                Result.retry()
+            } else {
+                partial.discard()
+                Result.failure()
             }
         }
+    }
+
+    private suspend fun showProgress(percent: Int) {
+        setProgress(workDataOf(Downloads.KEY_EPISODE to episodeId, Downloads.KEY_PROGRESS to percent))
+        val _ = runCatching { setForeground(foreground(percent)) }
     }
 
     private companion object {

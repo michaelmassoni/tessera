@@ -19,6 +19,7 @@ class RefreshWorker(
 ) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val podcasts = applicationContext.podcasts
+        Downloads.cleanUp(applicationContext)
         val added = podcasts.refresh()
         autoDownload(applicationContext, added)
         NewEpisodeNotifier.notify(applicationContext, added, podcasts.store.library.value)

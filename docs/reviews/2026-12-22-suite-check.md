@@ -57,10 +57,10 @@ before fixing it.
   backup starts, list every Tessera app found, each with a switch, all on by default, so it's clear that
   all were detected and any can be left out. List an app that can't be backed up with the reason.
   Afterwards, name what was saved and what failed.
-- [ ] **W1.9 Recorder: transcripts follow their recordings** (the maintainer's decision, 2026-12-22). They're
+- [x] **W1.9 Recorder: transcripts follow their recordings** (#253, Recorder 1.0.2) (the maintainer's decision, 2026-12-22). They're
   in backups but stored by MediaStore id, which differs between phones, so one could show on the wrong
   recording. Keep them, and match them to the recording itself.
-- [ ] **W1.10 Contacts groups.** With separate group vCards, a group with a member this phone doesn't have is
+- [x] **W1.10 Contacts groups.** (#254, Contacts 1.0.2) With separate group vCards, a group with a member this phone doesn't have is
   sent back without them. Found while doing W1.4.
 - [x] **W1.7 Bump the other apps** for W1.2 and W1.8 (Recorder's note goes with W1.9).
 
@@ -78,9 +78,9 @@ before fixing it.
   about them: send it the list from CI (setup-gradle's `dependency-graph`, in a job of its own, as it needs
   write access), and check they appear. Main's full build takes 24 minutes with the release APKs (15
   before): look at running tests in parallel.
-- [ ] **W2.4 Dependencies:** core-ktx 1.20.0, Coil 3.7.0, Roborazzi 1.82.0 (check the preview scanner
+- [x] **W2.4 Dependencies:** (#258) core-ktx 1.20.0, Coil 3.7.0, Roborazzi 1.82.0 (check the preview scanner
   pin), libphonenumber 9.0.46. Dependabot's last PR was on 2026-12-09: check its log.
-- [ ] **W2.5 README:** it says 16 apps and offers custom icon colours, removed on 2026-12-16.
+- [x] **W2.5 README:** (#255) it says 16 apps and offers custom icon colours, removed on 2026-12-16.
 - [x] **W2.6 Repository settings** (done 2026-12-22, with the maintainer's yes): protect `main`, turn on Dependabot
   alerts, secret scanning and push protection, delete the leftover `faster-checks` branch.
 - [ ] **W2.7 Measure** cold start and scrolling on the Pixel, then decide on baseline profiles (on hold
@@ -93,7 +93,7 @@ Each starts with its app's spec. The order is a suggestion.
 - [ ] **W3.1 Scheduled automatic backups** (suite), to a folder the person picks. Authenticator's keys
   are unencrypted in Tessera backups (decision of 2026-11-29): settle that first.
 - [ ] **W3.2 Messages:** choose the SIM, and answer on the SIM that received the message.
-- [ ] **W3.3 Podcasts:** carry on an interrupted download instead of starting again.
+- [x] **W3.3 Podcasts (1.1.0):** carry on an interrupted download instead of starting again.
 - [ ] **W3.4 Calendar:** answer invitations, and see who's invited.
 - [ ] **W3.5 Notes:** sync with your own server.
 - [ ] **W3.6 Files:** with an SD card out, Trash says it's empty: say that items on the card come back with it.

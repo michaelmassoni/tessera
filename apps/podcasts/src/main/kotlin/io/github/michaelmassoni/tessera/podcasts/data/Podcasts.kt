@@ -124,6 +124,7 @@ class Podcasts(
      * episode of it is in [upNext]; the caller takes them out of the player.
      */
     suspend fun unfollow(showId: String) {
+        Downloads.cancelShow(context, showId)
         val lib = store.library.value
         val ids = lib.states.keys.filter { Ids.showOf(it) == showId }
         withContext(Dispatchers.IO) { ids.forEach { Downloads.delete(context, store, it) } }
