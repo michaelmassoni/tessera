@@ -79,5 +79,7 @@ internal fun Project.configureAndroidCommon(commonExtension: CommonExtension) {
     dependencies {
         "lintChecks"(libs.library("compose-lint-checks"))
         "testImplementation"(libs.library("junit"))
+        // Only raises libraries that others bring in; a module without them doesn't get them.
+        constraints { "implementation"(libs.library("guava")) }
     }
 }

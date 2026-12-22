@@ -40,3 +40,5 @@ jobs:
         env:
           # What ends up in the APKs, not the build and test tools.
           DEPENDENCY_GRAPH_INCLUDE_CONFIGURATIONS: releaseRuntimeClasspath
+          # Test helpers only, but a library module, so it has a release classpath too.
+          DEPENDENCY_GRAPH_EXCLUDE_PROJECTS: ":core:testing"

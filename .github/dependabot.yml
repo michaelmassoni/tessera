@@ -4,10 +4,19 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # The default of 5 also stops the weekly search for new versions while 5 are open.
+    open-pull-requests-limit: 15
+    cooldown:
+      # Dependabot waits 3 days after a release by default, and drops a version whose date it can't find.
+      # Google's Maven repository only dates the newest version, so a stable androidx release was never
+      # offered while a newer alpha existed (dependabot-core#16055).
+      default-days: 3
+      exclude: ["androidx.*"]
     ignore:
-      # roborazzi 1.79 is built against 0.9.x; 0.10 is binary-incompatible (docs/decisions.md).
+      # Each roborazzi is built against one scanner series: 1.82 against 0.11 (docs/decisions.md, 2026-11-19).
+      # Raise this together with roborazzi.
       - dependency-name: "io.github.sergio-sastre.ComposablePreviewScanner:*"
-        versions: [">= 0.10.0"]
+        versions: [">= 0.12.0"]
     groups:
       androidx-compose:
         patterns: ["androidx.compose*"]

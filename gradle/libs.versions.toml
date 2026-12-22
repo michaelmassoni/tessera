@@ -2,8 +2,8 @@
 # Latest stable only; any exception needs a comment here and an entry in docs/decisions.md.
 [versions]
 commons-compress = "1.28.0"
-libphonenumber = "9.0.44"
-phonenumber-geocoder = "3.44"
+libphonenumber = "9.0.46"
+phonenumber-geocoder = "3.46"
 # Android SDK levels, read by the convention plugins in build-logic/.
 sdk-compile = "37"
 # compileSdk 37.1: Compose 1.13 (BOM 2026.11.01) needs it. targetSdk stays 37.
@@ -20,13 +20,13 @@ kotlin = "2.5.0"
 compose-bom = "2026.12.00"     # compose ui 1.13.0 (stable)
 # material3 1.5.0 (stable): the BOM's version, kept explicit so the navigation suite matches it.
 material3 = "1.5.0"
-activity-compose = "1.13.0"
-core-ktx = "1.19.1"
-lifecycle = "2.11.0"
+activity-compose = "1.13.1"
+core-ktx = "1.20.0"
+lifecycle = "2.11.1"
 kotlinx-serialization = "1.13.0"
-coil = "3.6.3"
+coil = "3.7.0"
 telephoto = "0.19.0"
-media3 = "1.11.1"
+media3 = "1.11.2"
 camerax = "1.7.0"
 okhttp = "5.5.1"
 reorderable = "3.1.0"
@@ -37,7 +37,7 @@ androidx-pdf = "1.0.0-beta01"
 glance = "1.2.0"
 work = "2.12.0"
 # Barcodes (core:barcode): reading and drawing them for Contacts, Authenticator and Wallet. Apache-2.0, pure Java.
-zxing = "3.5.4"
+zxing = "3.6.0"
 # Health Connect, Android's on-device health store (Health; docs/decisions.md).
 healthConnect = "1.1.0"
 # The workout map (Health): open-source vector maps, tiles from OpenFreeMap (docs/decisions.md 2026-12-20).
@@ -45,6 +45,9 @@ maplibre = "13.8.0"
 exifinterface = "1.4.2"
 # HTML and feed XML parsing (Feeds): lenient with the broken markup many feeds serve.
 jsoup = "1.24.1"
+# Not used directly: media3, CameraX and Health Connect bring older ones with a known vulnerability
+# (GHSA-xxph-c9ww-hj94, fixed in 33.7.2). AndroidCommon.kt holds every module to at least this version.
+guava = "33.8.0-android"
 
 # Testing
 junit = "4.13.2"
@@ -52,11 +55,11 @@ coroutines = "1.11.0"
 androidx-test-ext-junit = "1.3.0"
 espresso = "3.7.0"  # compose ui-test pulls 3.5.1, which crashes on SDK 37 (InputManager.getInstance)
 robolectric = "4.18.1"
-roborazzi = "1.81.0"
-composable-preview-scanner = "0.9.3"  # 0.10.0 is binary-incompatible with roborazzi 1.79.0 (built against 0.9.x)
+roborazzi = "1.82.0"
+composable-preview-scanner = "0.11.1"  # roborazzi 1.82.0 is built against 0.11.0 and refuses 0.9.x: move the two together
 
 # Static analysis
-ktlint-gradle = "14.2.0"
+ktlint-gradle = "15.0.1"
 ktlint = "1.8.0"
 compose-lint-checks = "1.6.1"
 
@@ -106,6 +109,7 @@ camera-compose = { module = "androidx.camera:camera-compose", version.ref = "cam
 media3-database = { module = "androidx.media3:media3-database", version.ref = "media3" }
 androidx-exifinterface = { module = "androidx.exifinterface:exifinterface", version.ref = "exifinterface" }
 jsoup = { module = "org.jsoup:jsoup", version.ref = "jsoup" }
+guava = { module = "com.google.guava:guava", version.ref = "guava" }
 
 junit = { module = "junit:junit", version.ref = "junit" }
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }

@@ -14,7 +14,7 @@ kept as a record. Strike items through when they ship, with the version.
 - **Gallery** 1.1 to 1.2: Markup, with pinch zoom.
 - **Sports** 1.1: live scores in a foreground service.
 - **Authenticator** 1.0.1: test vectors and four import fixes.
-- Build: Kotlin 2.5, AGP 9.5.3, Gradle 9.9.3; `scripts/check-changed.sh`; releases in batches
+- Build: Kotlin 2.5, AGP 9.5.3, Gradle 9.9.4; `scripts/check-changed.sh`; releases in batches
   (docs/decisions.md, 2026-12-21).
 
 ## Where things stand (2026-12-16)
