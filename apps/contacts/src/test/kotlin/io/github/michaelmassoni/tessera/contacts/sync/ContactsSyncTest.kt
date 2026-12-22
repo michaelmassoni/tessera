@@ -5,6 +5,7 @@ import android.accounts.AccountManager
 import android.content.ContentValues
 import android.content.Context
 import android.content.res.AssetFileDescriptor
+import android.database.Cursor
 import android.net.Uri
 import android.os.Bundle
 import android.os.ParcelFileDescriptor
@@ -17,6 +18,7 @@ import android.provider.ContactsContract.Data
 import android.provider.ContactsContract.Groups
 import android.provider.ContactsContract.RawContacts
 import androidx.core.content.edit
+import io.github.michaelmassoni.tessera.contacts.engine.CardMapping
 import io.github.michaelmassoni.tessera.core.dav.DavKind
 import io.github.michaelmassoni.tessera.core.dav.ICal
 import io.github.michaelmassoni.tessera.core.dav.SyncException
@@ -59,6 +61,28 @@ class ContactsSyncTest {
         /** Something the person does while the photo is being stored. */
         var meanwhile: () -> Unit = {}
         var storing: Thread? = null
+
+        /** As the real one, hides the rows of deleted contacts. */
+        override fun query(
+            uri: Uri,
+            projection: Array<out String>?,
+            selection: String?,
+            selectionArgs: Array<out String>?,
+            sortOrder: String?,
+        ): Cursor {
+            val hidden =
+                "raw_contact_id NOT IN (SELECT _id FROM raw_contacts WHERE deleted = 1)".takeIf {
+                    uri.pathSegments.first() ==
+                        "data"
+                }
+            return super.query(
+                uri,
+                projection,
+                listOfNotNull(selection, hidden).joinToString(" AND ").ifEmpty { null },
+                selectionArgs,
+                sortOrder,
+            )
+        }
 
         override fun openAssetFile(
             uri: Uri,
@@ -420,6 +444,84 @@ class ContactsSyncTest {
         sync()
         assertEquals("c", raws().single()[RawContacts.SYNC2])
         assertEquals(server.token, ContactsAccounts.token(context, account))
+    }
+
+    private fun requestsSince(block: () -> Unit): List<String> {
+        server.requests.clear()
+        block()
+        return server.requests("PUT")
+    }
+
+    @Test
+    fun `a group keeps the members this phone doesn't have`() {
+        server.store("a.vcf", card("a", "Ada"))
+        server.store("g.vcf", group("Friends", "a", "elsewhere").replace("END:", "X-ADDRESSBOOKSERVER-MEMBER:mailto:x@example.org\r\nEND:"))
+        sync()
+        assertEquals(emptyList<String>(), requestsSince { sync() })
+        provider.db.execSQL("UPDATE groups SET title = 'Pals', dirty = 1")
+        sync()
+        val text = server.resources.getValue("g.vcf").text
+        assertTrue(text, text.contains("FN:Pals"))
+        assertTrue(text, text.contains("MEMBER:urn:uuid:a\r\n"))
+        assertTrue(text, text.contains("MEMBER:urn:uuid:elsewhere\r\n"))
+        assertTrue(text, text.contains("MEMBER:mailto:x@example.org\r\n"))
+        assertEquals(emptyList<String>(), requestsSince { sync() })
+    }
+
+    @Test
+    fun `a contact that arrives after its group joins it`() {
+        server.store("g.vcf", group("Friends", "late"))
+        sync()
+        server.store("late.vcf", card("late", "Lee"))
+        sync()
+        assertEquals(setOf("late"), members("Friends"))
+        assertEquals(emptyList<String>(), requestsSince { sync() })
+        assertTrue(
+            server.resources
+                .getValue("g.vcf")
+                .text
+                .contains("urn:uuid:late"),
+        )
+    }
+
+    @Test
+    fun `a contact taken out of a group or deleted here leaves it on the server`() {
+        for (uid in listOf("a", "b", "c")) server.store("$uid.vcf", card(uid, uid))
+        server.store("g.vcf", group("Friends", "a", "b", "c"))
+        sync()
+        val id = raw("a")["_id"]
+        provider.db.execSQL("DELETE FROM data WHERE raw_contact_id = $id AND mimetype LIKE '%/group_membership'")
+        delete("b")
+        sync()
+        assertEquals(listOf("c"), CardMapping.readGroup(CardMapping.parse(server.resources.getValue("g.vcf").text)!!)!!.members)
+    }
+
+    @Test
+    fun `a group keeps a contact whose deletion was refused`() {
+        for (status in listOf(403, 503)) {
+            server.store("a.vcf", card("a", "Ada"))
+            server.store("g.vcf", group("Friends", "a"))
+            sync()
+            delete("a")
+            server.refuse = { method, _ -> status.takeIf { method == "DELETE" } }
+            assertEquals(emptyList<String>(), requestsSince { assertRefused() })
+            server.refuse = { _, _ -> null }
+        }
+    }
+
+    @Test
+    fun `categories method, a deleted group leaves its members' cards`() {
+        server.store("a.vcf", card("a", "Ada", extra = "CATEGORIES:Friends,Work\r\n"))
+        server.store("b.vcf", card("b", "Bob", extra = "CATEGORIES:Work\r\n"))
+        sync(GroupMethod.Categories)
+        // Renamed first, so its cards know it by the old name. The provider drops the memberships itself.
+        val id = provider.rows("groups", "title = 'Friends'").single()["_id"]
+        provider.db.execSQL("UPDATE groups SET title = 'Pals', deleted = 1, dirty = 1 WHERE _id = $id")
+        provider.db.execSQL("DELETE FROM data WHERE mimetype LIKE '%/group_membership' AND data1 = '$id'")
+        assertEquals(listOf("PUT a.vcf"), requestsSince { sync(GroupMethod.Categories) })
+        val text = server.resources.getValue("a.vcf").text
+        assertTrue(text, text.contains("CATEGORIES:Work\r\n"))
+        assertEquals(1, provider.rows("groups").size)
     }
 
     @Test
