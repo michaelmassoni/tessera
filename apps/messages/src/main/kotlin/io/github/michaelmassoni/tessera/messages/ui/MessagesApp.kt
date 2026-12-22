@@ -24,6 +24,7 @@ import io.github.michaelmassoni.tessera.messages.engine.Attachment
 import io.github.michaelmassoni.tessera.messages.engine.Conversation
 import io.github.michaelmassoni.tessera.messages.engine.Message
 import io.github.michaelmassoni.tessera.messages.engine.ScheduledMessage
+import io.github.michaelmassoni.tessera.messages.engine.Sims
 
 data class MessagesState(
     val loaded: Boolean = false,
@@ -42,6 +43,8 @@ data class MessagesState(
     val drafts: Map<Long, String> = emptyMap(),
     /** The new-message screen is showing (from the button, Forward, or a share from another app). */
     val composing: Boolean = false,
+    /** The phone's SIMs: with two or more, the compose bar shows which one sends. */
+    val sims: Sims = Sims(),
 )
 
 /** The open conversation; [threadId] is null for a brand-new one. */
@@ -56,6 +59,8 @@ data class OpenThread(
     val scheduled: List<ScheduledMessage> = emptyList(),
     /** Pictures waiting to be sent with the draft (content URIs). */
     val attachments: List<String> = emptyList(),
+    /** The SIM picked for the next message, or null for the conversation's own ([Sims.pick]). */
+    val sim: Int? = null,
 )
 
 interface MessagesActions {
@@ -74,6 +79,9 @@ interface MessagesActions {
     fun setDraft(text: String)
 
     fun send()
+
+    /** Send the next message with this SIM. */
+    fun pickSim(id: Int) {}
 
     fun attach()
 

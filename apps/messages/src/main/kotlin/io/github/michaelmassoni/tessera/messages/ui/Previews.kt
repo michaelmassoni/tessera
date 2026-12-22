@@ -10,6 +10,8 @@ import io.github.michaelmassoni.tessera.messages.engine.Conversation
 import io.github.michaelmassoni.tessera.messages.engine.Message
 import io.github.michaelmassoni.tessera.messages.engine.Reaction
 import io.github.michaelmassoni.tessera.messages.engine.ScheduledMessage
+import io.github.michaelmassoni.tessera.messages.engine.Sim
+import io.github.michaelmassoni.tessera.messages.engine.Sims
 
 private const val T = 1_795_089_600_000L
 
@@ -145,5 +147,19 @@ private fun NotSentPreview() {
             OpenThread(1, listOf("+61 412 345 678"), messages, loaded = true, scheduled = listOf(scheduled)),
             NoActions,
         )
+    }
+}
+
+/** A phone with two SIMs: the compose bar says which one sends, here the one the last message came in on. */
+@TesseraPreviews
+@Composable
+private fun TwoSimsPreview() {
+    val sims = Sims(listOf(Sim(3, 1, "Telstra"), Sim(5, 2, "Work")), default = 3)
+    val messages =
+        listOf(
+            Message("1", "Is the meeting still at ten?", T - 600_000, outgoing = false, sim = 5),
+        )
+    PreviewTheme {
+        MessagesApp(state.copy(sims = sims), OpenThread(1, listOf("+61 412 345 678"), messages, loaded = true), NoActions)
     }
 }

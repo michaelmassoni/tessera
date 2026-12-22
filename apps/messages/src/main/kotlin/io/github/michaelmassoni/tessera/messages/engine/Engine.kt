@@ -29,6 +29,8 @@ data class Message(
     val key: String = id,
     /** iPhone reactions folded into this message ([Reactions.fold]); an empty emoji is one taken away. */
     val reactions: List<Reaction> = emptyList(),
+    /** The SIM it came in or went out on ([Sim.id]), or [Sims.NONE] if that's not known. */
+    val sim: Int = Sims.NONE,
 )
 
 /** A media part of an MMS: a content URI and its MIME type. */

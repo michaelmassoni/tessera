@@ -71,7 +71,7 @@ before fixing it.
   sync to disk, rename; an unreadable file is set aside), and move every app's copy to it.
 - [x] **W2.2 Startup:** Feeds and Tasks read their whole data file on the main thread at launch. Load
   off it, after W2.1.
-- [ ] **W2.3 Release lint and workflow.** `release.yml` and decisions.md say releases run
+- [x] **W2.3 Release lint and workflow.** (#256) `release.yml` and decisions.md say releases run
   `lintVitalRelease`; `checkReleaseBuilds = false` stops it (*confirmed*). Turn it on or correct them.
   Pin the actions to commits. Bring the Actions cache under 10 GB (12.3 GB on 2026-12-22).
   GitHub's dependency graph sees none of the Gradle libraries (only the Actions), so Dependabot can't warn
@@ -92,7 +92,7 @@ Each starts with its app's spec. The order is a suggestion.
 
 - [ ] **W3.1 Scheduled automatic backups** (suite), to a folder the person picks. Authenticator's keys
   are unencrypted in Tessera backups (decision of 2026-11-29): settle that first.
-- [ ] **W3.2 Messages:** choose the SIM, and answer on the SIM that received the message.
+- [x] **W3.2 Messages (1.6.0):** choose the SIM, and answer on the SIM that received the message.
 - [x] **W3.3 Podcasts (1.1.0):** carry on an interrupted download instead of starting again.
 - [ ] **W3.4 Calendar:** answer invitations, and see who's invited.
 - [ ] **W3.5 Notes:** sync with your own server.

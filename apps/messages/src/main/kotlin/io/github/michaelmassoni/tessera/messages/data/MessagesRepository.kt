@@ -7,7 +7,6 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.ContactsContract
 import android.provider.Telephony
-import android.telephony.SmsManager
 import android.util.Log
 import androidx.core.net.toUri
 import io.github.michaelmassoni.tessera.messages.engine.Addresses
@@ -133,6 +132,7 @@ class MessagesRepository(
                     Telephony.Sms.TYPE,
                     Telephony.Sms.ADDRESS,
                     Telephony.Sms.STATUS,
+                    Telephony.Sms.SUBSCRIPTION_ID,
                 ),
                 "${Telephony.Sms.THREAD_ID} = ?$unread",
                 arrayOf(threadId.toString()),
@@ -151,6 +151,7 @@ class MessagesRepository(
                             delivered = outgoing && c.getInt(5) == Telephony.Sms.STATUS_COMPLETE,
                             pending = type == Telephony.Sms.MESSAGE_TYPE_OUTBOX || type == Telephony.Sms.MESSAGE_TYPE_QUEUED,
                             sender = if (outgoing) null else c.getString(4),
+                            sim = c.getInt(6),
                         )
                 }
             }
@@ -161,6 +162,7 @@ class MessagesRepository(
             val box: Int,
             val notification: Boolean,
             val subject: String?,
+            val sim: Int,
         )
         val rows = mutableListOf<MmsRow>()
         resolver
@@ -172,6 +174,7 @@ class MessagesRepository(
                     Telephony.Mms.MESSAGE_BOX,
                     Telephony.Mms.MESSAGE_TYPE,
                     Telephony.Mms.SUBJECT,
+                    Telephony.Mms.SUBSCRIPTION_ID,
                 ),
                 "${Telephony.Mms.THREAD_ID} = ?$unread",
                 arrayOf(threadId.toString()),
@@ -186,6 +189,7 @@ class MessagesRepository(
                             box = c.getInt(2),
                             notification = c.getInt(3) == MessageStore.TYPE_NOTIFICATION,
                             subject = c.getString(4)?.takeIf { it.isNotBlank() },
+                            sim = c.getInt(5),
                         )
                 }
             }
@@ -206,6 +210,7 @@ class MessagesRepository(
                     attachments = p.attachments,
                     downloadable = row.notification,
                     sender = if (outgoing) null else senders[row.id],
+                    sim = row.sim,
                 )
         }
         return messages
@@ -409,7 +414,8 @@ class MessagesRepository(
 
     /**
      * Sends [text] (and [images]) to [addresses]: one SMS for a single person with text only,
-     * otherwise one MMS (a group message when there are several people). False when it couldn't be
+     * otherwise one MMS (a group message when there are several people). It goes out on [sim], or the
+     * one the conversation uses if that's null or gone ([SimCards]). False when it couldn't be
      * sent but is kept in the conversation as not sent (and [Notifier.notSent] has said so); throws
      * when nothing was recorded, so the caller still has to keep it.
      */
@@ -417,12 +423,15 @@ class MessagesRepository(
         addresses: List<String>,
         text: String,
         images: List<Uri> = emptyList(),
-    ): Boolean =
-        if (addresses.size > 1 || images.isNotEmpty()) {
-            Mms(context).send(addresses, text, images)
+        sim: Int? = null,
+    ): Boolean {
+        val subscription = SimCards(context).forSending(sim) { threadFor(addresses) }
+        return if (addresses.size > 1 || images.isNotEmpty()) {
+            Mms(context).send(addresses, text, images, subscription)
         } else {
-            sms(addresses.single(), text)
+            sms(addresses.single(), text, subscription)
         }
+    }
 
     /**
      * Sends a reply written outside the conversation (a notification, the phone app). One that can't
@@ -431,9 +440,10 @@ class MessagesRepository(
     fun sendOrKeep(
         addresses: List<String>,
         text: String,
+        sim: Int? = null,
     ) {
         try {
-            send(addresses, text)
+            send(addresses, text, sim = sim)
         } catch (e: Exception) {
             Log.w(TAG, "Reply not sent", e)
             val thread = threadFor(addresses)
@@ -452,16 +462,17 @@ class MessagesRepository(
     private fun sms(
         address: String,
         text: String,
+        subscription: Int,
         replace: () -> Unit = {},
     ): Boolean {
         val default = context.isDefaultSmsApp()
         val store = MessageStore(context)
-        val row = if (default) store.insertOutgoingSms(address, text) else null
+        val row = if (default) store.insertOutgoingSms(address, text, subscription) else null
         val log = if (default) null else sentLog.add(address, text, System.currentTimeMillis())
         val recorded = row != null || log != null
         try {
             if (recorded) replace()
-            handOver(address, text, row, log)
+            handOver(address, text, subscription, row, log)
             return true
         } catch (e: Exception) {
             if (!recorded) throw e
@@ -476,10 +487,11 @@ class MessagesRepository(
     private fun handOver(
         address: String,
         text: String,
+        subscription: Int,
         row: Uri?,
         log: Long?,
     ) {
-        val sms = context.getSystemService(SmsManager::class.java)
+        val sms = SimCards(context).smsManager(subscription)
         val parts = sms.divideMessage(text)
         // Delivery reports (Settings > Sending): asked for on the last part only, so a long text reports once.
         val delivered =
@@ -545,25 +557,37 @@ class MessagesRepository(
 
     private fun retrySms(id: Long): Boolean {
         val uri = ContentUris.withAppendedId(Telephony.Sms.CONTENT_URI, id)
-        val (address, body, thread) =
+        val failed =
             resolver
                 .query(
                     uri,
-                    arrayOf(Telephony.Sms.ADDRESS, Telephony.Sms.BODY, Telephony.Sms.THREAD_ID),
+                    arrayOf(Telephony.Sms.ADDRESS, Telephony.Sms.BODY, Telephony.Sms.THREAD_ID, Telephony.Sms.SUBSCRIPTION_ID),
                     "${Telephony.Sms.TYPE} = ${Telephony.Sms.MESSAGE_TYPE_FAILED}",
                     null,
                     null,
-                )?.use { c -> if (c.moveToFirst()) Triple(c.getString(0).orEmpty(), c.getString(1).orEmpty(), c.getLong(2)) else null }
+                )?.use { c ->
+                    if (c.moveToFirst()) FailedSms(c.getString(0).orEmpty(), c.getString(1).orEmpty(), c.getLong(2), c.getInt(3)) else null
+                }
                 ?: return true
-        if (address.isBlank() || body.isBlank()) return true
-        Notifier(context).clearNotSent(thread)
-        return sms(address, body) { resolver.delete(uri, null, null) }
+        if (failed.address.isBlank() || failed.body.isBlank()) return true
+        Notifier(context).clearNotSent(failed.thread)
+        // The SIM it was meant for, if that's still in the phone.
+        val subscription = SimCards(context).forSending(failed.sim) { failed.thread }
+        return sms(failed.address, failed.body, subscription) { resolver.delete(uri, null, null) }
     }
+
+    private data class FailedSms(
+        val address: String,
+        val body: String,
+        val thread: Long,
+        val sim: Int,
+    )
 
     private fun retryLogged(id: Long): Boolean {
         val (address, body) = sentLog.failed(id) ?: return true
-        threadFor(listOf(address))?.let(Notifier(context)::clearNotSent)
-        return sms(address, body) { sentLog.remove(id) }
+        val thread = threadFor(listOf(address))
+        thread?.let(Notifier(context)::clearNotSent)
+        return sms(address, body, SimCards(context).forSending(null) { thread }) { sentLog.remove(id) }
     }
 
     private companion object {

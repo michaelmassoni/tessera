@@ -53,6 +53,7 @@
     <string name="detail_to">To: %s</string>
     <string name="detail_sent">Sent: %s</string>
     <string name="detail_received">Received: %s</string>
+    <string name="detail_sim">SIM: %s</string>
     <plurals name="group_count">
         <item quantity="one">%d person</item>
         <item quantity="other">%d people</item>
@@ -68,6 +69,7 @@
     <string name="sending">Sending…</string>
     <string name="text_message">Text message</string>
     <string name="mms_message">MMS message</string>
+    <string name="send_with">Send with %s</string>
     <string name="attach_picture">Attach a picture</string>
     <string name="remove_picture">Remove picture</string>
     <string name="send">Send</string>

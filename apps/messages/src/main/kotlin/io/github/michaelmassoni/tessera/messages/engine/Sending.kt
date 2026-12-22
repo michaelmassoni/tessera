@@ -16,7 +16,8 @@ object Sending {
         text: String,
         attachments: List<Attachment>,
         now: Long,
-    ) = Message(id = "$PREFIX$now", body = text, date = now, outgoing = true, pending = true, attachments = attachments)
+        sim: Int = Sims.NONE,
+    ) = Message(id = "$PREFIX$now", body = text, date = now, outgoing = true, pending = true, attachments = attachments, sim = sim)
 
     fun isLocal(message: Message) = message.id.startsWith(PREFIX)
 

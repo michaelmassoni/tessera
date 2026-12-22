@@ -10,6 +10,7 @@ import android.util.Log
 import androidx.core.content.edit
 import androidx.core.net.toUri
 import io.github.michaelmassoni.tessera.messages.engine.ScheduledMessage
+import io.github.michaelmassoni.tessera.messages.engine.Sims
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -46,6 +47,7 @@ class ScheduledMessages(
         text: String,
         images: List<Uri>,
         at: Long,
+        sim: Int = Sims.NONE,
     ): ScheduledMessage {
         val id = System.currentTimeMillis()
         val mms = Mms(context)
@@ -62,7 +64,7 @@ class ScheduledMessages(
             files.forEach { it.delete() }
             throw UnreadablePictures(unreadable)
         }
-        val message = ScheduledMessage(id, addresses, text, at, files.map { Uri.fromFile(it).toString() })
+        val message = ScheduledMessage(id, addresses, text, at, files.map { Uri.fromFile(it).toString() }, sim = sim)
         synchronized(LOCK) { save(all() + message) }
         arm(message)
         return message
@@ -96,7 +98,7 @@ class ScheduledMessages(
             }
         val repository = MessagesRepository(context)
         try {
-            repository.send(message.addresses, message.text, message.attachments.map(String::toUri))
+            repository.send(message.addresses, message.text, message.attachments.map(String::toUri), message.sim)
             forget(message)
         } catch (e: Exception) {
             Log.w(TAG, "Scheduled message not sent", e)
@@ -151,6 +153,7 @@ class ScheduledMessages(
                     .put("at", m.at)
                     .put("attachments", JSONArray(m.attachments))
                     .put("failed", m.failed)
+                    .put("sim", m.sim)
             },
         ).toString()
 
@@ -167,6 +170,7 @@ class ScheduledMessages(
                     at = o.getLong("at"),
                     attachments = o.optJSONArray("attachments")?.strings().orEmpty(),
                     failed = o.optBoolean("failed"),
+                    sim = o.optInt("sim", Sims.NONE),
                 )
             }
         }.getOrDefault(emptyList())

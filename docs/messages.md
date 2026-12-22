@@ -151,7 +151,6 @@ A clean SMS and MMS app over the system message database. It works in two modes:
 
 - RCS.
 - Spam detection.
-- Choosing the SIM on dual-SIM phones (the system default is used).
 
 ## First run
 
@@ -355,3 +354,21 @@ A message that can't be sent is never lost, and you hear about it once.
 - **Not the default SMS app:** there is no database row, so the `SentLog` copy is marked as not sent
   and can be sent again. A picture message that Android accepts and then fails to send gets the
   notification, but its copy is only in the default SMS app.
+
+## Two SIMs (1.6)
+
+On a phone with two active SIMs (or eSIMs):
+
+- **Replies go out on the SIM that received the message.** A conversation uses the SIM of its newest
+  message, sent or received. A new one uses Android's default SIM for messages, or the first SIM if
+  Android is set to ask every time. A SIM that has been taken out is passed over (`Sims`, unit tested).
+- **Choosing:** the compose bar has a SIM button with the number of the SIM that will send. Its menu
+  lists both by name; two with the same name get their number. The choice is for the next message, and
+  the conversation then stays on that SIM until a message comes in on the other.
+- The same goes for replies from a notification, "respond with a message" from the phone app (unless
+  it names a SIM) and group and picture messages. Trying a failed message again uses the SIM it was
+  meant for, and a scheduled message the SIM shown when it was scheduled.
+- A message's details name its SIM.
+- With one SIM none of this shows, and messages go out exactly as before.
+- When Tessera isn't the default SMS app, what it sends isn't recorded with its SIM, so a choice lasts
+  while the conversation is open.
