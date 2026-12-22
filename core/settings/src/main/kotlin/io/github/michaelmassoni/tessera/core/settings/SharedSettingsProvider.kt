@@ -198,11 +198,19 @@ internal class ProviderPeers(
         private const val TAG = "TesseraSettings"
 
         /** The other Tessera apps signed like this one. */
-        fun find(app: Context): List<ProviderInfo> =
+        fun find(app: Context): List<ProviderInfo> = installed(app).filter { trusted(app, it) }
+
+        /** Whether that app is signed like this one, and so answers it. */
+        fun trusted(
+            app: Context,
+            info: ProviderInfo,
+        ): Boolean = app.packageManager.checkSignatures(info.packageName, app.packageName) == PackageManager.SIGNATURE_MATCH
+
+        /** The other Tessera apps, whoever signed them. */
+        fun installed(app: Context): List<ProviderInfo> =
             app.packageManager
                 .queryIntentContentProviders(Intent(SharedSettingsProvider.ACTION), 0)
                 .mapNotNull { it.providerInfo }
                 .filter { it.packageName != app.packageName }
-                .filter { app.packageManager.checkSignatures(it.packageName, app.packageName) == PackageManager.SIGNATURE_MATCH }
     }
 }
