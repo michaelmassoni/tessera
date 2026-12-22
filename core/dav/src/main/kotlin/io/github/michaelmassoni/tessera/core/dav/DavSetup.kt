@@ -41,13 +41,13 @@ data class DavSetupTexts(
     /** "OpenCloud, Nextcloud, Radicale or any CalDAV server". */
     val servers: String,
     /** "Which lists?" */
-    val pickTitle: String,
+    val pickTitle: String = "",
     /** "These task lists on your server will sync with this phone." */
-    val pickText: String,
+    val pickText: String = "",
     /** "No task lists on the server yet…" */
-    val empty: String,
+    val empty: String = "",
     /** "Sync these lists". */
-    val use: String,
+    val use: String = "",
     /** "That server doesn't offer CalDAV task lists at that address…" */
     val notFound: String,
 )
@@ -55,7 +55,7 @@ data class DavSetupTexts(
 /**
  * First run: "Sync with a server?" Keep everything on the phone ([next]), or sign in ([signIn]
  * saves the account and returns the server's collections), tick which to sync ([onUse]), then
- * [next].
+ * [next]. Without [pick] there's nothing to choose, and signing in is all.
  */
 @Composable
 fun DavSetupPage(
@@ -65,6 +65,7 @@ fun DavSetupPage(
     onUse: (List<RemoteCollection>) -> Unit,
     next: () -> Unit,
     modifier: Modifier = Modifier,
+    pick: Boolean = true,
 ) {
     var signingIn by rememberSaveable { mutableStateOf(false) }
     var remote by remember { mutableStateOf<List<RemoteCollection>?>(null) }
@@ -88,7 +89,15 @@ fun DavSetupPage(
         }
 
         signingIn -> {
-            SignInPage(texts, signIn, onSignedIn = { remote = it }, onBack = { signingIn = false }, modifier = modifier)
+            val signedIn = { found: List<RemoteCollection> ->
+                if (pick) {
+                    remote = found
+                } else {
+                    onUse(found)
+                    next()
+                }
+            }
+            SignInPage(texts, signIn, onSignedIn = signedIn, onBack = { signingIn = false }, modifier = modifier)
         }
 
         else -> {

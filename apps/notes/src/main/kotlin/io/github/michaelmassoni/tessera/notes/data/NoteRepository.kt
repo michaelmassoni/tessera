@@ -69,6 +69,18 @@ class NoteRepository(
         return Note(id = newId(), checklist = if (checklist) listOf(ChecklistItem("")) else null, created = t, modified = t)
     }
 
+    /** Stores [note] as it is, if the note with its id is still [expected] (null: there's none). @return whether it was. */
+    @Synchronized
+    fun replace(
+        expected: Note?,
+        note: Note,
+    ): Boolean {
+        if (get(note.id) != expected) return false
+        write(note)
+        _notes.update { it + (note.id to note) }
+        return true
+    }
+
     /** Stores [note], stamping its modified time unless [touch] is false. Blank notes are deleted instead. */
     @Synchronized
     fun save(

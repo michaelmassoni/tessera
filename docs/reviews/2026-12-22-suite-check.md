@@ -95,7 +95,7 @@ Each starts with its app's spec. The order is a suggestion.
 - [x] **W3.2 Messages (1.6.0):** choose the SIM, and answer on the SIM that received the message.
 - [x] **W3.3 Podcasts (1.1.0):** carry on an interrupted download instead of starting again.
 - [x] **W3.4 Calendar (1.1.0):** answer invitations, and see who's invited.
-- [ ] **W3.5 Notes:** sync with your own server.
+- [x] **W3.5 Notes (1.1.0):** sync with your own server.
 - [x] **W3.6 Files (1.0.4):** with an SD card out, Trash says it's empty: say that items on the card come back with it.
   Found while testing 1.0.2 with an ejected card, which works.
 

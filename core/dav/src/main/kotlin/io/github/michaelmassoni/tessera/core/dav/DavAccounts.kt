@@ -80,10 +80,24 @@ object DavSignIn {
         username: String,
         password: String,
         kind: DavKind,
+    ): Result<DavAccount> = find(address, username, password) { base -> findHome(base, kind) }
+
+    /** The same for a file server: the home is the folder with the person's files. */
+    fun discoverFiles(
+        address: String,
+        username: String,
+        password: String,
+    ): Result<DavAccount> = find(address, username, password) { base -> findFiles(base) }
+
+    private fun find(
+        address: String,
+        username: String,
+        password: String,
+        home: DavClient.(String) -> String,
     ): Result<DavAccount> =
         try {
             val base = ServerAddress.normalize(address)
-            val home = DavClient(username.trim(), password).findHome(base, kind)
+            val home = DavClient(username.trim(), password).home(base)
             Result.success(DavAccount(base, username.trim(), home))
         } catch (e: ServerAddress.Invalid) {
             Result.failure(

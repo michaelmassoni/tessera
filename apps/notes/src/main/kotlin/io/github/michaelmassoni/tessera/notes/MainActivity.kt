@@ -8,11 +8,13 @@ import androidx.activity.ComponentActivity
 import androidx.activity.viewModels
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import io.github.michaelmassoni.tessera.core.settings.AskForLocalNetwork
 import io.github.michaelmassoni.tessera.core.settings.SetupGate
 import io.github.michaelmassoni.tessera.core.settings.setTesseraContent
 import io.github.michaelmassoni.tessera.notes.data.NoteImages
@@ -20,10 +22,14 @@ import io.github.michaelmassoni.tessera.notes.engine.ChecklistItem
 import io.github.michaelmassoni.tessera.notes.engine.Note
 import io.github.michaelmassoni.tessera.notes.engine.NoteColor
 import io.github.michaelmassoni.tessera.notes.engine.NoteView
+import io.github.michaelmassoni.tessera.notes.sync.NotesAccountStore
+import io.github.michaelmassoni.tessera.notes.sync.NotesSync
 import io.github.michaelmassoni.tessera.notes.ui.EditorActions
 import io.github.michaelmassoni.tessera.notes.ui.ListActions
 import io.github.michaelmassoni.tessera.notes.ui.NotesApp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -46,10 +52,19 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) handleIntent(intent)
+        lifecycleScope.launch {
+            viewModel.editor
+                .map { it?.note?.id }
+                .distinctUntilChanged()
+                .collect { NotesSync.setEditing(applicationContext, it) }
+        }
         val listActions = ListActionsImpl()
         val editorActions = EditorActionsImpl()
         setTesseraContent {
             SetupGate(notesSetup) {
+                AskForLocalNetwork(remember { NotesAccountStore(this@MainActivity).account?.address }) {
+                    NotesSync.schedule.soon(this@MainActivity, delaySeconds = 0)
+                }
                 val list by viewModel.list.collectAsStateWithLifecycle()
                 val editor by viewModel.editor.collectAsStateWithLifecycle()
                 NotesApp(list, editor, viewModel.events, checkedLastPref, listActions, editorActions)

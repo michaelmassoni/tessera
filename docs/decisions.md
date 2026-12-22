@@ -15,6 +15,20 @@ read-only local calendar in the system database, rather than mixing birthdays in
 widgets and other calendar apps get them too. Its colour is fixed until the person picks another, like any
 calendar's.
 
+## 2026-12-22: Notes sync as Markdown files over WebDAV (Proposed)
+
+There's no standard for syncing notes. The choices were:
+
+- **Markdown files in a folder (chosen):** readable and editable in any editor, on the server's own web page and
+  in Obsidian or Nextcloud Notes, with images as plain files. It works on any WebDAV server. What Markdown has no
+  place for is front matter.
+- **VJOURNAL over CalDAV:** reuses the calendar sync, and jtx Board reads it, but hardly anything else does, not
+  every server stores it, and images would have to be inside the text.
+- **Nextcloud's Notes API:** Nextcloud only.
+
+The folder is always `Notes`, to keep setup to one sign-in. Nothing is merged line by line: when both sides
+changed, both versions are kept.
+
 ## 2026-12-22: Recorder's transcripts are in backups, filed by their audio's hash (Accepted)
 
 The maintainer chose to keep transcripts in Tessera backups and match them to their recordings. They

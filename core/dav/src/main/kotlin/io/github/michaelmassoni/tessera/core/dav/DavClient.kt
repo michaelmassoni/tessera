@@ -5,8 +5,10 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
 import java.io.IOException
 import java.net.URI
+import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 
 /** Why talking to the server failed. */
@@ -26,6 +28,12 @@ data class DavReply(
     val body: String,
     val etag: String?,
     val features: String = "",
+)
+
+/** A downloaded file. */
+class DavFile(
+    val content: ByteArray,
+    val etag: String?,
 )
 
 /**
@@ -66,10 +74,17 @@ open class DavClient(
                     depth?.let { header("Depth", it) }
                     headers.forEach { (k, v) -> header(k, v) }
                 }.build()
+        return execute(request) { DavReply(it.code, it.body.string(), it.header("ETag"), it.headers("DAV").joinToString()) }
+    }
+
+    private fun <T> execute(
+        request: Request,
+        read: (Response) -> T,
+    ): T {
         try {
             http.newCall(request).execute().use { r ->
-                if (r.code == 401 || (r.code == 403 && method == "PROPFIND")) throw SyncException(SyncProblem.WrongLogin)
-                return DavReply(r.code, r.body.string(), r.header("ETag"), r.headers("DAV").joinToString())
+                if (r.code == 401 || (r.code == 403 && request.method == "PROPFIND")) throw SyncException(SyncProblem.WrongLogin)
+                return read(r)
             }
         } catch (e: IOException) {
             throw SyncException(SyncProblem.Unreachable, e.message)
@@ -224,6 +239,70 @@ open class DavClient(
         href: String,
         etag: String?,
     ): DavReply = send("DELETE", href, headers = etag?.let { mapOf("If-Match" to it) }.orEmpty())
+
+    // ---- Plain files (Notes) ----
+
+    /** What's directly in [folder], with absolute hrefs; null if there's no such folder. */
+    fun files(folder: String): List<DavResponse>? {
+        val reply = send("PROPFIND", folder, Dav.filesBody, "1")
+        if (reply.code == 404) return null
+        return multistatus(reply)
+            .responses
+            .map { it.copy(href = Dav.resolve(folder, it.href)) }
+            .filter { it.href.trimEnd('/') != folder.trimEnd('/') }
+    }
+
+    /** Makes a folder. */
+    fun makeFolder(folder: String): DavReply = send("MKCOL", folder)
+
+    /** A file's content and ETag; null if it's gone. */
+    fun download(href: String): DavFile? =
+        execute(authorized(href).get().build()) { r ->
+            when {
+                r.isSuccessful -> DavFile(r.body.bytes(), r.header("ETag"))
+                r.code == 404 || r.code == 410 -> null
+                else -> throw SyncException(SyncProblem.Other, "GET ${r.code}", r.code)
+            }
+        }
+
+    /** Uploads a file; [etag] null means "only if it doesn't exist yet" (412 otherwise). */
+    fun upload(
+        href: String,
+        content: ByteArray,
+        type: String,
+        etag: String?,
+    ): DavReply {
+        val request =
+            authorized(href)
+                .put(content.toRequestBody(type.toMediaType()))
+                .apply { if (etag == null) header("If-None-Match", "*") else header("If-Match", etag) }
+                .build()
+        return execute(request) { DavReply(it.code, it.body.string(), it.header("ETag")) }
+    }
+
+    private fun authorized(url: String) =
+        try {
+            Request.Builder().url(url).header("Authorization", Credentials.basic(username, password, Charsets.UTF_8))
+        } catch (e: IllegalArgumentException) {
+            throw SyncException(SyncProblem.Other, e.message)
+        }
+
+    /** The folder with the person's files at [address]: itself, or where OpenCloud and Nextcloud keep them. */
+    fun findFiles(address: String): String {
+        val base = if (address.endsWith("/")) address else "$address/"
+        val user = URLEncoder.encode(username, "UTF-8").replace("+", "%20")
+        val places = listOf("${base}remote.php/dav/files/$user/", "${base}remote.php/webdav/", base)
+        val problems = mutableListOf<SyncException>()
+        for (place in places) {
+            try {
+                if (multistatus(send("PROPFIND", place, Dav.filesBody, "0")).responses.any { it.isCollection }) return place
+            } catch (e: SyncException) {
+                if (e.problem == SyncProblem.WrongLogin) throw e
+                problems += e
+            }
+        }
+        throw problems.firstOrNull { it.problem == SyncProblem.Unreachable } ?: SyncException(SyncProblem.NotCalDav)
+    }
 
     /** Makes a calendar holding [component] under [home]; returns its href. */
     fun makeCalendar(

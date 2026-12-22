@@ -27,6 +27,7 @@ data class DavResponse(
     val displayName: String? = null,
     /** `#RRGGBB` or `#RRGGBBAA` (Apple's calendar-color). */
     val color: String? = null,
+    val isCollection: Boolean = false,
     val isCalendar: Boolean = false,
     val isAddressBook: Boolean = false,
     /** supported-calendar-component-set, e.g. VTODO, VEVENT. */
@@ -59,6 +60,10 @@ object Dav {
 
     val addressesBody =
         """<d:propfind xmlns:d="DAV:" xmlns:c="$C"><d:prop><c:calendar-user-address-set/></d:prop></d:propfind>"""
+
+    /** What a folder's files need: their ETags, and which are folders. */
+    val filesBody =
+        """<d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/><d:getetag/></d:prop></d:propfind>"""
 
     fun homeSetBody(kind: DavKind) =
         when (kind) {
@@ -170,6 +175,7 @@ object Dav {
                     data = (prop(C, "calendar-data") ?: prop(CARD, "address-data"))?.textContent?.ifBlank { null },
                     displayName = prop(D, "displayname")?.textContent?.trim()?.ifEmpty { null },
                     color = prop(A, "calendar-color")?.textContent?.trim()?.ifEmpty { null },
+                    isCollection = type?.child(D, "collection") != null,
                     isCalendar = type?.child(C, "calendar") != null,
                     isAddressBook = type?.child(CARD, "addressbook") != null,
                     components =

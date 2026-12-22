@@ -142,4 +142,32 @@
     <string name="link_email">Email %1$s</string>
     <string name="link_call">Call %1$s</string>
     <string name="tile_new_note">New note</string>
+
+    <!-- Sync with a file server (docs/notes.md, Sync). -->
+    <string name="setup_sync_text">Notes can sync with your own server, so they\'re the same on every device. You can change this later in Settings.</string>
+    <string name="sync_local">Keep notes on this phone</string>
+    <string name="sync_server">Sync with a server</string>
+    <string name="sync_server_text">OpenCloud, Nextcloud or any WebDAV server</string>
+    <string name="problem_no_files">That server doesn\'t offer files (WebDAV) at that address. Try the address you sign in to in a browser.</string>
+    <string name="settings_sync_off">Off. Notes stay on this phone.</string>
+    <string name="settings_server_summary">%1$s at %2$s, in the folder %3$s</string>
+    <string name="sign_out_summary">Stop syncing. Notes stay on this phone.</string>
+    <string name="sign_out_text">Your notes stay on this phone, and on the server as they are now.</string>
+    <!-- The phone's version of a note that changed on both sides. %1$s: its title. -->
+    <string name="sync_conflict_title">%1$s (from this phone)</string>
+    <string name="sync_conflict">From this phone</string>
+    <string name="settings_sync">Sync</string>
+    <string name="settings_sync_summary_off">Off</string>
+    <string name="settings_sync_summary_manual">%1$s · manually</string>
+    <string name="settings_sync_summary_day">%1$s · once a day</string>
+    <plurals name="settings_sync_summary_minutes">
+        <item quantity="one">%1$s · every minute</item>
+        <item quantity="other">%1$s · every %2$d minutes</item>
+    </plurals>
+    <plurals name="settings_sync_summary_hours">
+        <item quantity="one">%1$s · every hour</item>
+        <item quantity="other">%1$s · every %2$d hours</item>
+    </plurals>
+    <string name="settings_server">Server</string>
+    <string name="sign_out">Sign out</string>
 </resources>
