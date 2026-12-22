@@ -56,7 +56,7 @@ roborazzi = "1.81.0"
 composable-preview-scanner = "0.9.3"  # 0.10.0 is binary-incompatible with roborazzi 1.79.0 (built against 0.9.x)
 
 # Static analysis
-ktlint-gradle = "14.2.0"
+ktlint-gradle = "15.0.1"
 ktlint = "1.8.0"
 compose-lint-checks = "1.6.1"
 
