@@ -46,7 +46,12 @@ jobs:
 
       - name: Build and check everything
         if: github.event_name != 'pull_request'
-        run: ./gradlew assembleDebug check compileReleaseKotlin --console=plain
+        run: ./gradlew assembleDebug check assembleRelease --console=plain
+
+      # R8 only runs in release builds, so what it breaks passed CI until 2026-12-22 (docs/decisions.md).
+      - name: Check that R8 kept the widgets working
+        if: github.event_name != 'pull_request'
+        run: scripts/check-widget-callbacks.sh
 
       - name: Upload reports
         if: failure()

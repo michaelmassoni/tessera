@@ -19,7 +19,7 @@ before fixing it.
 
 ## Wave 1: bugs
 
-- [ ] **W1.1 Health widget, shared R8 rules, CI check.** *Confirmed.* Health 1.6.1's APK has no
+- [x] **W1.1 Health widget, shared R8 rules, CI check.** *Confirmed.* Health 1.6.1's APK has no
   constructor for `TickHabit`, which Glance creates by reflection, so ticking a habit from the widget
   can't work. Health and Podcasts lack the keep rules in the other widget apps' `proguard-rules.pro`.
   Move the rules to `build-logic/` for every app, and have CI build release APKs and check them.
