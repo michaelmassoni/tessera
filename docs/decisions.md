@@ -42,6 +42,26 @@ From the suite check of 2026-12-22:
 - **The Actions cache stays as it is.** It sits above 10 GB because each run on main saves about 2 GB,
   and GitHub drops the oldest first. A run with a full cache takes about 7 minutes, an empty one 24.
 
+## 2026-12-22: Every store keeps its file through DataFile (Accepted)
+
+Each app had its own copy of "write a temporary file, then rename it". None synced to disk first, so a
+power cut could leave an empty file, and Tasks, Feeds, Podcasts, Sports and Weather read a file they
+couldn't make sense of as empty and then wrote over it.
+
+**Decision:** a store that keeps someone's data in a text file reads and writes it through `DataFile`
+(`core:settings`):
+
+- A write goes to a temporary file, is synced to disk, then renamed over the old one. Only what's
+  rewritten every few seconds (Music's queue position) or can be fetched again skips the sync, with a
+  comment saying so.
+- A file that can't be decoded is renamed to `<name>.unreadable-<time>` and the store starts empty.
+- A file that can't be read just now, or that a newer version of the app wrote (for the stores with a
+  version number), stays where it is, and nothing is written over it until it reads.
+- Backups carry set-aside files, and restoring one doesn't delete those on the phone: they may be the
+  only copy. Pictures aren't tidied away while an unreadable note or card might still name them.
+
+Authenticator's vault only writes through it: one that won't open is reported and left alone.
+
 ## 2026-12-22: Journal and Translate are the next candidate apps (Accepted)
 
 The maintainer chose them from the suggestions in the suite check of 2026-12-22. Neither starts until

@@ -3,6 +3,7 @@ package io.github.michaelmassoni.tessera.music.server
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import io.github.michaelmassoni.tessera.core.settings.DataFile
 import io.github.michaelmassoni.tessera.music.engine.Playlist
 import io.github.michaelmassoni.tessera.music.engine.ServerAccount
 import io.github.michaelmassoni.tessera.music.engine.Song
@@ -75,14 +76,9 @@ object ServerLibrary {
         playlists: List<Playlist>,
     ) {
         index(songs)
-        val f = file(context)
-        val temp = File(f.path + ".tmp")
-        try {
-            temp.writeText(json.encodeToString(Saved.serializer(), Saved(account.address, account.username, songs, playlists)))
-            temp.renameTo(f)
-        } catch (_: IOException) {
-            // The next fetch tries again.
-        }
+        val saved = json.encodeToString(Saved.serializer(), Saved(account.address, account.username, songs, playlists))
+        // Not synced to disk: if it's lost, the next fetch saves it again.
+        val _ = DataFile(file(context)).tryWrite(saved, sync = false)
     }
 
     fun clear(context: Context) {

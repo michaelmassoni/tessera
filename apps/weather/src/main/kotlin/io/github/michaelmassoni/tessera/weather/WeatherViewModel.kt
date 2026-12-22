@@ -84,6 +84,9 @@ class WeatherViewModel(
     private val _events = MutableSharedFlow<WeatherEvent>(extraBufferCapacity = 4)
     val events = _events.asSharedFlow()
 
+    /** One save at a time, in the order made. */
+    private val writer = io.limitedParallelism(1)
+
     private val loader = ForecastLoader(api)
     private var search: Job? = null
     private var started = false
@@ -318,6 +321,6 @@ class WeatherViewModel(
             .filter { it.id != Place.HERE }
 
     private fun persist(list: List<Place>) {
-        viewModelScope.launch(io) { places.save(list) }
+        viewModelScope.launch(writer) { places.save(list) }
     }
 }

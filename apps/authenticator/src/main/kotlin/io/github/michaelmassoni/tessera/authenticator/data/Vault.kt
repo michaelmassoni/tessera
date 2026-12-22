@@ -2,6 +2,8 @@ package io.github.michaelmassoni.tessera.authenticator.data
 
 import android.content.Context
 import io.github.michaelmassoni.tessera.authenticator.engine.Account
+import io.github.michaelmassoni.tessera.core.settings.DataFile
+import io.github.michaelmassoni.tessera.core.settings.NewerDataException
 import io.github.michaelmassoni.tessera.core.settings.SecretBox
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -18,7 +20,7 @@ sealed interface VaultState {
         val accounts: List<Account>,
     ) : VaultState
 
-    /** The file is there but won't open (its Keystore key is gone): it's kept, and nothing is written over it. */
+    /** The file is there but won't open (its Keystore key is gone, or a newer version wrote it): it's kept, and nothing is written over it. */
     data object Unreadable : VaultState
 }
 
@@ -82,15 +84,17 @@ class Vault(
     }
 
     private fun save(accounts: List<Account>) {
-        dir.mkdirs()
-        val tmp = File(dir, "$FILE.tmp")
-        tmp.writeText(box.seal(encode(accounts)))
-        if (!tmp.renameTo(file)) throw IOException("Couldn't save the vault")
+        // Only written through [DataFile]: a vault that won't open is [VaultState.Unreadable], not set aside.
+        DataFile(file).write(box.seal(encode(accounts)))
     }
 
     private fun encode(accounts: List<Account>) = json.encodeToString(VaultFile(VERSION, accounts))
 
-    private fun decode(text: String): List<Account> = json.decodeFromString<VaultFile>(text).accounts
+    private fun decode(text: String): List<Account> {
+        val vault = json.decodeFromString<VaultFile>(text)
+        if (vault.version > VERSION) throw NewerDataException(FILE)
+        return vault.accounts
+    }
 
     @kotlinx.serialization.Serializable
     private data class VaultFile(

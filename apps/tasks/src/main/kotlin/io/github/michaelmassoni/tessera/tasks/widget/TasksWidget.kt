@@ -76,6 +76,7 @@ class TasksWidget : GlanceAppWidget() {
         id: GlanceId,
     ) {
         val store = context.tasks
+        store.awaitLoaded()
         provideContent {
             val data by store.data.collectAsState()
             val settings = TasksWidgetSettings.from(currentState<Preferences>())
@@ -243,6 +244,7 @@ class ToggleTask : ActionCallback {
     ) {
         val id = parameters[TasksWidget.TASK] ?: return
         val now = System.currentTimeMillis()
+        context.tasks.awaitLoaded()
         context.tasks.update { d ->
             d.copy(
                 tasks =
@@ -268,6 +270,7 @@ class NextList : ActionCallback {
         glanceId: GlanceId,
         parameters: ActionParameters,
     ) {
+        context.tasks.awaitLoaded()
         val lists =
             context.tasks.data.value.lists
                 .sortedBy { it.order }

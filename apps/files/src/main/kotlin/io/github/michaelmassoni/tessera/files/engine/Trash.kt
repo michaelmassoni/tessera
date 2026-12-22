@@ -1,5 +1,6 @@
 package io.github.michaelmassoni.tessera.files.engine
 
+import io.github.michaelmassoni.tessera.core.settings.DataFile
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
@@ -28,44 +29,33 @@ data class TrashedItem(
 /**
  * A recycle bin for the file browser. Deleting moves an item into a hidden `.Trash-tessera`
  * folder at the root of its own volume (a rename, so it's instant and needs no extra space) and
- * records it in [index]. A `.nomedia` file there keeps trashed photos out of galleries. Items are
+ * records it in the index. A `.nomedia` file there keeps trashed photos out of galleries. Items are
  * restored to where they were (with a new name if that's taken) or deleted for good after
  * [KEEP_MILLIS]. An item leaves the index only once its file is restored or really gone: one that
  * can't be seen because its volume isn't in [mounted] (the roots of the volumes that can be read
  * now) waits for it to come back. Thread-safe (each call is synchronized).
  */
 class Trash(
-    private val index: File,
+    index: File,
     private val mounted: () -> List<File>,
     private val now: () -> Long = System::currentTimeMillis,
 ) {
     private val json = Json { ignoreUnknownKeys = true }
     private val serializer = ListSerializer(TrashedItem.serializer())
+    private val index = DataFile(index)
 
     /**
      * Everything in the index, newest first, including what's on volumes that aren't mounted. An
      * index that won't read is set aside, not written over; [recover] then finds its items again.
+     * @throws IOException if it can't be read now, so nothing is moved without being recorded.
      */
     @Synchronized
-    fun items(): List<TrashedItem> {
-        if (!index.exists()) return emptyList()
-        return runCatching { json.decodeFromString(serializer, index.readText()) }
-            .getOrElse {
-                val aside = File(index.path + ".unreadable-" + System.currentTimeMillis())
-                if (!index.renameTo(aside)) throw IOException("Can't read the trash index", it)
-                emptyList()
-            }.sortedByDescending { it.deletedAt }
-    }
+    fun items(): List<TrashedItem> = index.read { json.decodeFromString(serializer, it) }.orEmpty().sortedByDescending { it.deletedAt }
 
     /** The items that can be restored or deleted now: those whose files can be seen. */
     fun available(): List<TrashedItem> = items().filter { File(it.trashedPath).exists() }
 
-    private fun save(items: List<TrashedItem>) {
-        index.parentFile?.mkdirs()
-        val temp = File(index.path + ".tmp")
-        temp.writeText(json.encodeToString(serializer, items))
-        if (!temp.renameTo(index)) throw IOException("Couldn't save the trash index")
-    }
+    private fun save(items: List<TrashedItem>) = index.write(json.encodeToString(serializer, items))
 
     /**
      * Moves [files] to the trash of the volume each is on ([rootOf]). Stops at the first failure,

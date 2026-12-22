@@ -93,6 +93,9 @@ class SportsViewModel(
     private val _events = MutableSharedFlow<SportsEvent>(extraBufferCapacity = 4)
     val events = _events.asSharedFlow()
 
+    /** One save at a time, in the order made. */
+    private val writer = io.limitedParallelism(1)
+
     private var polling: Job? = null
     private var detailJob: Job? = null
     private var started = false
@@ -274,7 +277,7 @@ class SportsViewModel(
     private fun change(edit: (Follows) -> Follows) {
         val follows = edit(_state.value.follows)
         _state.update { it.copy(follows = follows) }
-        viewModelScope.launch(io) { store.save(follows) }
+        viewModelScope.launch(writer) { store.save(follows) }
         _events.tryEmit(SportsEvent.FollowsChanged)
     }
 }

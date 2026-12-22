@@ -55,6 +55,9 @@ class MainActivity : ComponentActivity() {
             SetupGate(tasksSetup) {
                 // An account made before Android 17 asked for the local network.
                 AskForLocalNetwork(accounts.account?.address) { SyncWorker.schedule.soon(this@MainActivity, delaySeconds = 0) }
+                // Nothing to show for the moment it takes to read the tasks (an empty list would be wrong).
+                val loaded by tasks.loaded.collectAsStateWithLifecycle()
+                if (!loaded) return@SetupGate
                 val data by tasks.data.collectAsStateWithLifecycle()
                 val work by syncing.collectAsStateWithLifecycle(emptyList())
                 val running =
@@ -78,11 +81,16 @@ class MainActivity : ComponentActivity() {
         exactAlarms = getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
         // Opening the app brings the server's changes.
         if (accounts.account != null) SyncWorker.schedule.soon(this, delaySeconds = 0)
-        Reminders.schedule(this)
+        lifecycleScope.launch(Dispatchers.IO) { Reminders.schedule(applicationContext) }
     }
 
     override fun onStop() {
         // Tasks deleted from phone-only lists are kept a while for Undo; now they go.
+        if (tasks.loaded.value) purgeDeleted()
+        super.onStop()
+    }
+
+    private fun purgeDeleted() =
         tasks.update { d ->
             val local =
                 d.lists
@@ -91,8 +99,6 @@ class MainActivity : ComponentActivity() {
                     .toSet()
             d.copy(tasks = d.tasks.filterNot { it.deleted && (it.listId in local || it.href == null) })
         }
-        super.onStop()
-    }
 
     private fun now() = System.currentTimeMillis()
 

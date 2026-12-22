@@ -1,6 +1,7 @@
 package io.github.michaelmassoni.tessera.music.data
 
 import android.content.Context
+import io.github.michaelmassoni.tessera.core.settings.DataFile
 import io.github.michaelmassoni.tessera.music.engine.Playlist
 import io.github.michaelmassoni.tessera.music.engine.Playlists
 import kotlinx.coroutines.CoroutineScope
@@ -11,12 +12,13 @@ import kotlinx.coroutines.runBlocking
 import java.io.File
 
 /**
- * This phone's playlists in [file]. Edits are made and written one at a time, in the order asked,
+ * This phone's playlists in a file. Edits are made and written one at a time, in the order asked,
  * and outlive the screen that asked for them.
  */
 class PlaylistStore(
-    private val file: File,
+    file: File,
 ) {
+    private val disk = DataFile(file)
     private val writer = Dispatchers.IO.limitedParallelism(1)
     private val scope = CoroutineScope(SupervisorJob() + writer)
 
@@ -31,11 +33,11 @@ class PlaylistStore(
         scope.launch {
             val updated = change(loaded())
             current = updated
-            file.replaceText(Playlists.encode(updated))
+            val _ = disk.tryWrite(Playlists.encode(updated))
         }
     }
 
-    private fun loaded() = current ?: file.readOrSetAside(Playlists::decode).orEmpty().also { current = it }
+    private fun loaded() = current ?: disk.readOrNull(Playlists::decode).orEmpty().also { current = it }
 
     companion object {
         @Volatile private var instance: PlaylistStore? = null

@@ -1,6 +1,8 @@
 package io.github.michaelmassoni.tessera.wallet.data
 
 import android.content.Context
+import io.github.michaelmassoni.tessera.core.settings.DataFile
+import io.github.michaelmassoni.tessera.core.settings.NewerDataException
 import io.github.michaelmassoni.tessera.wallet.engine.Card
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -17,22 +19,31 @@ import java.io.IOException
 class CardStore(
     context: Context,
 ) {
-    private val file = File(context.filesDir, FILE)
+    private val file = DataFile(File(context.filesDir, FILE))
     private val _cards = MutableStateFlow<List<Card>?>(null)
     val cards: StateFlow<List<Card>?> = _cards.asStateFlow()
 
+    /** Whether [cards] is every card there ever was here: false if the file couldn't be read, now or earlier. */
+    @Volatile
+    var complete = false
+        private set
+
     @Synchronized
     fun load() {
-        _cards.value =
-            if (!file.exists()) {
-                emptyList()
-            } else {
-                // A file that won't read is kept aside rather than written over.
-                runCatching { json.decodeFromString<CardsFile>(file.readText()).cards }.getOrElse {
-                    file.renameTo(File(file.parentFile, "$FILE.unreadable-${System.currentTimeMillis()}"))
-                    emptyList()
-                }
+        val (cards, read) =
+            try {
+                file.read(::decode).orEmpty() to true
+            } catch (_: IOException) {
+                // Left as it is, and [update] won't write over it.
+                emptyList<Card>() to false
             }
+        complete = read && !file.wasSetAside()
+        _cards.value = cards
+    }
+
+    private fun decode(text: String): List<Card> {
+        if (json.decodeFromString<FileVersion>(text).version > VERSION) throw NewerDataException(FILE)
+        return json.decodeFromString<CardsFile>(text).cards
     }
 
     fun all(): List<Card> {
@@ -45,10 +56,7 @@ class CardStore(
     fun update(change: (List<Card>) -> List<Card>): Boolean {
         val next = change(all())
         return runCatching {
-            file.parentFile?.mkdirs()
-            val tmp = File(file.parentFile, "$FILE.tmp")
-            tmp.writeText(json.encodeToString(CardsFile(VERSION, next)))
-            if (!tmp.renameTo(file)) throw IOException("Couldn't save the cards")
+            file.write(json.encodeToString(CardsFile(VERSION, next)))
             _cards.value = next
         }.isSuccess
     }
@@ -57,6 +65,11 @@ class CardStore(
     private data class CardsFile(
         val version: Int,
         val cards: List<Card>,
+    )
+
+    @Serializable
+    private data class FileVersion(
+        val version: Int = VERSION,
     )
 
     private companion object {

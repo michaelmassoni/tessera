@@ -110,6 +110,8 @@ docs/decisions.md dated decision log
     editing in place (Clock's labels) over a dialog with a single field.
   - Never put `clearAndSetSemantics` on a container that holds buttons: it hides them from TalkBack.
     Give an icon button its label (the icon's `contentDescription`) and hide a duplicate caption instead.
+- Keep data files through `DataFile` (`core:settings`), never `writeText` or your own temporary file: it
+  replaces them whole and sets unreadable ones aside (docs/decisions.md, 2026-12-22).
 - Glance calls `provideGlance` on the main thread: read files, preferences and providers inside
   `withContext(Dispatchers.IO)`. Debug builds log main-thread disk and network use (StrictMode).
 - `TesseraTheme(dynamicColor = false)` gives deterministic colors for previews and screenshot

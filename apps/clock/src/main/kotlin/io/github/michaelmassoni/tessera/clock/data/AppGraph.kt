@@ -51,7 +51,7 @@ class AppGraph(
 
     val stopwatch =
         StopwatchController(
-            store = JsonStore(File(storage, "stopwatch.json"), Stopwatch.serializer(), Stopwatch()),
+            store = JsonStore(File(storage, "stopwatch.json"), Stopwatch.serializer(), Stopwatch(), sync = false),
             time = time,
             onChanged = {
                 notifications.updateStopwatch(it, time.elapsedRealtime(), time.currentTimeMillis())
@@ -59,12 +59,13 @@ class AppGraph(
             },
         )
 
-    /** What is ringing now, if anything. */
+    /** What is ringing now, if anything. Not synced to disk: nothing should hold up an alarm going off. */
     val ringing =
         JsonStore<Ringing?>(
             File(storage, "ringing.json"),
             Ringing.serializer().nullable,
             null,
+            sync = false,
         )
 
     /** The bedtime reminder from the sleep calculator, if one is set. */

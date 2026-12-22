@@ -52,6 +52,24 @@ class BackupArchiveTest {
         assertEquals("<map/>", File(to.getValue("prefs"), "settings.xml").readText())
     }
 
+    @Test fun `files set aside are backed up and outlive a restore, temporary files don't travel`() {
+        val from = roots("g")
+        File(from.getValue("files"), "tasks.json").writeText("new")
+        File(from.getValue("files"), "tasks.json.unreadable-5").writeText("{cut")
+        File(from.getValue("files"), "tasks.json.tmp").writeText("half")
+        File(from.getValue("files"), "tasks.json.1.tmp").writeText("half")
+        val bytes = ByteArrayOutputStream().also { BackupArchive.write(it, manifest, from) }.toByteArray()
+        val to = roots("h")
+        File(to.getValue("files"), "tasks.json").writeText("old")
+        File(to.getValue("files"), "tasks.json.unreadable-9").writeText("{here")
+        BackupArchive.restore(ByteArrayInputStream(bytes), to, tmp.newFolder("staging-h"))
+        val restored = to.getValue("files").listFiles()!!.associate { it.name to it.readText() }
+        assertEquals(
+            mapOf("tasks.json" to "new", "tasks.json.unreadable-5" to "{cut", "tasks.json.unreadable-9" to "{here"),
+            restored,
+        )
+    }
+
     @Test fun `a refused or hostile backup changes nothing`() {
         val from = roots("c")
         File(from.getValue("files"), "x.json").writeText("x")

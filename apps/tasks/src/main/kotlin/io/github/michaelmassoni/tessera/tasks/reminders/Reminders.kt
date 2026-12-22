@@ -17,6 +17,9 @@ import io.github.michaelmassoni.tessera.tasks.R
 import io.github.michaelmassoni.tessera.tasks.engine.Task
 import io.github.michaelmassoni.tessera.tasks.engine.TaskOps
 import io.github.michaelmassoni.tessera.tasks.tasks
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import java.time.ZoneId
 import io.github.michaelmassoni.tessera.core.design.R as DesignR
 
@@ -53,7 +56,9 @@ object Reminders {
      * Sets the alarm for the next reminder still to come (or none), and notes every reminder that's
      * still to come as expected. Only expected reminders are ever shown: a time set in the past
      * (today's 9:00 entered at 10 pm) doesn't remind, but one missed while the phone was off does.
+     * Reads the tasks: call off the main thread. One at a time with [showDue], as both keep the list.
      */
+    @Synchronized
     fun schedule(context: Context) {
         val zone = ZoneId.systemDefault()
         val now = System.currentTimeMillis()
@@ -81,6 +86,7 @@ object Reminders {
     }
 
     /** Shows every expected reminder that's due (including ones missed while the phone was off), then sets the next. */
+    @Synchronized
     fun showDue(context: Context) {
         val zone = ZoneId.systemDefault()
         val now = System.currentTimeMillis()
@@ -186,6 +192,21 @@ object Reminders {
 /** The alarm, a reminder's Done and Snooze, and re-arming after a restart or time change. */
 class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(
+        context: Context,
+        intent: Intent,
+    ) {
+        // The tasks may still have to be read, which isn't for the main thread.
+        val pending = goAsync()
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                handle(context, intent)
+            } finally {
+                pending.finish()
+            }
+        }
+    }
+
+    private fun handle(
         context: Context,
         intent: Intent,
     ) {

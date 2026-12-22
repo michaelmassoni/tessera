@@ -1,20 +1,20 @@
 package io.github.michaelmassoni.tessera.notes.data
 
+import io.github.michaelmassoni.tessera.core.settings.DataFile
 import io.github.michaelmassoni.tessera.notes.engine.ChecklistItem
 import io.github.michaelmassoni.tessera.notes.engine.Note
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.io.IOException
 import java.util.UUID
 
 /**
- * All notes, kept in memory and stored one JSON file per note in [dir]. Writes go to a temporary
- * file that is then renamed over the old one, so a crash never leaves a half-written note.
+ * All notes, kept in memory and stored one JSON file per note in [dir] ([DataFile]: a crash never
+ * leaves a half-written note, and one that won't read is set aside rather than losing every note).
  * Call [load] once, off the main thread, before anything else. Thread-safe.
  */
 class NoteRepository(
@@ -32,23 +32,29 @@ class NoteRepository(
     private val _loaded = MutableStateFlow(false)
     val loaded: StateFlow<Boolean> = _loaded.asStateFlow()
 
+    /** Whether [notes] is every note there ever was here: false if one couldn't be read, now or earlier. */
+    @Volatile
+    var complete = false
+        private set
+
     @Synchronized
     fun load() {
         if (_loaded.value) return
         dir.mkdirs()
+        var allRead = true
         val loaded =
             dir
                 .listFiles { f -> f.name.endsWith(".json") }
                 .orEmpty()
                 .mapNotNull { file ->
                     try {
-                        json.decodeFromString(Note.serializer(), file.readText())
-                    } catch (_: SerializationException) {
-                        null // A corrupt file is skipped rather than losing every note.
+                        DataFile(file).read { json.decodeFromString(Note.serializer(), it) }
                     } catch (_: IOException) {
+                        allRead = false
                         null
                     }
                 }.associateBy { it.id }
+        complete = allRead && dir.list().orEmpty().none { DataFile.UNREADABLE in it }
         _notes.value = loaded
         _loaded.value = true
     }
@@ -120,14 +126,7 @@ class NoteRepository(
     }
 
     private fun write(note: Note) {
-        dir.mkdirs()
-        val target = File(dir, "${note.id}.json")
-        val temp = File(dir, "${note.id}.json.tmp")
-        temp.writeText(json.encodeToString(Note.serializer(), note))
-        if (!temp.renameTo(target)) {
-            temp.delete()
-            throw IOException("Couldn't save note ${note.id}")
-        }
+        DataFile(File(dir, "${note.id}.json")).write(json.encodeToString(Note.serializer(), note))
     }
 
     companion object {

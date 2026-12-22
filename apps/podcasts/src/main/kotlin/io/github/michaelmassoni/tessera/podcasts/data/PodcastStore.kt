@@ -1,5 +1,6 @@
 package io.github.michaelmassoni.tessera.podcasts.data
 
+import io.github.michaelmassoni.tessera.core.settings.DataFile
 import io.github.michaelmassoni.tessera.podcasts.engine.Episode
 import io.github.michaelmassoni.tessera.podcasts.engine.FeedContent
 import io.github.michaelmassoni.tessera.podcasts.engine.Library
@@ -11,14 +12,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.serialization.KSerializer
-import kotlinx.serialization.SerializationException
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import java.io.File
-import java.io.IOException
 
 /** A show being looked at that isn't in the library (from Search). Kept in memory only. */
 data class Preview(
@@ -35,17 +33,21 @@ data class Preview(
  * - Show notes (`files/notes/<show>.json`) are read when asked for.
  */
 class PodcastStore(
-    private val dir: File,
+    dir: File,
     private val scope: CoroutineScope,
 ) {
     private val json = Json { ignoreUnknownKeys = true }
-    private val writes = Any()
-    private val libraryFile = File(dir, "library.json")
+    private val changes = Any()
+    private val libraryFile = DataFile(File(dir, "library.json"))
     private val feedsDir = File(dir, "feeds")
     private val notesDir = File(dir, "notes")
 
-    private val _library = MutableStateFlow(read(libraryFile, Library.serializer()) ?: Library())
+    private val _library =
+        MutableStateFlow(libraryFile.readOrNull { json.decodeFromString(Library.serializer(), it) } ?: Library())
     val library: StateFlow<Library> = _library.asStateFlow()
+
+    /** What was last written. Touched only while holding [libraryFile]. */
+    private var written: Library? = null
 
     private val _episodes = MutableStateFlow<Map<String, List<Episode>>>(emptyMap())
     val episodes: StateFlow<Map<String, List<Episode>>> = _episodes.asStateFlow()
@@ -63,7 +65,7 @@ class PodcastStore(
         scope.launch(Dispatchers.IO) {
             val loaded =
                 _library.value.shows.associate { show ->
-                    show.id to (read(File(feedsDir, "${show.id}.json"), episodeList) ?: emptyList())
+                    show.id to feedFile(show.id).readOrNull { json.decodeFromString(episodeList, it) }.orEmpty()
                 }
             // Anything saved meanwhile (a refresh) is newer than the files just read.
             _episodes.update { saved -> loaded + saved }
@@ -73,18 +75,21 @@ class PodcastStore(
 
     /** Applies [change] to the library and saves it. Thread-safe; changes apply in the order made. */
     fun update(change: (Library) -> Library) {
-        var updated: Library
-        synchronized(writes) {
-            updated = change(_library.value)
+        synchronized(changes) {
+            val updated = change(_library.value)
             if (updated == _library.value) return
             _library.value = updated
         }
-        scope.launch(Dispatchers.IO) {
-            synchronized(writes) {
-                // A later change may have been written already: write only the latest.
-                if (_library.value != updated) return@synchronized
-                write(libraryFile, json.encodeToString(Library.serializer(), updated))
-            }
+        scope.launch(Dispatchers.IO) { saveLibrary() }
+    }
+
+    /** Writes the latest library, unless a save asked for earlier already did. Changes don't wait for it. */
+    private fun saveLibrary() {
+        synchronized(libraryFile) {
+            val latest = _library.value
+            if (latest === written) return
+            // If it fails, the next change writes everything again.
+            if (libraryFile.tryWrite(json.encodeToString(Library.serializer(), latest))) written = latest
         }
     }
 
@@ -106,51 +111,26 @@ class PodcastStore(
         content: FeedContent,
     ) {
         _episodes.update { it + (showId to content.episodes) }
-        feedsDir.mkdirs()
-        notesDir.mkdirs()
-        write(File(feedsDir, "$showId.json"), json.encodeToString(episodeList, content.episodes))
-        write(File(notesDir, "$showId.json"), json.encodeToString(notesMap, content.notes))
+        // Not synced to disk: every show is written at each refresh, and the next one fetches them again.
+        val _ = feedFile(showId).tryWrite(json.encodeToString(episodeList, content.episodes), sync = false)
+        val _ = notesFile(showId).tryWrite(json.encodeToString(notesMap, content.notes), sync = false)
     }
+
+    private fun feedFile(showId: String) = DataFile(File(feedsDir, "$showId.json"))
+
+    private fun notesFile(showId: String) = DataFile(File(notesDir, "$showId.json"))
 
     /** A show's notes by episode id. Blocking. */
     fun notes(showId: String): Map<String, String> =
-        _previews.value[showId]?.content?.notes ?: read(File(notesDir, "$showId.json"), notesMap) ?: emptyMap()
+        _previews.value[showId]?.content?.notes ?: notesFile(showId).readOrNull { json.decodeFromString(notesMap, it) }.orEmpty()
 
     fun forgetFeed(showId: String) {
         _episodes.update { it - showId }
-        File(feedsDir, "$showId.json").delete()
-        File(notesDir, "$showId.json").delete()
+        feedFile(showId).delete()
+        notesFile(showId).delete()
     }
 
     fun putPreview(preview: Preview) = _previews.update { it + (preview.show.id to preview) }
 
     fun dropPreview(showId: String) = _previews.update { it - showId }
-
-    private fun <T> read(
-        file: File,
-        serializer: KSerializer<T>,
-    ): T? =
-        try {
-            if (file.exists()) json.decodeFromString(serializer, file.readText()) else null
-        } catch (_: IOException) {
-            null
-        } catch (_: SerializationException) {
-            null
-        } catch (_: IllegalArgumentException) {
-            null
-        }
-
-    private fun write(
-        file: File,
-        text: String,
-    ) {
-        try {
-            file.parentFile?.mkdirs()
-            val temp = File(file.path + ".tmp")
-            temp.writeText(text)
-            temp.renameTo(file)
-        } catch (_: IOException) {
-            // The next change writes everything again.
-        }
-    }
 }
