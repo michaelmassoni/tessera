@@ -1,0 +1,42 @@
+name: Dependencies
+
+# Tells GitHub which libraries the apps ship, so Dependabot can warn about a vulnerable one
+# (docs/decisions.md, 2026-12-22): GitHub can't work them out from Gradle's files by itself.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "gradle/**"
+      - "build-logic/**"
+      - "**/build.gradle.kts"
+      - settings.gradle.kts
+      - .github/workflows/dependencies.yml
+  workflow_dispatch:
+
+concurrency:
+  group: dependencies
+  cancel-in-progress: true
+
+jobs:
+  submit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # On its own, so that nothing else runs with write access.
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/dependency-submission@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          dependency-graph: generate-and-submit
+          additional-arguments: --no-configuration-cache
+          cache-read-only: true
+        env:
+          # What ends up in the APKs, not the build and test tools.
+          DEPENDENCY_GRAPH_INCLUDE_CONFIGURATIONS: releaseRuntimeClasspath
