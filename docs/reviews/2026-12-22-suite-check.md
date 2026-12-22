@@ -35,7 +35,7 @@ before fixing it.
   see, so an SD card that's out loses its trash. Forget only when the volume is mounted; bring back
   items found in `.Trash-tessera` but not in the index; don't treat an unreadable index as empty; cope
   with names too long for the `<uuid>-` prefix.
-- [ ] **W1.4 DAV sync.** `core:dav`, Calendar, Contacts and Tasks.
+- [x] **W1.4 DAV sync** (#250; Calendar, Contacts and Tasks 1.0.2). `core:dav`, Calendar, Contacts and Tasks.
   - `ICal.fold` can split a surrogate pair: an emoji there reaches the server as `??`. *Confirmed.*
   - `ICal.unfold` is quadratic: 10 s for a 2 MB photo on a desktop. *Confirmed.* `VCard.kt` and
     `Ics.kt` have the same loop.
@@ -50,10 +50,10 @@ before fixing it.
   edit can be lost. `saveQueue` has the same race, encodes the whole queue on the main thread every
   10 s, and its last save is cancelled in `onDestroy`: save the position apart from the queue.
   `LikeStore.set` reads and writes outside its lock. Set an unreadable file aside.
-- [ ] **W1.6 Messages: failed sends.** A failure only shows a toast. Post a notification that opens the
+- [x] **W1.6 Messages: failed sends** (#252, Messages 1.5.3). A failure only shows a toast. Post a notification that opens the
   conversation (scheduled messages above all), and let a failed MMS be sent again. A picture that
   can't be read is dropped silently: say so.
-- [ ] **W1.8 Choose what to back up** (the maintainer's request, 2026-12-22; after W1.2). Before the suite
+- [x] **W1.8 Choose what to back up** (#251; the maintainer's request, 2026-12-22). Before the suite
   backup starts, list every Tessera app found, each with a switch, all on by default, so it's clear that
   all were detected and any can be left out. List an app that can't be backed up with the reason.
   Afterwards, name what was saved and what failed.
@@ -62,7 +62,7 @@ before fixing it.
   recording. Keep them, and match them to the recording itself.
 - [ ] **W1.10 Contacts groups.** With separate group vCards, a group with a member this phone doesn't have is
   sent back without them. Found while doing W1.4.
-- [ ] **W1.7 Bump the other apps** for W1.2 and W1.8 (`scripts/release.sh bump`), once those merge.
+- [x] **W1.7 Bump the other apps** for W1.2 and W1.8 (Recorder's note goes with W1.9).
 
 ## Wave 2: shared foundations and the build
 
@@ -96,6 +96,8 @@ Each starts with its app's spec. The order is a suggestion.
 - [ ] **W3.3 Podcasts:** carry on an interrupted download instead of starting again.
 - [ ] **W3.4 Calendar:** answer invitations, and see who's invited.
 - [ ] **W3.5 Notes:** sync with your own server.
+- [ ] **W3.6 Files:** with an SD card out, Trash says it's empty: say that items on the card come back with it.
+  Found while testing 1.0.2 with an ejected card, which works.
 
 ## Then: new apps
 
