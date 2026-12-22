@@ -4,6 +4,24 @@ Newest first. Each entry records the date, the decision, the reason and its stat
 entries wait for the maintainer's sign-off. Agreed changes to the founding decisions are recorded
 here.
 
+## 2026-12-22: Automatic backups: an optional password, and one app that runs them (Accepted)
+
+- **Password:** automatic backups land in a folder that's often copied elsewhere, so this settles what the
+  2026-11-29 entry on Authenticator's keys left open. The maintainer chose an optional password that
+  encrypts them. Without one they still run, but leave Authenticator out and say so. Manual backups stay
+  as they are, unencrypted.
+- **One app runs them:** Tessera has no central app, so it's the one they were turned on in, and the others
+  show that.
+- **Format:** our own small one (docs/backup.md, Encrypted backups) built from Android's own PBKDF2 and
+  AES-GCM. A zip's own encryption is either broken or needs a library, and so do age and Argon2.
+
+## 2026-12-22: Every app gets RECEIVE_BOOT_COMPLETED and POST_NOTIFICATIONS (Proposed)
+
+Automatic backups can be turned on in any app, so `core:settings` declares both for all of them, also for
+those that had neither, such as Calculator. The first is granted at install and keeps the schedule after a
+restart. The second is asked for only when automatic backups are turned on, and is only used to say that a
+backup failed. The alternative is to offer automatic backups only in apps that already have both.
+
 ## 2026-12-22: Calendar can show contacts' birthdays, and may read contacts for it (Accepted)
 
 The maintainer added a birthday to a contact and expected it in Calendar. Google Calendar makes those events
@@ -564,6 +582,7 @@ imports from it. They picked the name Feeds and "sync plus local".
   from `core:dav`.
 - **Podcasts** (a separate app, built alongside) has its own feed parser for now; one shared
   `core:feed` module can follow once both are merged.
+
 ## 2026-11-25: Podcasts app (Accepted)
 
 The maintainer asked for a podcast app to join the suite, kept simple in the manner of Apple
@@ -849,6 +868,7 @@ SMS app. It reads every conversation, sends SMS, and keeps a private log of what
 
 **Next:** MMS receiving (PDU parsing, download through `SmsManager.downloadMultimediaMessage`)
 before offering the default role.
+
 ## 2026-11-19: Phone is opt-in for in-call handling (Accepted)
 
 **Decision:** Phone works fully as an ordinary app: recents, favourites, contacts and the keypad,

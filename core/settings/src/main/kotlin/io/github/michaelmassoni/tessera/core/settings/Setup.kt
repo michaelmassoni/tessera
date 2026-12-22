@@ -459,13 +459,35 @@ private fun RestorePage(onDone: () -> Unit) {
     var pending by remember { mutableStateOf<PendingRestore?>(null) }
     var working by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    // An encrypted backup waiting for its password, and whether the last one was wrong.
+    var locked by remember { mutableStateOf<Pair<Uri, Boolean>?>(null) }
+
+    fun inspect(
+        uri: Uri,
+        password: String?,
+    ) {
+        working = true
+        scope.launch {
+            val result = runCatching { flows.inspect(uri, password) }
+            working = false
+            pending = result.getOrNull()
+            val problem = result.exceptionOrNull()
+            locked =
+                when (problem) {
+                    is PasswordNeededException -> uri to false
+                    is WrongPasswordException -> uri to true
+                    else -> null
+                }
+            error = problem?.takeIf { locked == null }?.let(flows::message)
+        }
+    }
     val open =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-            uri ?: return@rememberLauncherForActivityResult
-            scope.launch {
-                runCatching { flows.inspect(uri) }.onSuccess { pending = it }.onFailure { error = flows.message(it) }
-            }
+            if (uri != null) inspect(uri, null)
         }
+    locked?.let { (uri, wrong) ->
+        if (!working) BackupPasswordDialog(wrong, onOpen = { inspect(uri, it) }, onDismiss = { locked = null })
+    }
     SetupPage(
         image = { SetupIcon(io.github.michaelmassoni.tessera.core.design.R.drawable.ic_history) },
         title = stringResource(R.string.setup_restore_title),
@@ -483,7 +505,7 @@ private fun RestorePage(onDone: () -> Unit) {
             scope.launch {
                 when (p) {
                     is PendingRestore.One -> {
-                        runCatching { flows.restore(p.uri) }
+                        runCatching { flows.restore(p) }
                             .onSuccess {
                                 Setup.markDone(context)
                                 AppBackup.relaunch(context)
@@ -494,9 +516,14 @@ private fun RestorePage(onDone: () -> Unit) {
                     }
 
                     is PendingRestore.All -> {
-                        val (_, self) = flows.restoreAll(p.uri)
-                        Setup.markDone(context)
-                        if (self) AppBackup.relaunch(context) else onDone()
+                        runCatching { flows.restoreAll(p) }
+                            .onSuccess { (_, self) ->
+                                Setup.markDone(context)
+                                if (self) AppBackup.relaunch(context) else onDone()
+                            }.onFailure {
+                                working = false
+                                error = flows.message(it)
+                            }
                     }
                 }
             }

@@ -7,7 +7,7 @@ Package `io.github.michaelmassoni.tessera.calculator`. Status: v0.1, first imple
 A calculator that feels first-party next to the Pixel calculator. It should be quick to use
 with one thumb, give **exact decimal results** (0.1 + 0.2 = 0.3, never 0.30000000000000004),
 show a live preview of the result while you type, and keep a history. It needs no permissions
-and no network access.
+of its own (automatic backups bring two, docs/backup.md) and no network access.
 
 ## Features
 

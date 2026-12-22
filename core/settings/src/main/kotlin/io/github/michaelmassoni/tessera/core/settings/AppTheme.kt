@@ -77,6 +77,7 @@ fun ComponentActivity.setTesseraContent(content: @Composable () -> Unit) {
         thread(name = "tessera-settings-pull") {
             val version = runCatching { app.packageManager.getPackageInfo(app.packageName, 0).longVersionCode }.getOrDefault(-1L)
             if (settings.needsPull(version)) settings.pullFromPeers(version)
+            AutoBackup.get(app).ensureScheduled()
         }
         ProcessLifecycleOwner.get().lifecycle.addObserver(
             LifecycleEventObserver { _, event ->

@@ -55,6 +55,51 @@ A zip (`BackupArchive`, unit tested): a `manifest` first (properties: app packag
 versionCode, creation time, format 1), then the files under their root names. A suite backup is
 a zip of app backups (`apps/<package>.zip`) after its own manifest (app "suite").
 
+## Automatic backups
+
+Settings → Backup → **Automatic backups**, in every app: all the Tessera apps on this phone, on a
+schedule, to a folder the person picks (a tree from the Storage Access Framework).
+
+- **One app runs them:** the one they were turned on in, as Tessera has no central app. The others ask
+  it through the settings provider (`call("auto_backup")`) and show "On in Notes", with a link to its
+  settings, instead of a switch. Uninstalling that app stops the backups; the page says so.
+- **How often:** every day, week (the default) or month. A job (`JobScheduler`, no new library) looks
+  twice a day whether one is due, not on a low battery. So a backup that failed is tried again within
+  a day. **Back up now** makes one at once.
+- **Files:** "Tessera automatic 2026-12-22 0315.zip", the same suite backup as Back up all makes, so
+  Restore all restores it. The newest 5 are kept. Only files this app made are ever deleted, by their
+  own address, never by name. After choosing another folder, what's in the old one stays.
+- **Password (optional):** with one, backups are encrypted (below) and end in `.tessera`. Without one
+  they still run but leave Authenticator out, since anyone with the file could read its keys; the page
+  says so. The password isn't kept: the key made from it is, sealed with a Keystore key. If that no
+  longer opens, nothing is written until a password is set again; it never falls back to a file anyone
+  can read. A lost password can't be recovered, which the dialog says.
+- **An app that fails** is named, and the backup counts as incomplete: it's kept, but it never pushes
+  out a complete one, and the next run tries again. Apps that can't be reached at all (signed
+  differently, too old) are listed under Last backup and don't count as failures.
+- **Problems** show on the page and in a notification: at once when only the person can fix it (the
+  folder is gone, the password has to be set again, nothing could go in), otherwise from the second
+  failure in a row. One notification per problem, until a backup works. A run that Android stopped or
+  killed counts as a failure, and its half-written file is deleted by the next run.
+- **State** is in `no_backup/`: the folder's permission and the sealed key only work on this phone, so
+  after moving to a new one, automatic backups are turned on again there.
+- **Permissions**, now in every app: `RECEIVE_BOOT_COMPLETED`, so the schedule survives a restart, and
+  `POST_NOTIFICATIONS`, asked for only when automatic backups are turned on.
+
+## Encrypted backups
+
+`EncryptedBackup`, unit tested; only standard algorithms, from Android's own `javax.crypto`:
+
+- Header (60 bytes): `TESSERA1`, the iterations (4 bytes), a 16-byte salt for the password, and 32
+  random bytes for this file.
+- The password becomes a key with PBKDF2-HMAC-SHA256 (600,000 iterations); HMAC-SHA256 of the header
+  with that key is the key for this one file.
+- The backup in chunks of 64 KB, each sealed with AES-256-GCM. The nonce is the chunk's number (8
+  bytes) and whether it's the last (4 bytes), and the header is authenticated with every chunk. A
+  chunk that was changed, moved, left out or cut off is refused, and nothing is read from it.
+
+Restoring asks for the password, both in Settings and in first-run setup.
+
 ## Restoring safely
 
 - The manifest is checked first: another app's backup, or one from a newer version of this app
