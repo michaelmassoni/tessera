@@ -2,8 +2,8 @@
 # Latest stable only; any exception needs a comment here and an entry in docs/decisions.md.
 [versions]
 commons-compress = "1.28.0"
-libphonenumber = "9.0.44"
-phonenumber-geocoder = "3.44"
+libphonenumber = "9.0.46"
+phonenumber-geocoder = "3.46"
 # Android SDK levels, read by the convention plugins in build-logic/.
 sdk-compile = "37"
 # compileSdk 37.1: Compose 1.13 (BOM 2026.11.01) needs it. targetSdk stays 37.
