@@ -183,11 +183,13 @@ class SpeechService : Service() {
                             delay(TICK_MS)
                         }
                     }
-                val transcript = job.run(recording.uri, recording.durationMs)
+                // Before it starts: a trim meanwhile makes it other audio, which this isn't the transcript of.
+                val key = recordings.audioKey(recording.uri)
+                val transcript = if (key == null) null else job.run(recording.uri, recording.durationMs)
                 ticker.cancel()
                 transcriber = null
-                if (transcript != null) {
-                    recordings.saveTranscript(id, transcript)
+                if (key != null && transcript != null) {
+                    recordings.saveTranscript(recording, key, transcript)
                     _finished.tryEmit(id)
                 }
                 // Done, cancelled or failed: either way it leaves the queue (trying again would fail again).

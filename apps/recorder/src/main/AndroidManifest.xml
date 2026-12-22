@@ -24,10 +24,11 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Tessera">
 
-        <!-- Left out of Tessera backups: the speech model, 57 MB that can be downloaded again. -->
+        <!-- Left out of Tessera backups: the speech model, 57 MB that can be downloaded again, and the
+             waveforms, kept by ids that mean nothing on another phone. -->
         <meta-data
             android:name="io.github.michaelmassoni.tessera.BACKUP_EXCLUDE"
-            android:value="files/models/" />
+            android:value="files/models/,files/waveforms/" />
 
         <!-- Launched through the aliases below, the notification, the tile and the shortcut. -->
         <activity

@@ -7,6 +7,7 @@ import io.github.michaelmassoni.tessera.core.settings.AppBackup
 import io.github.michaelmassoni.tessera.recorder.data.SpeechModel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.ByteArrayInputStream
@@ -32,5 +33,22 @@ class BackupTest {
         AppBackup(context).restore(ByteArrayInputStream(backup))
         assertEquals("then", settings.readText())
         assertEquals("model", model.readText())
+    }
+
+    @Test fun `backups hold the transcripts, not the waveforms, and a restore is dated`() {
+        val transcript = File(context.filesDir, "transcripts/3-abc.tsv").apply { parentFile?.mkdirs() }
+        transcript.writeText("words")
+        val wave = File(context.filesDir, "waveforms/1.bin").apply { parentFile?.mkdirs() }
+        wave.writeText("then")
+        val backup = ByteArrayOutputStream().also(AppBackup(context)::write).toByteArray()
+
+        transcript.delete()
+        wave.writeText("now")
+        // Left from an earlier restore: the date must be the latest one's.
+        File(context.noBackupFilesDir, "tessera-restored").apply { createNewFile() }.setLastModified(1_000)
+        AppBackup(context).restore(ByteArrayInputStream(backup))
+        assertEquals("words", transcript.readText())
+        assertEquals("now", wave.readText())
+        assertTrue(checkNotNull(AppBackup.restoredAt(context)) >= transcript.lastModified())
     }
 }

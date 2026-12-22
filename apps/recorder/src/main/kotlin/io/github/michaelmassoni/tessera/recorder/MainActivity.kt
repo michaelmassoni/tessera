@@ -62,7 +62,7 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             recordings.changes().conflate().collect {
                 list = withContext(Dispatchers.IO) { recordings.list() }
-                transcripts = withContext(Dispatchers.IO) { recordings.transcripts() }
+                transcripts = withContext(Dispatchers.IO) { recordings.transcripts(list) }
                 loaded = true
             }
         }
@@ -76,7 +76,7 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             canTranscribe = withContext(Dispatchers.IO) { Whisper.available }
             SpeechService.finished.collect {
-                transcripts = withContext(Dispatchers.IO) { recordings.transcripts() }
+                transcripts = withContext(Dispatchers.IO) { recordings.transcripts(list) }
             }
         }
         lifecycleScope.launch {
@@ -230,7 +230,9 @@ class MainActivity : ComponentActivity() {
                 val copyTitle = if (asCopy) getString(R.string.trimmed_title, recording.title) else null
                 val written = withContext(Dispatchers.IO) { recordings.trim(recording, startMs, endMs, copyTitle) }
                 waves.remove(recording.id)
-                transcripts = withContext(Dispatchers.IO) { recordings.transcripts() }
+                // Read again: the audio has changed, or there's a new recording.
+                list = withContext(Dispatchers.IO) { recordings.list() }
+                transcripts = withContext(Dispatchers.IO) { recordings.transcripts(list) }
                 done(written != null)
                 val message =
                     when {

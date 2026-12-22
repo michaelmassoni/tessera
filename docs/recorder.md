@@ -29,12 +29,13 @@ needs no storage permission to create, rename and delete its own recordings.
 - Delete moves a recording to the system trash (`IS_TRASHED`, 30 days) with Undo.
 - Recordings made before a reinstall belong to the old install as far as Android is concerned;
   v0.1 doesn't list them (they're still in the folder, playable from Files).
-- Tessera backups don't include recordings (they're ordinary files in a shared folder already),
-  only settings.
+- Tessera backups don't include recordings (they're ordinary files in a shared folder already), only
+  the settings and the transcripts (below).
 
-The waveform of each recording is kept beside it in the app's own storage (`waves/<id>.bin`, one
+The waveform of each recording is kept beside it in the app's own storage (`waveforms/<id>.bin`, one
 byte per 50 ms, about 70 KB an hour), so the player draws it without decoding the audio. A
-recording without one (deleted app data) shows a plain progress bar.
+recording without one (deleted app data) shows a plain progress bar. Backups leave waveforms out: the id
+is MediaStore's, which means nothing on another phone.
 
 ## Screens
 
@@ -164,11 +165,27 @@ download is Recorder's only network use.
 
 ### Where transcripts live
 
-Beside the waveform, in the app's own storage: `transcripts/<id>.tsv`, one segment a line: start ms,
-end ms and the text, tab-separated (`Transcript`). Like waveforms, they're not in Tessera backups.
+In the app's own storage, one segment a line: start ms, end ms and the text, tab-separated
+(`Transcript`). They're in Tessera backups, as making them again takes long.
+
+A transcript is filed under what identifies its audio: `transcripts/<size>-<SHA-256>.tsv`
+(`AudioKey`, `TranscriptStore`). So it shows only on that very audio, whatever the file is called and
+on any phone, and one whose recording isn't there is kept until it appears. Only a recording exactly
+as big as a transcript's is read to compare, once: an index in `no_backup/` remembers each
+recording's key for as long as its size and date stay the same.
+
+- **Other phones and reinstalls:** Android shows Recorder only the recordings this install made
+  (above). A transcript restored on another phone, or after a reinstall, is therefore kept but has no
+  recording to show on, even when the file has been copied over.
+- **Up to 1.0.1** transcripts and waveforms were filed by MediaStore's id, and both were in backups. Those
+  on the phone at the update are moved over. A transcript in an old backup could be about any phone's
+  recording with that id, so it's shown only if the waveform that came with it is identical to the one
+  this phone kept for that recording (and isn't near-silent or under 3 seconds). Otherwise it's kept,
+  not shown, and the recording can be transcribed again.
+- Nothing cleans up transcripts whose recording is gone: it can't be told apart from one still to be copied.
+
 Trim cuts and shifts the transcript with the audio (`Transcript.trim`); a segment that straddles a
-cut is kept, clipped to it. A recording that's trashed keeps its transcript until it's deleted for
-good.
+cut is kept, clipped to it. A recording that's trashed keeps its transcript.
 
 ### In the player
 
