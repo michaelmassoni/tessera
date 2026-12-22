@@ -207,3 +207,22 @@ private fun CodePreview() {
         )
     PreviewTheme { MessagesApp(state, OpenThread(4, listOf("Telstra"), messages, loaded = true), NoActions) }
 }
+
+@Preview(widthDp = 411, heightDp = 600)
+@Composable
+private fun NotSentPreview() {
+    val messages =
+        listOf(
+            Message("s1", "Are you home?", T - 600_000, outgoing = true),
+            Message("m2", "Here's the picture", T - 500_000, outgoing = true, failed = true, hasMedia = true),
+            Message("s3", "Did you get it?", T - 60_000, outgoing = true, failed = true),
+        )
+    val scheduled = ScheduledMessage(1, listOf("+61 412 345 678"), "Happy birthday!", T - 30_000, failed = true)
+    PreviewTheme {
+        MessagesApp(
+            state,
+            OpenThread(1, listOf("+61 412 345 678"), messages, loaded = true, scheduled = listOf(scheduled)),
+            NoActions,
+        )
+    }
+}

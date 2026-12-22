@@ -65,7 +65,6 @@
     <string name="video">Video</string>
     <string name="audio">Audio</string>
     <string name="cant_open">No app can open this</string>
-    <string name="not_sent">Not sent</string>
     <string name="sending">Sending…</string>
     <string name="text_message">Text message</string>
     <string name="mms_message">MMS message</string>
@@ -86,6 +85,17 @@
     <string name="cancel">Cancel</string>
     <string name="schedule_in_past">Pick a time in the future</string>
     <string name="send_failed">Message not sent</string>
+    <!-- Messages that couldn't be sent (docs/messages.md, Failed messages). -->
+    <string name="channel_not_sent">Messages not sent</string>
+    <!-- Notification text: "To Sam Lee: See you at seven". -->
+    <string name="not_sent_to">To %1$s: %2$s</string>
+    <string name="scheduled_not_sent">Not sent · Scheduled for %1$s</string>
+    <!-- Toasts show two lines at most. -->
+    <plurals name="pictures_unreadable">
+        <item quantity="one">Not sent: %d picture couldn’t be opened and was removed</item>
+        <item quantity="other">Not sent: %d pictures couldn’t be opened and were removed</item>
+    </plurals>
+    <string name="retry_unreadable">Not sent: a picture in this message can’t be opened</string>
     <string name="new_message">New message</string>
     <string name="to">To: name or number</string>
     <string name="next">Next</string>
