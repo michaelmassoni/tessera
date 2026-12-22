@@ -52,6 +52,21 @@
     <string name="restore_this_summary">Replace this app\'s data with a backup</string>
     <string name="backup_all">Back up all Tessera apps</string>
     <string name="backup_all_summary">One file with the data of every Tessera app on this phone</string>
+    <string name="backup_choose_title">Apps to back up</string>
+    <plurals name="backup_choose_found">
+        <item quantity="one">%d Tessera app found on this phone. Turn off what you don\'t want in the file.</item>
+        <item quantity="other">%d Tessera apps found on this phone. Turn off what you don\'t want in the file.</item>
+    </plurals>
+    <string name="backup_choose_own">This app</string>
+    <string name="backup_choose_unencrypted">Your accounts\' keys are stored unencrypted in the file</string>
+    <string name="backup_choose_unavailable">Can\'t be backed up from here</string>
+    <string name="backup_choose_other_signature">Installed from a different source than this app. Back it up in its own settings.</string>
+    <string name="backup_choose_too_old">Too old. Update it first.</string>
+    <plurals name="backup_choose_action">
+        <item quantity="one">Back up %d app</item>
+        <item quantity="other">Back up %d apps</item>
+    </plurals>
+    <string name="backup_choose_none">No apps chosen</string>
     <string name="restore_all">Restore all Tessera apps</string>
     <string name="restore_all_summary">From a file made by Back up all Tessera apps</string>
     <string name="backup_working">Working…</string>
@@ -61,10 +76,9 @@
         <item quantity="other">Backed up %d Tessera apps</item>
     </plurals>
     <string name="backup_incomplete_title">Some apps weren\'t backed up</string>
-    <plurals name="backup_incomplete_text">
-        <item quantity="one">Backed up %1$d Tessera app, but not: %2$s. Update what\'s missing, then back up again.</item>
-        <item quantity="other">Backed up %1$d Tessera apps, but not: %2$s. Update what\'s missing, then back up again.</item>
-    </plurals>
+    <string name="backup_result_saved">Backed up: %1$s</string>
+    <string name="backup_result_failed">Couldn\'t back up: %1$s</string>
+    <string name="backup_result_left_out">Left out: %1$s</string>
     <string name="backup_incomplete_ok">OK</string>
     <string name="backup_failed">Couldn\'t write the backup</string>
     <string name="restore_title">Restore %1$s?</string>

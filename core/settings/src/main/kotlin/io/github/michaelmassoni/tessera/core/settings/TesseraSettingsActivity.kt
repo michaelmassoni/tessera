@@ -49,7 +49,11 @@ abstract class TesseraSettingsActivity : ComponentActivity() {
 
     private val backups by lazy { BackupFlows(this) }
     private var pendingRestore by mutableStateOf<PendingRestore?>(null)
-    private var incomplete by mutableStateOf<List<AppResult>?>(null)
+    private var backupResults by mutableStateOf<List<AppResult>?>(null)
+
+    /** The apps "Back up all Tessera apps" found, and those turned off for this backup. */
+    private var backupApps by mutableStateOf<List<BackupCandidate>?>(null)
+    private var backupOff by mutableStateOf(emptySet<String>())
     private var working by mutableStateOf(false)
     private val messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
 
@@ -74,15 +78,11 @@ abstract class TesseraSettingsActivity : ComponentActivity() {
         registerForActivityResult(ActivityResultContracts.CreateDocument(ZIP)) { uri ->
             uri ?: return@registerForActivityResult
             busy {
-                val results = backups.backUpAll(uri)
+                val results = backups.backUpAll(uri, backupOff)
                 if (results == null) {
                     messages.emit(getString(R.string.backup_failed))
                 } else {
-                    if (results.any { it.outcome == AppResult.Outcome.Failed }) {
-                        incomplete = results
-                    } else {
-                        messages.emit(resources.getQuantityString(R.plurals.backup_all_done, results.size, results.size))
-                    }
+                    backupResults = results
                 }
             }
         }
@@ -131,6 +131,8 @@ abstract class TesseraSettingsActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Kept while the file picker is open: an app turned off must not slip back in.
+        savedInstanceState?.getStringArray(BACKUP_OFF)?.let { backupOff = it.toSet() }
         val settings = TesseraSettings.get(this)
         val about = AboutInfo(versionName = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty())
         val start = intent.getStringExtra(SettingsCategory.EXTRA)
@@ -146,8 +148,20 @@ abstract class TesseraSettingsActivity : ComponentActivity() {
                         null
                 })
             }
-            incomplete?.let { results -> IncompleteBackupDialog(results) { incomplete = null } }
+            backupResults?.let { results -> BackupResultDialog(results) { backupResults = null } }
             if (working) WorkingDialog()
+            // On every return, too: an app may have been updated or installed meanwhile.
+            LifecycleResumeEffect(category) {
+                val search =
+                    if (category ==
+                        SettingsCategory.BACKUP_APPS
+                    ) {
+                        lifecycleScope.launch { backupApps = backups.candidates() }
+                    } else {
+                        null
+                    }
+                onPauseOrDispose { search?.cancel() }
+            }
             val actions = remember { Actions(settings) }
             SettingsScreen(
                 shared = shared,
@@ -156,15 +170,36 @@ abstract class TesseraSettingsActivity : ComponentActivity() {
                 about = about,
                 actions = actions,
                 category = category,
-                onOpen = { category = it },
-                // Opened on one category from elsewhere: back returns there.
-                onClose = { if (start != null) finish() else category = null },
+                onOpen = {
+                    if (it == SettingsCategory.BACKUP_APPS) {
+                        // Every backup starts with all the apps on.
+                        backupApps = null
+                        backupOff = emptySet()
+                    }
+                    category = it
+                },
+                onClose = {
+                    when {
+                        category == SettingsCategory.BACKUP_APPS -> category = SettingsCategory.BACKUP
+
+                        // Opened on one category from elsewhere: back returns there.
+                        start != null -> finish()
+
+                        else -> category = null
+                    }
+                },
                 onBack = ::finish,
                 snackbar = snackbar,
                 categories = categories(),
                 importExport = importExport,
+                backupChoice = backupApps?.let { BackupChoice.of(it, backupOff) },
             )
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putStringArray(BACKUP_OFF, backupOff.toTypedArray())
     }
 
     private inner class Actions(
@@ -183,6 +218,13 @@ abstract class TesseraSettingsActivity : ComponentActivity() {
 
         override fun restore() = openBackup.launch(arrayOf(ZIP, "application/octet-stream"))
 
+        override fun setBackedUp(
+            packageName: String,
+            on: Boolean,
+        ) {
+            backupOff = if (on) backupOff - packageName else backupOff + packageName
+        }
+
         override fun backUpAll() = createSuiteBackup.launch(backups.fileName(all = true))
 
         override fun restoreAll() = openBackup.launch(arrayOf(ZIP, "application/octet-stream"))
@@ -199,5 +241,6 @@ abstract class TesseraSettingsActivity : ComponentActivity() {
     private companion object {
         const val SOURCE_URL = "https://github.com/michaelmassoni/tessera"
         const val ZIP = "application/zip"
+        const val BACKUP_OFF = "backup_off"
     }
 }
