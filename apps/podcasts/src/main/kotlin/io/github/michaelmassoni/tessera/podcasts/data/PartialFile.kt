@@ -19,6 +19,7 @@ data class PartialInfo(
 /**
  * The unfinished download of [target]: its bytes so far in `<target>.part`, and what they are in
  * `<target>.part.json`. Bytes without a readable description can't be carried on.
+ * Not a `DataFile`, as nothing here is anyone's data: whatever is lost is downloaded again.
  */
 class PartialFile(
     private val target: File,
