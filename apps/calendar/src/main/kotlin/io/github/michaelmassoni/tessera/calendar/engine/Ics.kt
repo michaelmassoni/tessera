@@ -1,5 +1,6 @@
 package io.github.michaelmassoni.tessera.calendar.engine
 
+import io.github.michaelmassoni.tessera.core.dav.ICal
 import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -25,7 +26,7 @@ object Ics {
         var alarms = mutableListOf<Int>()
         var inAlarm = false
         var alarmTrigger: Int? = null
-        for (line in unfold(text)) {
+        for (line in ICal.unfold(text)) {
             val colon = colonIndex(line)
             if (colon < 0) continue
             val head = line.substring(0, colon)
@@ -171,20 +172,6 @@ object Ics {
             }
         }
         return sb.toString()
-    }
-
-    private fun unfold(text: String): List<String> {
-        val out = mutableListOf<String>()
-        for (raw in text.replace("\r\n", "\n").split('\n')) {
-            if ((raw.startsWith(" ") || raw.startsWith("\t")) &&
-                out.isNotEmpty()
-            ) {
-                out[out.lastIndex] = out.last() + raw.substring(1)
-            } else {
-                out += raw
-            }
-        }
-        return out
     }
 
     private fun colonIndex(line: String): Int {

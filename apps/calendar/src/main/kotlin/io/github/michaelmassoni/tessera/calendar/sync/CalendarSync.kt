@@ -1,11 +1,13 @@
 package io.github.michaelmassoni.tessera.calendar.sync
 
 import android.accounts.Account
+import android.content.ContentProviderOperation
 import android.content.ContentResolver
 import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
 import android.database.Cursor
+import android.provider.CalendarContract
 import android.provider.CalendarContract.Attendees
 import android.provider.CalendarContract.Calendars
 import android.provider.CalendarContract.Events
@@ -19,6 +21,10 @@ import io.github.michaelmassoni.tessera.core.dav.DavClient
 import io.github.michaelmassoni.tessera.core.dav.DavKind
 import io.github.michaelmassoni.tessera.core.dav.SyncException
 import io.github.michaelmassoni.tessera.core.dav.SyncProblem
+import io.github.michaelmassoni.tessera.core.dav.SyncProblems
+import io.github.michaelmassoni.tessera.core.dav.isDeleted
+import io.github.michaelmassoni.tessera.core.dav.isSuccess
+import io.github.michaelmassoni.tessera.core.dav.stopsSync
 import java.net.URI
 import java.net.URLEncoder
 import java.time.Instant
@@ -29,7 +35,8 @@ import android.icu.util.TimeZone as IcuTimeZone
 /**
  * Syncs the account's calendars with the server: local changes go up first (new, changed and
  * deleted events, and calendar colours), then the server's changes come down. On a conflict (the
- * server's copy changed since this phone last saw it) the server's version wins.
+ * server's copy changed since this phone last saw it) the server's version wins. What the server
+ * refuses stays here, still to be sent, while the rest syncs; the sync then ends with that problem.
  *
  * Rows are written as the sync adapter, so the provider doesn't mark them dirty again. Each
  * event's resource name is its _SYNC_ID, its ETag SYNC_DATA1 and the server's text SYNC_DATA2
@@ -44,6 +51,7 @@ class CalendarSync(
     private val ics = EventIcs(ZoneId.systemDefault()) { name -> IcuTimeZone.getIDForWindowsID(name, null) }
     private val eventsUri = CalendarAccounts.asSyncAdapter(Events.CONTENT_URI, account)
     private val calendarsUri = CalendarAccounts.asSyncAdapter(Calendars.CONTENT_URI, account)
+    private val problems = SyncProblems()
 
     private data class LocalCalendar(
         val id: Long,
@@ -56,9 +64,12 @@ class CalendarSync(
     fun syncAll() {
         val remote = runCatching { CalendarDavStore(context).account?.home?.let { client.calendars(it, "VEVENT") } }.getOrNull()
         for (cal in localCalendars()) {
-            remote?.firstOrNull { sameHref(it.href, cal.href) }?.let { r -> refreshCalendar(cal, r.displayName, r.color, r.writable) }
-            syncCalendar(cal)
+            problems.carryOn {
+                remote?.firstOrNull { sameHref(it.href, cal.href) }?.let { r -> refreshCalendar(cal, r.displayName, r.color, r.writable) }
+                syncCalendar(cal)
+            }
         }
+        problems.report()
     }
 
     private fun localCalendars(): List<LocalCalendar> {
@@ -102,6 +113,7 @@ class CalendarSync(
                 null,
             )
         }
+        nameOccurrences(cal)
         val refetch = upload(cal)
         download(cal, refetch)
     }
@@ -152,7 +164,38 @@ class CalendarSync(
         return out
     }
 
-    /** Sends local changes; returns the resource names the server changed meanwhile (to fetch). */
+    /**
+     * Gives changed occurrences a sync id of their own where they have none (synced before 1.0.2).
+     * Without one the provider takes a deleted occurrence for one the server never had, and removes
+     * it without telling the sync: the series' own occurrence shows again, and the server keeps the changed one.
+     */
+    private fun nameOccurrences(cal: LocalCalendar) {
+        val ids = mutableMapOf<Long, String>()
+        resolver
+            .query(
+                eventsUri,
+                arrayOf(Events._ID, Events.ORIGINAL_SYNC_ID, Events.ORIGINAL_INSTANCE_TIME),
+                "${Events.CALENDAR_ID} = ? AND ${Events.ORIGINAL_ID} IS NOT NULL AND ${Events.ORIGINAL_SYNC_ID} IS NOT NULL AND " +
+                    "${Events._SYNC_ID} IS NULL AND ${Events.DIRTY} = 0",
+                arrayOf(cal.id.toString()),
+                null,
+            )?.use { c -> while (c.moveToNext()) ids[c.getLong(0)] = occurrenceId(c.getString(1), c.getLong(2)) }
+        ids.forEach { (id, syncId) ->
+            resolver.update(
+                ContentUris.withAppendedId(eventsUri, id),
+                ContentValues().apply { put(Events._SYNC_ID, syncId) },
+                null,
+                null,
+            )
+        }
+    }
+
+    private fun occurrenceId(
+        name: String,
+        originalTime: Long?,
+    ) = "$name#$originalTime"
+
+    /** Sends local changes; returns the resource names to fetch: changed on the server meanwhile, or not to be deleted. */
     private fun upload(cal: LocalCalendar): Set<String> {
         val refetch = mutableSetOf<String>()
         val dirty = events("${Events.CALENDAR_ID} = ? AND ${Events.DIRTY} = 1", arrayOf(cal.id.toString()))
@@ -160,70 +203,96 @@ class CalendarSync(
         val mains = (dirty.filter { it.originalId == null }.map { it.id } + dirty.mapNotNull { it.originalId }).distinct()
         for (mainId in mains) {
             val main = events("${Events._ID} = ?", arrayOf(mainId.toString())).firstOrNull() ?: continue
-            if (main.deleted) {
-                main.name?.let { name -> client.delete(href(cal, name), null) }
-                deleteEvent(main)
-                continue
-            }
-            val uid = main.uid ?: UUID.randomUUID().toString()
-            val name = main.name ?: (URLEncoder.encode(uid, "UTF-8") + ".ics")
-            val exceptions = events("${Events.ORIGINAL_ID} = ?", arrayOf(mainId.toString()))
-            val resource =
-                EventResource(
-                    uid,
-                    readRow(mainId),
-                    exceptions.map { x -> if (x.deleted) readRow(x.id).copy(status = EventRow.CANCELED) else readRow(x.id) },
-                )
-            val text = ics.write(resource, main.raw, Instant.now())
-            val reply = client.put(href(cal, name), text, main.name?.let { main.etag })
-            when {
-                reply.code in 200..299 -> {
-                    resolver.update(
-                        ContentUris.withAppendedId(eventsUri, mainId),
-                        ContentValues().apply {
-                            put(Events._SYNC_ID, name)
-                            put(Events.UID_2445, uid)
-                            put(Events.SYNC_DATA1, reply.etag)
-                            put(Events.SYNC_DATA2, text)
-                            put(Events.DIRTY, 0)
-                        },
-                        null,
-                        null,
-                    )
-                    exceptions.forEach { x ->
-                        if (x.deleted) {
-                            resolver.delete(ContentUris.withAppendedId(eventsUri, x.id), null, null)
-                        } else {
-                            resolver.update(
-                                ContentUris.withAppendedId(eventsUri, x.id),
-                                ContentValues().apply {
-                                    put(Events.ORIGINAL_SYNC_ID, name)
-                                    put(Events.DIRTY, 0)
-                                },
-                                null,
-                                null,
-                            )
-                        }
-                    }
-                    // Without an ETag in the reply, fetch it to know the server's copy.
-                    if (reply.etag == null) refetch += name
-                }
-
-                reply.code == 412 || reply.code == 409 -> {
-                    refetch += name
-                }
-
-                reply.code == 403 -> {
-                    refetch += name
-                }
-
-                else -> {
-                    throw SyncException(SyncProblem.Other, "PUT ${reply.code}")
-                }
-            }
+            problems.carryOn { if (main.deleted) uploadDeletion(cal, main, refetch) else uploadEvent(cal, main, refetch) }
         }
         return refetch
     }
+
+    private fun uploadDeletion(
+        cal: LocalCalendar,
+        event: LocalEvent,
+        refetch: MutableSet<String>,
+    ) {
+        val reply = event.name?.let { client.delete(href(cal, it), null) }
+        if (reply == null || reply.isDeleted) {
+            deleteEvent(event)
+            return
+        }
+        // Not allowed to delete it: it comes back. Otherwise it stays deleted here, to try again.
+        if (reply.code == 403) refetch += event.name
+        problems.refused("DELETE", reply)
+    }
+
+    private fun uploadEvent(
+        cal: LocalCalendar,
+        main: LocalEvent,
+        refetch: MutableSet<String>,
+    ) {
+        val uid = main.uid ?: UUID.randomUUID().toString()
+        val name = main.name ?: (URLEncoder.encode(uid, "UTF-8") + ".ics")
+        val exceptions =
+            events("${Events.ORIGINAL_ID} = ?", arrayOf(main.id.toString())).map { x ->
+                x to readRow(x.id).let { if (x.deleted) it.copy(status = EventRow.CANCELED) else it }
+            }
+        val resource = EventResource(uid, readRow(main.id), exceptions.map { it.second })
+        val text = ics.write(resource, main.raw, Instant.now())
+        val reply = client.put(href(cal, name), text, main.name?.let { main.etag })
+        when {
+            reply.isSuccess -> {
+                uploaded(main, resource, exceptions, name, reply.etag, text)
+                // Without an ETag in the reply, fetch it to know the server's copy.
+                if (reply.etag == null) refetch += name
+            }
+
+            reply.code == 412 || (reply.code == 409 && main.name != null) -> {
+                refetch += name
+            }
+
+            // Refused (a read-only calendar, something in the event it won't take, an error): the edit stays, to be sent again.
+            else -> {
+                problems.refused("PUT", reply)
+            }
+        }
+    }
+
+    /** The server has [main] as it is here: its rows are clean, and a deleted occurrence becomes an EXDATE. */
+    private fun uploaded(
+        main: LocalEvent,
+        resource: EventResource,
+        exceptions: List<Pair<LocalEvent, EventRow>>,
+        name: String,
+        etag: String?,
+        text: String,
+    ) {
+        val values =
+            ContentValues().apply {
+                put(Events._SYNC_ID, name)
+                put(Events.UID_2445, resource.uid)
+                put(Events.SYNC_DATA1, etag)
+                put(Events.SYNC_DATA2, text)
+                put(Events.DIRTY, 0)
+                // The deleted occurrence's row goes, so the series' row has to leave it out. The
+                // provider only works out a series' occurrences again from all its times together.
+                if (exceptions.any { it.first.deleted }) putTimes(resource.main.copy(exdate = ics.exdates(resource)))
+            }
+        val operations = arrayListOf(ContentProviderOperation.newUpdate(eventUri(main.id)).withValues(values).build())
+        exceptions.forEach { (x, row) ->
+            operations +=
+                if (x.deleted) {
+                    ContentProviderOperation.newDelete(eventUri(x.id)).build()
+                } else {
+                    ContentProviderOperation
+                        .newUpdate(eventUri(x.id))
+                        .withValue(Events._SYNC_ID, occurrenceId(name, row.originalInstanceTime))
+                        .withValue(Events.ORIGINAL_SYNC_ID, name)
+                        .withValue(Events.DIRTY, 0)
+                        .build()
+                }
+        }
+        val _ = resolver.applyBatch(CalendarContract.AUTHORITY, operations)
+    }
+
+    private fun eventUri(id: Long) = ContentUris.withAppendedId(eventsUri, id)
 
     /** One event's columns, reminders and attendees as an [EventRow]. */
     private fun readRow(id: Long): EventRow {
@@ -322,10 +391,23 @@ class CalendarSync(
         val local = HashMap<String, LocalEvent>()
         events("${Events.CALENDAR_ID} = ? AND ${Events.ORIGINAL_ID} IS NULL", arrayOf(cal.id.toString()))
             .forEach { e -> e.name?.let { local[it] = e } }
+        // Still to be sent (refused, or edited just now): the server's copy doesn't replace these.
+        val unsent =
+            events(
+                "${Events.CALENDAR_ID} = ? AND ${Events.DIRTY} = 1",
+                arrayOf(cal.id.toString()),
+            ).map { it.originalId ?: it.id }.toSet()
+        val waiting = local.filterValues { it.id in unsent }.keys - refetch
         val changed = mutableSetOf<String>()
         val gone = mutableSetOf<String>()
-        var token: String? = cal.token
-        val changes = runCatching { client.changes(cal.href, cal.token) }.getOrNull()
+        var token: String?
+        val changes =
+            try {
+                client.changes(cal.href, cal.token)
+            } catch (e: SyncException) {
+                if (e.stopsSync) throw e
+                null
+            }
         if (changes != null) {
             for (r in changes.responses) {
                 val name = nameOf(r.href)
@@ -335,6 +417,8 @@ class CalendarSync(
                     changed += name
                 }
             }
+            // A first listing names everything there is, so what it doesn't name was deleted.
+            if (cal.token == null) gone += local.keys - changes.responses.map { nameOf(it.href) }.toSet()
             token = changes.syncToken
         } else {
             val onServer = client.etags(cal.href, DavKind.CalDav, "VEVENT").associate { nameOf(it.href) to it.etag }
@@ -344,12 +428,21 @@ class CalendarSync(
         }
         changed += refetch
         changed -= gone
+        changed -= waiting
+        gone -= waiting
 
         val cutoff = CalendarAccounts.pastDays(context).takeIf { it > 0 }?.let { System.currentTimeMillis() - it * 86_400_000L }
+        val missing = changed.toMutableSet()
         if (changed.isNotEmpty()) {
             for (r in client.fetch(cal.href, changed.map { href(cal, it) })) {
                 val name = nameOf(r.href)
+                if (r.status == 404 || r.status == 410) {
+                    missing -= name
+                    gone += name
+                    continue
+                }
                 val text = r.data ?: continue
+                missing -= name
                 val resource = ics.read(text) ?: continue
                 val existing = local[name]
                 if (cutoff != null && endsBefore(resource.main, cutoff)) {
@@ -359,6 +452,9 @@ class CalendarSync(
                 store(cal, name, r.etag, text, resource, existing)
             }
         }
+        // Not sent, though asked for: keep the old token, so the next sync asks again.
+        if (missing.isNotEmpty() && changes != null) token = cal.token
+        if (missing.any { it in refetch }) problems.add(SyncException(SyncProblem.Other, "no data"))
         gone.forEach { name -> local[name]?.let(::deleteEvent) }
         if (token != cal.token) {
             resolver.update(
@@ -420,6 +516,7 @@ class CalendarSync(
         for (x in resource.exceptions) {
             val xv =
                 rowValues(cal, x).apply {
+                    put(Events._SYNC_ID, occurrenceId(name, x.originalInstanceTime))
                     put(Events.ORIGINAL_SYNC_ID, name)
                     put(Events.ORIGINAL_ID, id)
                     put(Events.ORIGINAL_INSTANCE_TIME, x.originalInstanceTime)
@@ -439,6 +536,16 @@ class CalendarSync(
         put(Events.TITLE, row.title)
         put(Events.EVENT_LOCATION, row.location)
         put(Events.DESCRIPTION, row.description)
+        putTimes(row)
+        if (row.status == null) putNull(Events.STATUS) else put(Events.STATUS, row.status)
+        put(Events.AVAILABILITY, row.availability)
+        put(Events.ACCESS_LEVEL, row.accessLevel)
+        put(Events.ORGANIZER, row.organizer ?: account.name)
+        put(Events.HAS_ALARM, if (row.reminders.isEmpty()) 0 else 1)
+        put(Events.HAS_ATTENDEE_DATA, 1)
+    }
+
+    private fun ContentValues.putTimes(row: EventRow) {
         put(Events.DTSTART, row.start)
         put(Events.ALL_DAY, if (row.allDay) 1 else 0)
         put(Events.EVENT_TIMEZONE, row.timeZone)
@@ -452,12 +559,6 @@ class CalendarSync(
         put(Events.RRULE, row.rrule)
         put(Events.RDATE, row.rdate)
         put(Events.EXDATE, row.exdate)
-        if (row.status == null) putNull(Events.STATUS) else put(Events.STATUS, row.status)
-        put(Events.AVAILABILITY, row.availability)
-        put(Events.ACCESS_LEVEL, row.accessLevel)
-        put(Events.ORGANIZER, row.organizer ?: account.name)
-        put(Events.HAS_ALARM, if (row.reminders.isEmpty()) 0 else 1)
-        put(Events.HAS_ATTENDEE_DATA, 1)
     }
 
     private fun replaceDetails(

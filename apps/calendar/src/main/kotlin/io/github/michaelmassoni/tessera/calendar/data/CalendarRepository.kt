@@ -345,6 +345,13 @@ class CalendarRepository(
     }
 
     fun delete(id: Long) {
+        // A series' changed occurrences would stay on screen until the next sync: the provider leaves
+        // those that have been synced to the sync adapter. Other accounts' adapters see to their own.
+        resolver.delete(
+            Events.CONTENT_URI,
+            "${Events.ORIGINAL_ID} = ? AND ${Events.ACCOUNT_TYPE} = ?",
+            arrayOf(id.toString(), CalendarAccounts.ACCOUNT_TYPE),
+        )
         resolver.delete(ContentUris.withAppendedId(Events.CONTENT_URI, id), null, null)
     }
 

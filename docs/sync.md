@@ -83,6 +83,38 @@ changes" for all three).
 The same Sync settings (interval, immediately on local changes, Wi-Fi only) replace the fixed
 15 minutes.
 
+## When the server refuses
+
+One item or collection the server won't take doesn't hold up the rest (`SyncProblems` in `core:dav`).
+Nothing changed on the phone is dropped because of it, and the sync still ends with "the server
+refused" in Settings.
+
+| Reply | What happens |
+|-------|--------------|
+| Upload refused (403, 413, 5xx…) | The change stays on the phone and goes up again at the next sync; until then the server's copy doesn't replace it |
+| Upload conflicts (412) | Calendar and Contacts take the server's version; Tasks merges field by field |
+| Deletion: 2xx, 404, 410 | Gone from the server, so gone from the phone |
+| Deletion forbidden (403: read-only) | The item comes back from the server |
+| Deletion refused otherwise (5xx…) | It stays deleted on the phone, and is tried again at the next sync |
+| Wrong password, or no connection | The sync stops at once |
+
+- **Sync tokens:** a new token is kept only once everything it covers has arrived. If the server lists a
+  change but doesn't send it, the next sync asks from the old token again. A listing sent in parts (507,
+  RFC 6578) is read to its end, and a first listing also removes what the
+  server no longer has.
+- **Contacts** are written one contact per transaction, and the ETag goes in last (after the photo, and
+  after a group's members), so an interrupted sync fetches the item again.
+- **Contact photos:** the provider stores a downloaded photo by itself, a moment after it was written, and
+  marks the contact changed. The sync waits for that (up to 10 s) and marks the contact clean again, unless
+  it was edited meanwhile, so the scaled-down copy never replaces the server's photo.
+- **Contacts, group method:** a change of method waits until every local change has been accepted, since
+  it reads the address books again from nothing.
+- **Tasks, moving between lists:** the old list's copy is a deleted task of that list until the server
+  has removed it.
+- **Calendar, changed occurrences** have a `_SYNC_ID` of their own (`<resource>#<original time>`).
+  Without one, Android's calendar provider removes a deleted occurrence without telling the sync. Once
+  its deletion is sent, the series' row gets the `EXDATE` too.
+
 ## Engine (pure Kotlin, unit tested)
 
 iCalendar and vCard parsing and writing (with unknown properties kept), the VEVENT to event-row

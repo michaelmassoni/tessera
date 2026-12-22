@@ -134,15 +134,29 @@ object VCard {
     /** Joins folded lines: a line starting with a space or tab continues the previous one. Also handles QP soft breaks. */
     private fun unfold(text: String): List<String> {
         val out = mutableListOf<String>()
-        for (raw in text.replace("\r\n", "\n").replace('\r', '\n').split('\n')) {
-            if ((raw.startsWith(" ") || raw.startsWith("\t")) && out.isNotEmpty()) {
-                out[out.lastIndex] = out.last() + raw.substring(1)
-            } else if (out.isNotEmpty() && out.last().endsWith("=") && out.last().contains("QUOTED-PRINTABLE", ignoreCase = true)) {
-                out[out.lastIndex] = out.last().dropLast(1) + raw
+        val current = StringBuilder()
+        // Whether the line so far says it's quoted-printable: looked for only when it matters.
+        var quoted = false
+
+        fun softBreak(): Boolean {
+            if (!current.endsWith('=')) return false
+            if (!quoted) quoted = current.contains("QUOTED-PRINTABLE", ignoreCase = true)
+            return quoted
+        }
+        text.replace("\r\n", "\n").replace('\r', '\n').split('\n').forEachIndexed { i, raw ->
+            if (i > 0 && (raw.startsWith(" ") || raw.startsWith("\t"))) {
+                current.append(raw, 1, raw.length)
+            } else if (i > 0 && softBreak()) {
+                current.setLength(current.length - 1)
+                current.append(raw)
             } else {
-                out += raw
+                if (i > 0) out += current.toString()
+                current.setLength(0)
+                current.append(raw)
+                quoted = false
             }
         }
+        out += current.toString()
         return out
     }
 

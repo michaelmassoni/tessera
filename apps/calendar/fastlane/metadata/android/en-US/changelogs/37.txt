@@ -1,0 +1,1 @@
+Sync: one event the server refuses no longer holds up the rest, and stays on your phone to be sent again. An event the server won't delete no longer disappears here. Deleting one changed day of a repeating event now reaches the server. Emoji in long text are sent correctly.

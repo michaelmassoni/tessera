@@ -58,4 +58,20 @@ class VCardTest {
         assertEquals(emptyList<VCardContact>(), VCard.parse(""))
         assertEquals(emptyList<VCardContact>(), VCard.parse("hello\nworld"))
     }
+
+    @Test
+    fun `quoted-printable soft breaks and folded lines join`() {
+        val text =
+            "BEGIN:VCARD\r\nNOTE;ENCODING=QUOTED-PRINTABLE:Caf=C3=\r\n=A9 and=\r\ntea\r\n" +
+                "FN:Jane\r\n  Do\r\n\te=\r\nEND:VCARD\r\n"
+        val c = VCard.parse(text).single()
+        assertEquals("Jane Doe=", c.formattedName)
+        assertEquals("Café andtea", c.note)
+    }
+
+    @Test(timeout = 5_000)
+    fun `a card with a 2 MB photo reads quickly`() {
+        val photo = "x".repeat(2_000_000).chunked(74).joinToString("\r\n ")
+        assertEquals("Jane", VCard.parse("BEGIN:VCARD\r\nPHOTO:$photo\r\nFN:Jane\r\nEND:VCARD").single().formattedName)
+    }
 }
