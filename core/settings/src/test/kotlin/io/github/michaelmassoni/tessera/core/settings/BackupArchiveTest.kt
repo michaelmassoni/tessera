@@ -89,6 +89,7 @@ class BackupArchiveTest {
                         BackupArchive.writeSuite(
                             out,
                             BackupManifest(BackupArchive.SUITE, "Tessera", 0, 1),
+                            tmp.newFile("suite-temp"),
                             listOf(
                                 "io.example.notes" to { o -> BackupArchive.write(o, manifest, a) },
                                 "io.example.broken" to { _ -> throw IOException("not signed like us") },

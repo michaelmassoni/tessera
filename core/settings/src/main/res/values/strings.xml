@@ -60,6 +60,12 @@
         <item quantity="one">Backed up %d Tessera app</item>
         <item quantity="other">Backed up %d Tessera apps</item>
     </plurals>
+    <string name="backup_incomplete_title">Some apps weren\'t backed up</string>
+    <plurals name="backup_incomplete_text">
+        <item quantity="one">Backed up %1$d Tessera app, but not: %2$s. Update what\'s missing, then back up again.</item>
+        <item quantity="other">Backed up %1$d Tessera apps, but not: %2$s. Update what\'s missing, then back up again.</item>
+    </plurals>
+    <string name="backup_incomplete_ok">OK</string>
     <string name="backup_failed">Couldn\'t write the backup</string>
     <string name="restore_title">Restore %1$s?</string>
     <string name="restore_text">%1$s\'s current data is replaced with the backup from %2$s, and the app restarts.</string>
@@ -74,6 +80,7 @@
     <string name="restore_not_tessera">That file isn\'t a Tessera backup</string>
     <string name="restore_other_app">That backup is of another app. Restore it from that app, or use Restore all Tessera apps.</string>
     <string name="restore_newer">That backup is from a newer version. Update the app first.</string>
+    <string name="restore_incomplete">That backup is cut off: part of the file is missing. Nothing was restored.</string>
     <string name="restore_failed">Couldn\'t restore the backup</string>
     <string name="setup_welcome">Welcome to %1$s</string>
     <string name="setup_welcome_text">A few quick steps to get it ready.</string>

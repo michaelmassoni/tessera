@@ -3,15 +3,23 @@ package io.github.michaelmassoni.tessera.core.settings
 import android.content.Context
 import android.net.Uri
 import android.text.format.DateFormat
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import io.github.michaelmassoni.tessera.core.design.TesseraPreviews
+import io.github.michaelmassoni.tessera.core.design.TesseraTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.OutputStream
 
 /** A backup chosen to restore, waiting for the user to confirm. */
 sealed interface PendingRestore {
@@ -29,6 +37,15 @@ sealed interface PendingRestore {
         override val created: Long,
         val labels: List<String>,
     ) : PendingRestore
+}
+
+/** What became of one app in a suite backup. */
+internal data class AppResult(
+    val packageName: String,
+    val label: String,
+    val outcome: Outcome,
+) {
+    enum class Outcome { BackedUp, Failed }
 }
 
 /** The backup and restore work behind the settings screen's Backup section. Call off the main thread. */
@@ -50,19 +67,25 @@ internal class BackupFlows(
             runCatching { resolver.openOutputStream(uri, "wt")!!.use(own::write) }.isSuccess
         }
 
-    /** @return how many apps were backed up (this one first), or -1 if the file couldn't be written. */
-    suspend fun backUpAll(uri: Uri): Int =
+    /** @return what became of each app (this one first), or null if the file couldn't be written. */
+    suspend fun backUpAll(uri: Uri): List<AppResult>? =
         withContext(Dispatchers.IO) {
             runCatching {
                 resolver.openOutputStream(uri, "wt")!!.use { out ->
-                    val apps =
-                        listOf(context.packageName to own::write) +
-                            suite.peers().map { p -> p.packageName to { o: java.io.OutputStream -> suite.backUp(p, o) } }
-                    BackupArchive
-                        .writeSuite(out, BackupManifest(BackupArchive.SUITE, "Tessera", 0, System.currentTimeMillis()), apps)
-                        .size
+                    val peers = suite.peers()
+                    val written =
+                        BackupArchive.writeSuite(
+                            out,
+                            BackupManifest(BackupArchive.SUITE, "Tessera", 0, System.currentTimeMillis()),
+                            File(context.cacheDir, SUITE_OUT),
+                            listOf(context.packageName to own::write) +
+                                peers.map { p -> p.packageName to { o: OutputStream -> suite.backUp(p, o) } },
+                        )
+                    (listOf(context.packageName to own.label) + peers.map { it.packageName to it.label }).map { (pkg, label) ->
+                        AppResult(pkg, label, if (pkg in written) AppResult.Outcome.BackedUp else AppResult.Outcome.Failed)
+                    }
                 }
-            }.getOrDefault(-1)
+            }.getOrNull()
         }
 
     /** Reads what [uri] holds, to ask before restoring. Throws [RestoreRefused] for a file that isn't a backup. */
@@ -90,19 +113,28 @@ internal class BackupFlows(
         withContext(Dispatchers.IO) {
             val peers = suite.peers().associateBy { it.packageName }
             var count = 0
-            var mine: ByteArray? = null
-            resolver.openInputStream(uri)!!.use { input ->
-                BackupArchive.readSuite(input) { pkg, entry ->
-                    when {
-                        // Kept until the others are done: restoring this app restarts it.
-                        pkg == context.packageName -> mine = entry.readBytes()
+            // This app's own backup, kept until the others are done: restoring this app restarts it.
+            val mine = File(context.cacheDir, SUITE_IN)
+            var kept = false
+            try {
+                resolver.openInputStream(uri)!!.use { input ->
+                    BackupArchive.readSuite(input) { pkg, entry ->
+                        when {
+                            pkg == context.packageName -> {
+                                kept = runCatching { mine.outputStream().use { entry.copyTo(it) } }.isSuccess
+                            }
 
-                        peers[pkg] != null -> if (runCatching { suite.restore(peers.getValue(pkg), entry) }.getOrDefault(false)) count++
+                            peers[pkg] != null -> {
+                                if (runCatching { suite.restore(peers.getValue(pkg), entry) }.getOrDefault(false)) count++
+                            }
+                        }
                     }
                 }
+                val self = kept && runCatching { mine.inputStream().use(own::restore) }.isSuccess
+                (count + if (self) 1 else 0) to self
+            } finally {
+                mine.delete()
             }
-            val self = mine?.let { bytes -> runCatching { own.restore(bytes.inputStream()) }.isSuccess } ?: false
-            (count + if (self) 1 else 0) to self
         }
 
     /** A refusal as a message. */
@@ -111,8 +143,14 @@ internal class BackupFlows(
             RestoreRefused.Reason.NotTessera -> context.getString(R.string.restore_not_tessera)
             RestoreRefused.Reason.OtherApp -> context.getString(R.string.restore_other_app)
             RestoreRefused.Reason.NewerVersion -> context.getString(R.string.restore_newer)
+            RestoreRefused.Reason.Incomplete -> context.getString(R.string.restore_incomplete)
             null -> context.getString(R.string.restore_failed)
         }
+
+    private companion object {
+        const val SUITE_OUT = "suite-out.zip"
+        const val SUITE_IN = "suite-in.zip"
+    }
 }
 
 /** Asks before replacing data with a backup. */
@@ -147,6 +185,25 @@ internal fun RestoreDialog(
     )
 }
 
+/** After a suite backup that some apps are missing from: names them, and stays until it's read. */
+@Composable
+internal fun IncompleteBackupDialog(
+    results: List<AppResult>,
+    onDismiss: () -> Unit,
+) {
+    val (done, failed) = results.partition { it.outcome == AppResult.Outcome.BackedUp }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.backup_incomplete_title)) },
+        text = {
+            Text(
+                pluralStringResource(R.plurals.backup_incomplete_text, done.size, done.size, failed.joinToString(", ") { it.label }),
+            )
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.backup_incomplete_ok)) } },
+    )
+}
+
 /** Shown while a backup or restore runs: it can take a few seconds with many apps or photos. */
 @Composable
 internal fun WorkingDialog() {
@@ -165,4 +222,18 @@ internal fun WorkingDialog() {
         },
         confirmButton = {},
     )
+}
+
+@TesseraPreviews
+@Composable
+private fun IncompleteBackupDialogPreview() {
+    TesseraTheme(dynamicColor = false) {
+        Surface(Modifier.fillMaxSize()) {
+            IncompleteBackupDialog(
+                listOf("Notes", "Clock", "Tasks").map { AppResult(it, it, AppResult.Outcome.BackedUp) } +
+                    listOf("Music", "Recorder").map { AppResult(it, it, AppResult.Outcome.Failed) },
+                onDismiss = {},
+            )
+        }
+    }
 }

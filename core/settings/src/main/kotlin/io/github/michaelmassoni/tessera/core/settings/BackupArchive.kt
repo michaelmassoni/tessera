@@ -76,7 +76,8 @@ object BackupArchive {
     /**
      * Replaces the data in [roots] with the backup in [input]: it's unpacked into [staging] first,
      * and only once it has all arrived are the roots emptied and filled. Paths that would leave a
-     * root are refused. [check] sees the manifest first and can refuse the backup by throwing.
+     * root are refused, and so is a file that was cut off ([WholeZipInput]). [check] sees the
+     * manifest first and can refuse the backup by throwing.
      */
     fun restore(
         input: InputStream,
@@ -86,8 +87,33 @@ object BackupArchive {
         check: (BackupManifest) -> Unit = {},
     ): BackupManifest {
         staging.deleteRecursively()
+        try {
+            val manifest = unpack(input, roots.keys, staging, exclude, check)
+            for ((name, root) in roots) {
+                // Clear what a backup would hold, leaving out what it never contains.
+                root
+                    .walkBottomUp()
+                    .filter { it.isFile && !excluded("$name/" + it.relativeTo(root).invariantSeparatorsPath, exclude) }
+                    .forEach { it.delete() }
+                File(staging, name).takeIf { it.isDirectory }?.copyRecursively(root, overwrite = true)
+            }
+            return manifest
+        } finally {
+            staging.deleteRecursively()
+        }
+    }
+
+    /** Unpacks the whole backup into [staging], or throws. */
+    private fun unpack(
+        input: InputStream,
+        roots: Set<String>,
+        staging: File,
+        exclude: List<String>,
+        check: (BackupManifest) -> Unit,
+    ): BackupManifest {
         staging.mkdirs()
-        val zip = ZipInputStream(input)
+        val whole = WholeZipInput(input)
+        val zip = ZipInputStream(whole)
         val first = zip.nextEntry ?: throw IOException("Empty backup")
         if (first.name != MANIFEST) throw IOException("Not a Tessera backup")
         val manifest = Properties().apply { load(zip) }.toManifest() ?: throw IOException("Unreadable manifest")
@@ -103,23 +129,21 @@ object BackupArchive {
             target.parentFile?.mkdirs()
             target.outputStream().use { zip.copyTo(it) }
         }
-        for ((name, root) in roots) {
-            // Clear what a backup would hold, leaving out what it never contains.
-            root
-                .walkBottomUp()
-                .filter { it.isFile && !excluded("$name/" + it.relativeTo(root).invariantSeparatorsPath, exclude) }
-                .forEach { it.delete() }
-            File(staging, name).takeIf { it.isDirectory }?.copyRecursively(root, overwrite = true)
-        }
-        staging.deleteRecursively()
+        whole.readToEnd()
         return manifest
     }
 
     // ---- Suite backups ----
 
+    /**
+     * Writes a suite backup of [apps]. Each app's backup is made in full in [temp] first, so one that
+     * fails or arrives cut off is left out instead of spoiling the file, and none has to fit in memory.
+     * @return the packages written; the others failed.
+     */
     fun writeSuite(
         out: OutputStream,
         manifest: BackupManifest,
+        temp: File,
         apps: List<Pair<String, (OutputStream) -> Unit>>,
     ): List<String> {
         val zip = ZipOutputStream(out)
@@ -127,32 +151,34 @@ object BackupArchive {
         manifest.toProperties().store(zip, null)
         zip.closeEntry()
         val written = mutableListOf<String>()
-        for ((pkg, write) in apps) {
-            // Each app's backup is made in full first, so one that fails (not signed like this app,
-            // an older version without backups) leaves no empty entry behind.
-            val bytes =
-                runCatching {
-                    java.io
-                        .ByteArrayOutputStream()
-                        .also { write(it) }
-                        .toByteArray()
-                }.getOrNull()
-            if (bytes == null || bytes.isEmpty()) continue
-            zip.putNextEntry(ZipEntry("$APPS$pkg.zip"))
-            zip.write(bytes)
-            zip.closeEntry()
-            written += pkg
+        try {
+            for ((pkg, write) in apps) {
+                // An app from before 2026-12-22 ends a failed backup like a finished one: only the
+                // file itself tells them apart.
+                val made = runCatching { temp.outputStream().use(write) }.isSuccess && WholeZipInput.isWhole(temp)
+                if (!made) continue
+                zip.putNextEntry(ZipEntry("$APPS$pkg.zip"))
+                temp.inputStream().use { it.copyTo(zip) }
+                zip.closeEntry()
+                written += pkg
+            }
+        } finally {
+            temp.delete()
         }
         zip.finish()
         return written
     }
 
-    /** Calls [each] with every app backup in a suite backup, by package, as it streams past. */
+    /**
+     * Calls [each] with every app backup in a suite backup, by package, as it streams past. Throws at
+     * the end if the file was cut off.
+     */
     fun readSuite(
         input: InputStream,
         each: (String, InputStream) -> Unit,
     ): BackupManifest {
-        val zip = ZipInputStream(input)
+        val whole = WholeZipInput(input)
+        val zip = ZipInputStream(whole)
         val first = zip.nextEntry ?: throw IOException("Empty backup")
         if (first.name != MANIFEST) throw IOException("Not a Tessera backup")
         val manifest = Properties().apply { load(zip) }.toManifest() ?: throw IOException("Unreadable manifest")
@@ -161,6 +187,7 @@ object BackupArchive {
             if (!entry.name.startsWith(APPS) || !entry.name.endsWith(".zip")) continue
             each(entry.name.removePrefix(APPS).removeSuffix(".zip"), NoCloseIn(zip))
         }
+        whole.readToEnd()
         return manifest
     }
 

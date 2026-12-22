@@ -13,7 +13,8 @@ export their own formats, such as OPML), in every app (the shared settings scree
 - **Restore**: from such a file, after a confirmation that names the app and the backup's date.
   The app then restarts.
 - **Back up all Tessera apps**: one file, "Tessera 2026-11-22.zip", with every installed Tessera
-  app signed like this one. A snackbar says how many were backed up.
+  app signed like this one. A snackbar says how many were backed up. If any failed, a dialog names
+  them; the file still holds the others.
 - **Restore all Tessera apps**: lists the installed apps the file has data for, then restores
   each (the others first; each restarts itself), and this one last.
 
@@ -27,6 +28,8 @@ and per app, through `<meta-data android:name="io.github.michaelmassoni.tessera.
 - Weather: cached forecasts (they refresh).
 - Music: the queue (content URIs that only mean something on this phone).
 - Files: the trash index (paths on this phone; trashed files themselves aren't backed up).
+- Recorder: the speech model (57 MB, downloaded again when transcription is turned on). A restore leaves
+  an installed one alone.
 
 An app whose data can't be copied as it is implements `PortableBackup` on its `Application`: the
 backup then also holds a portable copy (`portable/`), handed back after a restore. Authenticator uses
@@ -50,6 +53,10 @@ a zip of app backups (`apps/<package>.zip`) after its own manifest (app "suite")
 
 - The manifest is checked first: another app's backup, or one from a newer version of this app
   (its data may not read), is refused with a message, and nothing changes.
+- A backup that was cut off (a copy that stopped halfway, a full disk) is refused, and nothing changes.
+  A zip ends with a record of where its directory is and how long it is, which must add up to the
+  length of the file (`WholeZipInput`). Backups made before this check have it too, so they still
+  restore. A cut-off suite backup is refused before the first app is restored.
 - The backup is unpacked into a staging folder first; only once all of it has arrived are the
   app's files replaced. Entries whose paths would leave their folder are refused.
 - The app restarts afterwards so it reads the restored data. Apps that keep system state set it
@@ -62,4 +69,10 @@ a zip of app backups (`apps/<package>.zip`) after its own manifest (app "suite")
 same check: only callers signed with the same certificate are served. `openFile("backup")`
 streams the app's backup out through a pipe; `openFile("restore")` takes one in, and
 `call("restore_status")` reports when it's done (then that app restarts). Apps signed differently
-(a GitHub build beside an F-Droid build) or on versions from before backups are skipped.
+(a GitHub build beside an F-Droid build) are skipped.
+
+An app that fails halfway ends its pipe with an error, so half a backup is never taken for a whole one;
+versions from before 2026-12-22 end it normally, so the app collecting the backups checks each one is
+whole as well. Each goes through a temporary file in the cache, never memory. An app that fails, or is
+on a version from before backups, is named to the person. When restoring, the sender waits up to
+15 minutes while the app says it's still running, and 10 seconds without an answer.
