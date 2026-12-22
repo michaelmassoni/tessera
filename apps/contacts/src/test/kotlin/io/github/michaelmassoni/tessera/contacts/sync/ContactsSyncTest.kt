@@ -11,12 +11,14 @@ import android.os.ParcelFileDescriptor
 import android.provider.ContactsContract
 import android.provider.ContactsContract.CommonDataKinds.GroupMembership
 import android.provider.ContactsContract.CommonDataKinds.Phone
+import android.provider.ContactsContract.CommonDataKinds.Photo
 import android.provider.ContactsContract.CommonDataKinds.StructuredName
 import android.provider.ContactsContract.Data
 import android.provider.ContactsContract.Groups
 import android.provider.ContactsContract.RawContacts
 import androidx.core.content.edit
 import io.github.michaelmassoni.tessera.core.dav.DavKind
+import io.github.michaelmassoni.tessera.core.dav.ICal
 import io.github.michaelmassoni.tessera.core.dav.SyncException
 import io.github.michaelmassoni.tessera.core.dav.SyncProblem
 import io.github.michaelmassoni.tessera.core.dav.testing.FakeDav
@@ -31,28 +33,59 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.GraphicsMode
 import java.io.File
+import java.util.Base64
+import kotlin.concurrent.thread
 
 /** Contacts sync against a pretend server and contacts database. */
 @RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 class ContactsSyncTest {
     private val context get() = RuntimeEnvironment.getApplication()
     private val account = Account("Contacts (tester@localhost)", ContactsAccounts.ACCOUNT_TYPE)
     private val server = FakeDav(DavKind.CardDav)
-    private lateinit var provider: FakeProvider
+    private lateinit var provider: ContactsProvider
 
-    /** The photo written to the provider goes to a file; it has no thumbnails. */
+    /**
+     * Stores a photo as ContactsProvider2 does: by itself, some time after it was written, as an
+     * ordinary change that marks the contact. The thumbnail is just some bytes made from it.
+     */
     private class ContactsProvider(
         private val photo: File,
     ) : FakeProvider(TABLES) {
+        var photoDelayMs = 100L
+
+        /** Something the person does while the photo is being stored. */
+        var meanwhile: () -> Unit = {}
+        var storing: Thread? = null
+
         override fun openAssetFile(
             uri: Uri,
             mode: String,
-        ) = AssetFileDescriptor(
-            ParcelFileDescriptor.open(photo, ParcelFileDescriptor.MODE_READ_WRITE or ParcelFileDescriptor.MODE_CREATE),
-            0,
-            AssetFileDescriptor.UNKNOWN_LENGTH,
-        )
+        ): AssetFileDescriptor {
+            if (mode != "r") {
+                val raw = uri.pathSegments[1]
+                storing =
+                    thread {
+                        Thread.sleep(photoDelayMs)
+                        meanwhile()
+                        val thumbnail = byteArrayOf(photo.length().toByte(), 1, 2)
+                        db.beginTransaction()
+                        db.execSQL(
+                            "INSERT INTO data (raw_contact_id, mimetype, data15) VALUES (?, ?, ?)",
+                            arrayOf(raw, Photo.CONTENT_ITEM_TYPE, thumbnail),
+                        )
+                        db.execSQL("UPDATE raw_contacts SET dirty = 1, version = version + 1 WHERE _id = ?", arrayOf(raw))
+                        db.setTransactionSuccessful()
+                        db.endTransaction()
+                    }
+            }
+            // Read back scaled down, so not the bytes that came.
+            val file = if (mode == "r") File(photo.path + ".scaled").apply { writeText("scaled") } else photo
+            val modes = ParcelFileDescriptor.MODE_READ_WRITE or ParcelFileDescriptor.MODE_CREATE
+            return AssetFileDescriptor(ParcelFileDescriptor.open(file, modes), 0, AssetFileDescriptor.UNKNOWN_LENGTH)
+        }
     }
 
     private val photo by lazy { File(context.cacheDir, "photo") }
@@ -66,7 +99,8 @@ class ContactsSyncTest {
     @After
     fun tearDown() = server.close()
 
-    private fun sync(method: GroupMethod = GroupMethod.SeparateVCards) = ContactsSync(context, account, server.client(), method).sync()
+    private fun sync(method: GroupMethod = GroupMethod.SeparateVCards) =
+        ContactsSync(context, account, server.client(), method, PHOTO_WAIT_MS).sync()
 
     private fun assertRefused(block: () -> Unit = { sync() }) =
         assertEquals(SyncProblem.Other, assertThrows(SyncException::class.java) { block() }.problem)
@@ -97,7 +131,7 @@ class ContactsSyncTest {
     ) {
         val id = raw(uid)["_id"]
         provider.db.execSQL("UPDATE data SET data1 = '$name', data2 = '$name' WHERE raw_contact_id = $id AND mimetype LIKE '%/name'")
-        provider.db.execSQL("UPDATE raw_contacts SET dirty = 1 WHERE _id = $id")
+        provider.db.execSQL("UPDATE raw_contacts SET dirty = 1, version = version + 1 WHERE _id = $id")
     }
 
     private fun delete(uid: String) = provider.db.execSQL("UPDATE raw_contacts SET deleted = 1, dirty = 1 WHERE sync2 = '$uid'")
@@ -123,12 +157,12 @@ class ContactsSyncTest {
 
     @Test
     fun `contacts, photos and groups come down, and changes go up`() {
-        server.store("a.vcf", card("a", "Ada", extra = "PHOTO;ENCODING=b;TYPE=JPEG:aGVsbG8=\r\n"))
+        server.store("a.vcf", card("a", "Ada", extra = "PHOTO;ENCODING=b;TYPE=PNG:$PNG\r\n"))
         server.store("b.vcf", card("b", "Bob"))
         server.store("g.vcf", group("Friends", "a", "b"))
         sync()
         assertEquals(setOf("Ada", "Bob"), names())
-        assertEquals("hello", photo.readText())
+        assertEquals(PNG, Base64.getEncoder().encodeToString(photo.readBytes()))
         assertEquals(setOf("a", "b"), members("Friends"))
         assertEquals(server.token, ContactsAccounts.token(context, account))
         rename("a", "Ada L")
@@ -146,6 +180,65 @@ class ContactsSyncTest {
                 .contains("PHOTO"),
         )
         assertEquals(1, server.requests("PUT").size)
+    }
+
+    private val withPhoto get() = card("a", "Ada", extra = "PHOTO;ENCODING=b;TYPE=PNG:$PNG\r\n")
+
+    @Test
+    fun `a downloaded photo isn't sent back`() {
+        server.store("a.vcf", withPhoto)
+        sync()
+        provider.storing?.join()
+        assertEquals("0", raw("a")[RawContacts.DIRTY])
+        sync()
+        // Nor when it replaces one, nor when the provider takes longer than the sync waits.
+        server.store("a.vcf", withPhoto.replace("Ada", "Ada L"))
+        sync()
+        sync()
+        provider.photoDelayMs = PHOTO_WAIT_MS + 1_000
+        server.store("a.vcf", withPhoto.replace("Ada", "Ada M"))
+        sync()
+        provider.storing?.join()
+        assertEquals("1", raw("a")[RawContacts.DIRTY])
+        sync()
+        assertEquals("0", raw("a")[RawContacts.DIRTY])
+        sync()
+        assertEquals(emptyList<String>(), server.requests("PUT"))
+        assertEquals(1, data(Photo.CONTENT_ITEM_TYPE).size)
+    }
+
+    @Test
+    fun `an edit made while the photo is stored is sent, without the photo`() {
+        for (delay in listOf(100, PHOTO_WAIT_MS + 1_000)) {
+            server.store("a.vcf", withPhoto)
+            provider.photoDelayMs = delay
+            provider.meanwhile = { rename("a", "Mine") }
+            sync()
+            provider.storing?.join()
+            assertEquals("1", raw("a")[RawContacts.DIRTY])
+            server.requests.clear()
+            sync()
+            assertEquals(listOf("PUT a.vcf"), server.requests("PUT"))
+            val text = server.resources.getValue("a.vcf").text
+            assertTrue(text, text.contains("FN:Mine"))
+            assertTrue(text, ICal.unfold(text).any { it.endsWith(PNG) })
+            assertEquals("0", raw("a")[RawContacts.DIRTY])
+        }
+    }
+
+    @Test
+    fun `a photo that isn't a picture holds nothing up`() {
+        server.store("a.vcf", card("a", "Ada", extra = "PHOTO;ENCODING=b;TYPE=JPEG:aGVsbG8=\r\n"))
+        sync()
+        assertEquals(null, provider.storing)
+        rename("a", "Ada L")
+        sync()
+        assertTrue(
+            server.resources
+                .getValue("a.vcf")
+                .text
+                .contains("aGVsbG8="),
+        )
     }
 
     @Test
@@ -370,10 +463,14 @@ class ContactsSyncTest {
     }
 
     private companion object {
+        const val PHOTO_WAIT_MS = 2_000L
+
+        /** One pixel. */
+        const val PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
         val SYNCED = listOf("sourceid", "sync1", "sync2", "sync3", "account_name", "account_type")
         val TABLES =
             listOf(
-                FakeTable("raw_contacts", listOf("deleted INTEGER DEFAULT 0, dirty"), SYNCED),
+                FakeTable("raw_contacts", listOf("deleted INTEGER DEFAULT 0, version INTEGER DEFAULT 1, dirty"), SYNCED),
                 FakeTable("groups", listOf("deleted INTEGER DEFAULT 0, group_visible INTEGER, dirty"), SYNCED + "title"),
                 FakeTable("data", listOf("raw_contact_id"), listOf("mimetype") + (1..15).map { "data$it" }),
             )

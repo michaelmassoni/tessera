@@ -8,6 +8,7 @@ import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
 import android.content.OperationApplicationException
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.RemoteException
 import android.provider.ContactsContract
@@ -36,6 +37,7 @@ import io.github.michaelmassoni.tessera.core.dav.Component
 import io.github.michaelmassoni.tessera.core.dav.Dav
 import io.github.michaelmassoni.tessera.core.dav.DavClient
 import io.github.michaelmassoni.tessera.core.dav.DavKind
+import io.github.michaelmassoni.tessera.core.dav.ICal
 import io.github.michaelmassoni.tessera.core.dav.SyncException
 import io.github.michaelmassoni.tessera.core.dav.SyncProblem
 import io.github.michaelmassoni.tessera.core.dav.SyncProblems
@@ -64,6 +66,7 @@ class ContactsSync(
     private val account: Account,
     private val client: DavClient,
     private val method: GroupMethod,
+    private val photoWaitMs: Long = 10_000,
 ) {
     private val resolver: ContentResolver = context.contentResolver
     private val href = ContactsAccounts.href(context, account) ?: throw SyncException(SyncProblem.Other, "no address book")
@@ -233,7 +236,21 @@ class ContactsSync(
         // The photo: sent again only when it changed here (the server's full-size one stays).
         val thumb = thumbnail(raw.id)
         val thumbHash = thumb?.let(::hash)
-        if (thumbHash != raw.photoHash) text = CardMapping.withPhoto(text, thumb?.let { displayPhoto(raw.id) ?: it })
+        // One that hadn't been stored yet when it was downloaded is the server's too, not a change.
+        val downloaded = raw.photoHash == PHOTO_ON_ITS_WAY
+        val photoHash = if (downloaded && thumb == null) PHOTO_ON_ITS_WAY else thumbHash
+        if (downloaded && raw.etag != null && raw.name?.let(::saved)?.let(ICal::write) == text) {
+            // Only the photo marked it changed.
+            setRaw(
+                raw.id,
+                ContentValues().apply {
+                    put(RawContacts.SYNC3, photoHash)
+                    put(RawContacts.DIRTY, 0)
+                },
+            )
+            return
+        }
+        if (thumbHash != raw.photoHash && !downloaded) text = CardMapping.withPhoto(text, thumb?.let { displayPhoto(raw.id) ?: it })
         val reply = client.put(resource(name), text, raw.name?.let { raw.etag }, DavKind.CardDav)
         when {
             reply.isSuccess -> {
@@ -243,7 +260,7 @@ class ContactsSync(
                         put(RawContacts.SOURCE_ID, name)
                         put(RawContacts.SYNC1, reply.etag)
                         put(RawContacts.SYNC2, uid)
-                        put(RawContacts.SYNC3, thumbHash)
+                        put(RawContacts.SYNC3, photoHash)
                         put(RawContacts.DIRTY, 0)
                     },
                 )
@@ -486,11 +503,7 @@ class ContactsSync(
             if (existing.deleted) values.put(RawContacts.DELETED, 0)
             operations += ContentProviderOperation.newUpdate(ContentUris.withAppendedId(rawUri, existing.id)).withValues(values).build()
             // Its groups' own vCards say who's in them, so those rows stay.
-            val kept =
-                listOfNotNull(
-                    Photo.CONTENT_ITEM_TYPE.takeIf { photo != null },
-                    GroupMembership.CONTENT_ITEM_TYPE.takeIf { method == GroupMethod.SeparateVCards },
-                )
+            val kept = if (method == GroupMethod.SeparateVCards) listOf(GroupMembership.CONTENT_ITEM_TYPE) else emptyList()
             operations +=
                 ContentProviderOperation
                     .newDelete(dataUri)
@@ -519,16 +532,50 @@ class ContactsSync(
         }
         val results = apply(operations)
         val id = existing?.id ?: ContentUris.parseId(results.first().uri ?: throw SyncException(SyncProblem.Other, "contact insert"))
-        // Full size; the provider makes the thumbnail.
-        if (photo != null) writePhoto(id, photo)
+        // As the provider keeps it, to tell an edit made while the photo is on its way.
+        val stored = if (photo != null && isPicture(photo)) readContact(id, contact.uid) else null
+        val written = stored != null && writePhoto(id, photo!!)
         file(name).writeText(text)
-        setRaw(
-            id,
+        val arrived = written && photoArrives(id)
+        val done =
             ContentValues().apply {
                 put(RawContacts.SYNC1, etag)
-                put(RawContacts.SYNC3, thumbnail(id)?.let(::hash))
-            },
-        )
+                put(RawContacts.SYNC3, if (written && !arrived) PHOTO_ON_ITS_WAY else thumbnail(id)?.let(::hash))
+            }
+        if (!arrived || !clean(id, done) { readContact(id, contact.uid) == stored }) setRaw(id, done)
+    }
+
+    /**
+     * Writes [values] and marks the contact clean: storing the photo marked it changed, and it would go
+     * back to the server, scaled down. Not if [unchanged] says someone edited it meanwhile, or if it
+     * changes before this is written (its version says so): false then, and the edit is still sent.
+     */
+    private fun clean(
+        id: Long,
+        values: ContentValues,
+        unchanged: () -> Boolean,
+    ): Boolean {
+        val uri = ContentUris.withAppendedId(rawUri, id)
+        val version =
+            resolver.query(uri, arrayOf(RawContacts.VERSION), null, null, null)?.use { c -> if (c.moveToFirst()) c.getLong(0) else null }
+                ?: return false
+        if (!unchanged()) return false
+        return try {
+            val _ =
+                apply(
+                    arrayListOf(
+                        ContentProviderOperation.newAssertQuery(uri).withValue(RawContacts.VERSION, version).build(),
+                        ContentProviderOperation
+                            .newUpdate(uri)
+                            .withValues(values)
+                            .withValue(RawContacts.DIRTY, 0)
+                            .build(),
+                    ),
+                )
+            true
+        } catch (_: SyncException) {
+            false
+        }
     }
 
     /** All of [operations] or none. What the provider won't take is this item's problem, not the sync's. */
@@ -802,14 +849,30 @@ class ContactsSync(
             account,
         )
 
+    /** Hands the photo to the provider, full size; it makes the thumbnail. False if it wouldn't take it. */
     private fun writePhoto(
         raw: Long,
         bytes: ByteArray,
-    ) {
-        val _ =
-            runCatching {
-                resolver.openAssetFileDescriptor(displayPhotoUri(raw), "rw")?.use { fd -> fd.createOutputStream().use { it.write(bytes) } }
-            }
+    ): Boolean =
+        runCatching {
+            resolver.openAssetFileDescriptor(displayPhotoUri(raw), "rw")?.use { fd -> fd.createOutputStream().use { it.write(bytes) } } !=
+                null
+        }.getOrDefault(false)
+
+    /** Waits for the provider to store the photo written (it does so by itself, some time after); false if it doesn't. */
+    private fun photoArrives(raw: Long): Boolean {
+        val end = System.nanoTime() + photoWaitMs * 1_000_000
+        while (thumbnail(raw) == null) {
+            if (System.nanoTime() - end >= 0) return false
+            Thread.sleep(PHOTO_CHECK_MS)
+        }
+        return true
+    }
+
+    private fun isPicture(bytes: ByteArray): Boolean {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        val _ = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        return bounds.outWidth > 0
     }
 
     private fun displayPhoto(raw: Long): ByteArray? =
@@ -855,5 +918,9 @@ class ContactsSync(
 
         /** Operations in one transaction. */
         const val BATCH = 400
+
+        /** SYNC3 when the provider hadn't stored the downloaded photo in time. */
+        const val PHOTO_ON_ITS_WAY = "pending"
+        const val PHOTO_CHECK_MS = 25L
     }
 }

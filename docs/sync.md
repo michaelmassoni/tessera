@@ -104,6 +104,9 @@ refused" in Settings.
   server no longer has.
 - **Contacts** are written one contact per transaction, and the ETag goes in last (after the photo, and
   after a group's members), so an interrupted sync fetches the item again.
+- **Contact photos:** the provider stores a downloaded photo by itself, a moment after it was written, and
+  marks the contact changed. The sync waits for that (up to 10 s) and marks the contact clean again, unless
+  it was edited meanwhile, so the scaled-down copy never replaces the server's photo.
 - **Contacts, group method:** a change of method waits until every local change has been accepted, since
   it reads the address books again from nothing.
 - **Tasks, moving between lists:** the old list's copy is a deleted task of that list until the server
