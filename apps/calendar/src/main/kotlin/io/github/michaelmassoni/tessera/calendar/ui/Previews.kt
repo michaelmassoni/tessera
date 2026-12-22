@@ -5,6 +5,7 @@ import io.github.michaelmassoni.tessera.calendar.CalendarState
 import io.github.michaelmassoni.tessera.calendar.EditorState
 import io.github.michaelmassoni.tessera.calendar.SearchState
 import io.github.michaelmassoni.tessera.calendar.ViewMode
+import io.github.michaelmassoni.tessera.calendar.engine.Answer
 import io.github.michaelmassoni.tessera.calendar.engine.CalendarInfo
 import io.github.michaelmassoni.tessera.calendar.engine.DayLayout
 import io.github.michaelmassoni.tessera.calendar.engine.EventDraft
@@ -140,6 +141,8 @@ private object NoActions : CalendarActions {
     override fun delete(scope: Scope) = Unit
 
     override fun map(location: String) = Unit
+
+    override fun answer(answer: Answer) = Unit
 
     override fun update(draft: EventDraft) = Unit
 

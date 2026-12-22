@@ -79,6 +79,7 @@ import io.github.michaelmassoni.tessera.calendar.EditorState
 import io.github.michaelmassoni.tessera.calendar.R
 import io.github.michaelmassoni.tessera.calendar.SearchState
 import io.github.michaelmassoni.tessera.calendar.ViewMode
+import io.github.michaelmassoni.tessera.calendar.engine.Answer
 import io.github.michaelmassoni.tessera.calendar.engine.CalendarInfo
 import io.github.michaelmassoni.tessera.calendar.engine.EventDraft
 import io.github.michaelmassoni.tessera.calendar.engine.Instance
@@ -120,6 +121,8 @@ interface CalendarActions {
     fun delete(scope: Scope)
 
     fun map(location: String)
+
+    fun answer(answer: Answer)
 
     fun update(draft: EventDraft)
 
@@ -259,7 +262,7 @@ fun CalendarApp(
             }
         }
     }
-    detail?.let { EventDetailSheet(it, actions::edit, actions::delete, actions::map, actions::closeDetail) }
+    detail?.let { EventDetailSheet(it, actions::edit, actions::delete, actions::map, actions::answer, actions::closeDetail) }
     if (discard) {
         AlertDialog(
             onDismissRequest = { discard = false },

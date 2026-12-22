@@ -34,6 +34,8 @@ data class DavResponse(
     val principal: String? = null,
     val calendarHome: String? = null,
     val addressBookHome: String? = null,
+    /** Whose calendar it is, as "mailto:" and other addresses. */
+    val addresses: List<String> = emptyList(),
     /** From current-user-privilege-set: false when the person may only read. Null if not reported. */
     val writable: Boolean? = null,
     val syncToken: String? = null,
@@ -54,6 +56,9 @@ object Dav {
 
     val principalBody =
         """<d:propfind xmlns:d="DAV:"><d:prop><d:current-user-principal/></d:prop></d:propfind>"""
+
+    val addressesBody =
+        """<d:propfind xmlns:d="DAV:" xmlns:c="$C"><d:prop><c:calendar-user-address-set/></d:prop></d:propfind>"""
 
     fun homeSetBody(kind: DavKind) =
         when (kind) {
@@ -176,6 +181,8 @@ object Dav {
                     principal = prop(D, "current-user-principal")?.child(D, "href")?.textContent?.trim(),
                     calendarHome = prop(C, "calendar-home-set")?.child(D, "href")?.textContent?.trim(),
                     addressBookHome = prop(CARD, "addressbook-home-set")?.child(D, "href")?.textContent?.trim(),
+                    addresses =
+                        prop(C, "calendar-user-address-set")?.children(D, "href")?.map { it.textContent.trim() }.orEmpty(),
                     writable = prop(D, "current-user-privilege-set")?.let(::canWrite),
                     syncToken = prop(D, "sync-token")?.textContent?.trim()?.ifEmpty { null },
                 )

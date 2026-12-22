@@ -20,11 +20,12 @@ class SyncException(
     cause: Throwable? = null,
 ) : Exception(message ?: problem.name, cause)
 
-/** A reply: status, body, and the ETag header (for PUT). */
+/** A reply: status, body, the ETag header (for PUT) and the DAV header (what the server can do). */
 data class DavReply(
     val code: Int,
     val body: String,
     val etag: String?,
+    val features: String = "",
 )
 
 /**
@@ -68,7 +69,7 @@ open class DavClient(
         try {
             http.newCall(request).execute().use { r ->
                 if (r.code == 401 || (r.code == 403 && method == "PROPFIND")) throw SyncException(SyncProblem.WrongLogin)
-                return DavReply(r.code, r.body.string(), r.header("ETag"))
+                return DavReply(r.code, r.body.string(), r.header("ETag"), r.headers("DAV").joinToString())
             }
         } catch (e: IOException) {
             throw SyncException(SyncProblem.Unreachable, e.message)
@@ -118,6 +119,22 @@ open class DavClient(
                 ?: throw SyncException(SyncProblem.NotCalDav)
         return Dav.resolve(principal, home)
     }
+
+    /** The email addresses invitations reach this user at. */
+    fun emailAddresses(home: String): List<String> {
+        val principal =
+            multistatus(send("PROPFIND", home, Dav.principalBody, "0")).responses.firstNotNullOfOrNull { it.principal }
+                ?: return emptyList()
+        return multistatus(send("PROPFIND", Dav.resolve(home, principal), Dav.addressesBody, "0"))
+            .responses
+            .flatMap { it.addresses }
+            .filter { it.startsWith("mailto:", ignoreCase = true) }
+            .map { it.substring("mailto:".length) }
+            .distinct()
+    }
+
+    /** Whether the server passes answers to invitations on to the organiser (RFC 6638). */
+    fun sendsAnswers(home: String): Boolean = "calendar-auto-schedule" in send("OPTIONS", home).features
 
     /** Every collection in [home], with absolute hrefs. */
     fun collections(home: String): List<DavResponse> =

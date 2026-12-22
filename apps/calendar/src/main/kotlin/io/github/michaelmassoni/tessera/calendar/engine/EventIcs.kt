@@ -70,6 +70,13 @@ data class AttendeeRow(
     val status: Int = 0,
 )
 
+/** An answer given on this phone. [originalInstanceTime] names the changed occurrence it's for, or null for the event itself. */
+data class GivenAnswer(
+    val originalInstanceTime: Long?,
+    val email: String,
+    val status: Int,
+)
+
 /** One calendar resource (a .ics file): its event and the occurrences changed in it. */
 data class EventResource(
     val uid: String,
@@ -328,6 +335,84 @@ class EventIcs(
         return ICal.write(calendar)
     }
 
+    /**
+     * The answers in [resource] that [previous] doesn't have, if they're all that changed since; null
+     * if anything else did.
+     */
+    fun onlyAnswers(
+        resource: EventResource,
+        previous: String,
+        now: Instant,
+    ): List<GivenAnswer>? {
+        val old = read(previous) ?: return null
+
+        fun without(r: EventResource): List<String> {
+            fun EventRow.plain() = copy(attendees = emptyList())
+            val text = write(r.copy(main = r.main.plain(), exceptions = r.exceptions.map { it.plain() }), previous, now)
+            return text.lines().filterNot { it.startsWith("LAST-MODIFIED") }
+        }
+        if (without(resource) != without(old)) return null
+
+        fun answers(
+            row: EventRow,
+            before: EventRow?,
+        ) = row.attendees
+            .filter { a -> before?.attendees?.any { it.email.equals(a.email, true) && it.status != a.status } == true }
+            .map { GivenAnswer(row.originalInstanceTime, it.email, it.status) }
+        return (
+            answers(resource.main, old.main) +
+                resource.exceptions.flatMap { x ->
+                    answers(x, old.exceptions.firstOrNull { it.originalInstanceTime == x.originalInstanceTime })
+                }
+        ).ifEmpty { null }
+    }
+
+    /** [text], a newer version from the server, with [answers] given in it; null if what they're for is gone. */
+    fun answer(
+        text: String,
+        answers: List<GivenAnswer>,
+        now: Instant,
+    ): String? {
+        val calendar = ICal.parse(text) ?: return null
+        val events = calendar.children.filter { it.name.equals("VEVENT", true) }
+        for (a in answers) {
+            val event =
+                events.firstOrNull { e ->
+                    val rid = e.first("RECURRENCE-ID")
+                    if (a.originalInstanceTime == null) rid == null else rid != null && sameInstant(rid, a.originalInstanceTime, calendar)
+                } ?: return null
+            if (!setAnswer(event, a.email, a.status)) return null
+            event.set(Property("DTSTAMP", value = utcStamp.format(now)))
+        }
+        return ICal.write(calendar)
+    }
+
+    /** @return false if [email] isn't invited. */
+    private fun setAnswer(
+        event: Component,
+        email: String,
+        status: Int,
+    ): Boolean {
+        val partstat =
+            when (status) {
+                1 -> "ACCEPTED"
+                2 -> "DECLINED"
+                4 -> "TENTATIVE"
+                else -> "NEEDS-ACTION"
+            }
+        var found = false
+        event.properties.replaceAll { p ->
+            if (!p.name.equals("ATTENDEE", true) || !mailto(p.value).equals(email, true)) return@replaceAll p
+            found = true
+            // Answered, so no answer is asked for any more.
+            p.copy(
+                params =
+                    p.params.filterNot { it.first.equals("PARTSTAT", true) || it.first.equals("RSVP", true) } + ("PARTSTAT" to partstat),
+            )
+        }
+        return found
+    }
+
     /** The series' EXDATE column with [resource]'s cancelled occurrences added, or null for none. */
     fun exdates(resource: EventResource): String? =
         (
@@ -414,6 +499,11 @@ class EventIcs(
                 EventRow.ACCESS_PUBLIC -> c.set(Property("CLASS", value = "PUBLIC"))
                 else -> c.remove("CLASS")
             }
+        }
+        // Answers to the invitation. Who is invited isn't changed here.
+        row.attendees.forEach { a ->
+            val old = before?.attendees?.firstOrNull { it.email.equals(a.email, true) } ?: return@forEach
+            if (old.status != a.status) setAnswer(c, a.email, a.status)
         }
         // Reminders: the server's VALARMs stay as they were unless the reminders changed.
         if (before == null || before.reminders != row.reminders) {

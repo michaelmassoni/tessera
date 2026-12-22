@@ -31,6 +31,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.michaelmassoni.tessera.calendar.data.CalendarRepository
 import io.github.michaelmassoni.tessera.calendar.data.DefaultCalendar
 import io.github.michaelmassoni.tessera.calendar.data.Reminders
+import io.github.michaelmassoni.tessera.calendar.engine.Answer
 import io.github.michaelmassoni.tessera.calendar.engine.CalendarInfo
 import io.github.michaelmassoni.tessera.calendar.engine.EventDraft
 import io.github.michaelmassoni.tessera.calendar.engine.Ics
@@ -322,6 +323,8 @@ class MainActivity : ComponentActivity() {
         override fun edit(scope: Scope) = viewModel.edit(scope)
 
         override fun delete(scope: Scope) = viewModel.delete(scope)
+
+        override fun answer(answer: Answer) = viewModel.answer(answer)
 
         override fun map(location: String) {
             try {

@@ -336,6 +336,58 @@ class CalendarSyncTest {
         assertNull(rows("title = 'Theirs'").firstOrNull())
     }
 
+    private val invitation =
+        "ORGANIZER:mailto:ana@example.org\r\nATTENDEE;CN=Sam;RSVP=TRUE;PARTSTAT=NEEDS-ACTION:mailto:sam@example.org\r\n" +
+            "ATTENDEE;PARTSTAT=NEEDS-ACTION;X-KEPT=1:mailto:li@example.org\r\n"
+
+    /** An answer in any calendar app: the provider marks the event for the sync. */
+    private fun answer(status: Int) {
+        provider.db.execSQL("UPDATE attendees SET attendeeStatus = $status WHERE attendeeEmail = 'sam@example.org'")
+        provider.db.execSQL("UPDATE events SET dirty = 1")
+    }
+
+    private fun onServer() =
+        server.resources
+            .getValue("a.ics")
+            .text
+            .replace("\r\n ", "")
+
+    @Test
+    fun `an answer goes up, and nothing else about the guests changes`() {
+        server.store("a.ics", ics("a", "Lunch", extra = invitation))
+        sync()
+        answer(1)
+        sync()
+        assertTrue(onServer().contains("ATTENDEE;CN=Sam;PARTSTAT=ACCEPTED:mailto:sam@example.org"))
+        assertTrue(onServer().contains("ATTENDEE;PARTSTAT=NEEDS-ACTION;X-KEPT=1:mailto:li@example.org"))
+        assertTrue(rows("dirty = 1").isEmpty())
+    }
+
+    @Test
+    fun `an answer survives someone else answering first`() {
+        server.store("a.ics", ics("a", "Lunch", extra = invitation))
+        sync()
+        answer(2)
+        server.store("a.ics", ics("a", "Lunch at one", extra = invitation.replace("NEEDS-ACTION;X", "ACCEPTED;X")))
+        sync()
+        assertTrue(onServer().contains("ATTENDEE;CN=Sam;PARTSTAT=DECLINED:mailto:sam@example.org"))
+        assertTrue(onServer().contains("ATTENDEE;PARTSTAT=ACCEPTED;X-KEPT=1:mailto:li@example.org"))
+        assertEquals(setOf("Lunch at one"), titles())
+        assertEquals("2", provider.rows("attendees", "attendeeEmail = 'sam@example.org'").single()[Attendees.ATTENDEE_STATUS])
+    }
+
+    @Test
+    fun `an edit still gives way to the server, answer or not`() {
+        server.store("a.ics", ics("a", "Lunch", extra = invitation))
+        sync()
+        answer(1)
+        edit("Lunch", "My lunch")
+        server.store("a.ics", ics("a", "Lunch at one", extra = invitation))
+        sync()
+        assertEquals(setOf("Lunch at one"), titles())
+        assertTrue(onServer().contains("CN=Sam;RSVP=TRUE;PARTSTAT=NEEDS-ACTION"))
+    }
+
     private companion object {
         val TABLES =
             listOf(
@@ -349,6 +401,9 @@ class CalendarSyncTest {
                         Calendars.CALENDAR_DISPLAY_NAME,
                         Calendars.CAL_SYNC1,
                         Calendars.CAL_SYNC2,
+                        Calendars.CAL_SYNC3,
+                        Calendars.CAL_SYNC4,
+                        Calendars.CAL_SYNC5,
                     ),
                 ),
                 FakeTable(

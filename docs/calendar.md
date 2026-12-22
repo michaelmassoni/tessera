@@ -104,6 +104,20 @@ Package `io.github.michaelmassoni.tessera.calendar`. Status: v0.1, first impleme
     stops showing the series' other occurrences (seen on API 37). For the same reason every
     save of a repeating event writes its start, duration, rule, time zone and exclusions
     together; the provider doesn't re-expand it otherwise.
+- **Invitations (1.1):** an event with guests shows who's invited, the organiser first, with each answer and
+  a count ("Yes: 2, Waiting: 1"); more than four stay folded until tapped. Rooms and equipment aren't
+  listed. If you're a guest, **Going?** offers Yes, Maybe and No.
+  - **Which guest is you:** for a Tessera account, the addresses the server gives for you
+    (`calendar-user-address-set`, asked once a day at sync); for other accounts, the calendar's owner.
+    Without a match there's nothing to answer. The organiser doesn't answer.
+  - **Repeating events:** an answer is for the whole series, and the question says so. An occurrence that
+    was changed on the server is its own event, with its own answer.
+  - **Sending:** the answer is your `PARTSTAT` in the event, sent at the next sync. A server with
+    scheduling (RFC 6638, `calendar-auto-schedule`) tells the organiser. If yours doesn't, the event says
+    so. For accounts of other apps, such as DAVx⁵, their sync sends it.
+  - **Conflicts:** the server's version wins, as for every edit, but an answer is given again on that
+    version, since someone else answering first is enough to change it.
+  - Inviting people isn't there.
 - **Creating:** the FAB creates an event on the selected day, starting at the next whole hour.
   `ACTION_INSERT` from other apps (`Events.CONTENT_URI`, with `CalendarContract` extras)
   pre-fills the editor.
@@ -204,7 +218,7 @@ published once per app version.
 ## Out of scope for v0.1
 
 - Editing a single instance of a repeating event.
-- Attendees and invitations.
+- Inviting people to an event.
 - Event colours.
 - Tasks.
 - Exporting ICS.

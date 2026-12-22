@@ -5,10 +5,13 @@ import android.content.ContentUris
 import android.content.ContentValues
 import android.net.Uri
 import android.provider.CalendarContract
+import android.provider.CalendarContract.Attendees
 import android.provider.CalendarContract.Calendars
 import android.provider.CalendarContract.Events
 import android.provider.CalendarContract.Instances
 import android.provider.CalendarContract.Reminders
+import io.github.michaelmassoni.tessera.calendar.engine.Answer
+import io.github.michaelmassoni.tessera.calendar.engine.AttendeeRow
 import io.github.michaelmassoni.tessera.calendar.engine.CalendarInfo
 import io.github.michaelmassoni.tessera.calendar.engine.EventDraft
 import io.github.michaelmassoni.tessera.calendar.engine.Instance
@@ -34,12 +37,17 @@ class CalendarRepository(
                     Calendars.CALENDAR_COLOR,
                     Calendars.VISIBLE,
                     Calendars.CALENDAR_ACCESS_LEVEL,
+                    Calendars.OWNER_ACCOUNT,
+                    // Tessera's own: the addresses, and whether the server sends answers (CalendarSync.learnAddresses).
+                    Calendars.CAL_SYNC3,
+                    Calendars.CAL_SYNC4,
                 ),
                 null,
                 null,
                 "${Calendars.ACCOUNT_NAME}, ${Calendars.CALENDAR_DISPLAY_NAME}",
             )?.use { c ->
                 while (c.moveToNext()) {
+                    val tessera = c.getString(3) == CalendarAccounts.ACCOUNT_TYPE
                     list +=
                         CalendarInfo(
                             id = c.getLong(0),
@@ -49,6 +57,12 @@ class CalendarRepository(
                             color = c.getInt(4),
                             visible = c.getInt(5) != 0,
                             writable = c.getInt(6) >= Calendars.CAL_ACCESS_CONTRIBUTOR,
+                            addresses =
+                                (if (tessera) c.getString(8).orEmpty().split(',') else listOf(c.getString(7).orEmpty()))
+                                    .map { it.trim().lowercase() }
+                                    .filter { '@' in it }
+                                    .toSet(),
+                            sendsAnswers = if (tessera) c.getString(9)?.let { it == "1" } else null,
                         )
                 }
             }
@@ -249,6 +263,70 @@ class CalendarRepository(
             .query(Reminders.CONTENT_URI, arrayOf(Reminders.MINUTES), "${Reminders.EVENT_ID} = ?", arrayOf(id.toString()), null)
             ?.use { c -> while (c.moveToNext()) reminders += c.getInt(0) }
         return draft.copy(reminders = reminders.distinct().sorted())
+    }
+
+    /** Everyone invited to event [id], and its organiser. */
+    fun attendees(id: Long): List<AttendeeRow> {
+        val out = mutableListOf<AttendeeRow>()
+        resolver
+            .query(
+                Attendees.CONTENT_URI,
+                arrayOf(
+                    Attendees.ATTENDEE_EMAIL,
+                    Attendees.ATTENDEE_NAME,
+                    Attendees.ATTENDEE_RELATIONSHIP,
+                    Attendees.ATTENDEE_TYPE,
+                    Attendees.ATTENDEE_STATUS,
+                ),
+                "${Attendees.EVENT_ID} = ?",
+                arrayOf(id.toString()),
+                null,
+            )?.use { c ->
+                while (c.moveToNext()) {
+                    out +=
+                        AttendeeRow(
+                            c.getString(0).orEmpty(),
+                            c.getString(1).orEmpty(),
+                            c.getInt(2) == Attendees.RELATIONSHIP_ORGANIZER,
+                            c.getInt(3),
+                            c.getInt(4),
+                        )
+                }
+            }
+        return out
+    }
+
+    /** Answers the invitation to event [id] as [email]. The account's sync sends it. @return whether it was saved. */
+    fun answer(
+        id: Long,
+        email: String,
+        answer: Answer,
+    ): Boolean {
+        val rows = mutableListOf<Long>()
+        resolver
+            .query(
+                Attendees.CONTENT_URI,
+                arrayOf(Attendees._ID, Attendees.ATTENDEE_EMAIL, Attendees.ATTENDEE_RELATIONSHIP),
+                "${Attendees.EVENT_ID} = ?",
+                arrayOf(id.toString()),
+                null,
+            )?.use { c ->
+                while (c.moveToNext()) {
+                    if (c.getString(1).equals(email, ignoreCase = true) &&
+                        c.getInt(2) != Attendees.RELATIONSHIP_ORGANIZER
+                    ) {
+                        rows += c.getLong(0)
+                    }
+                }
+            }
+        return rows.sumOf {
+            resolver.update(
+                ContentUris.withAppendedId(Attendees.CONTENT_URI, it),
+                ContentValues().apply { put(Attendees.ATTENDEE_STATUS, answer.status) },
+                null,
+                null,
+            )
+        } > 0
     }
 
     /** Inserts or updates [draft] and replaces its reminders. @return the event id. */

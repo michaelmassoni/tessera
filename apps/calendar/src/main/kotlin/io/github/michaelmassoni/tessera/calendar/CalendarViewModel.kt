@@ -3,9 +3,11 @@ package io.github.michaelmassoni.tessera.calendar
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.michaelmassoni.tessera.calendar.data.CalendarRepository
+import io.github.michaelmassoni.tessera.calendar.engine.Answer
 import io.github.michaelmassoni.tessera.calendar.engine.CalendarInfo
 import io.github.michaelmassoni.tessera.calendar.engine.DayLayout
 import io.github.michaelmassoni.tessera.calendar.engine.EventDraft
+import io.github.michaelmassoni.tessera.calendar.engine.Guests
 import io.github.michaelmassoni.tessera.calendar.engine.Instance
 import io.github.michaelmassoni.tessera.calendar.engine.MonthGrid
 import io.github.michaelmassoni.tessera.calendar.engine.Scope
@@ -52,6 +54,7 @@ data class Detail(
     val instance: Instance,
     val event: EventDraft,
     val calendar: CalendarInfo?,
+    val guests: Guests = Guests(),
 )
 
 data class EditorState(
@@ -279,7 +282,8 @@ class CalendarViewModel(
     fun open(instance: Instance) {
         viewModelScope.launch {
             val event = withContext(io) { repository.event(instance.eventId) } ?: return@launch
-            _detail.value = Detail(instance, event, _state.value.calendars.firstOrNull { it.id == event.calendarId })
+            val calendar = _state.value.calendars.firstOrNull { it.id == event.calendarId }
+            _detail.value = Detail(instance, event, calendar, guests(instance.eventId, calendar))
         }
     }
 
@@ -304,7 +308,26 @@ class CalendarViewModel(
                     event.location,
                     event.rrule,
                 )
-            _detail.value = Detail(instance, event, calendars.firstOrNull { it.id == event.calendarId })
+            val calendar = calendars.firstOrNull { it.id == event.calendarId }
+            _detail.value = Detail(instance, event, calendar, guests(id, calendar))
+        }
+    }
+
+    private suspend fun guests(
+        id: Long,
+        calendar: CalendarInfo?,
+    ) = withContext(io) { Guests.of(repository.attendees(id), calendar?.addresses.orEmpty()) }
+
+    /** Answers the open event's invitation. For a repeating event that's the whole series. */
+    fun answer(answer: Answer) {
+        val d = _detail.value ?: return
+        val id = d.event.id ?: return
+        val me = d.guests.me ?: return
+        viewModelScope.launch {
+            val ok = withContext(io) { runCatching { repository.answer(id, me.email, answer) }.getOrDefault(false) }
+            if (!ok) eventChannel.trySend(CalendarEvent.Failed)
+            val guests = guests(id, d.calendar)
+            _detail.update { if (it?.event?.id == id) it.copy(guests = guests) else it }
         }
     }
 
