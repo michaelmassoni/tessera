@@ -5,12 +5,12 @@
 Tessera
 ===
 
-[![16 apps][apps badge]](#the-apps)
+[![19 apps][apps badge]](#the-apps)
 [![Android 12+][android badge]][releases]
 [![Built with Kotlin][kotlin badge]][kotlin]
 [![License: GPL-3.0][license badge]][license]
 
-Free, open-source replacements for the apps that come with your phone. Sixteen apps that look and feel
+Free, open-source replacements for the apps that come with your phone. Nineteen apps that look and feel
 first-party on current Android, with no ads, no tracking and no Google Play Services.
 
 [<img src="docs/badges/badge_obtainium.png" alt="Get it on Obtainium" height="48">](#install)
@@ -31,7 +31,7 @@ A *tessera* is one tile in a mosaic. Each app is its own tile, and together they
 - **Works on de-Googled phones.** Nothing depends on Google Play Services, so the apps work the same
   on GrapheneOS, LineageOS or a stock phone.
 - **One theme for all of them.** Choose light, dark or system, wallpaper colours and pure black once,
-  and every Tessera app follows. Each app also offers Colour, Light, Dark or custom-coloured icons.
+  and every Tessera app follows. Each app also has a light, a dark and a coloured icon.
 
 ## The apps
 
@@ -89,8 +89,6 @@ permission.
 <td align="center"><img src="docs/screenshots/podcasts-light.png#gh-light-mode-only" width="150"/><img src="docs/screenshots/podcasts-dark.png#gh-dark-mode-only" width="150"/><br/>Podcasts</td>
 <td align="center"><img src="docs/screenshots/authenticator-light.png#gh-light-mode-only" width="150"/><img src="docs/screenshots/authenticator-dark.png#gh-dark-mode-only" width="150"/><br/>Authenticator</td>
 <td align="center"><img src="docs/screenshots/wallet-light.png#gh-light-mode-only" width="150"/><img src="docs/screenshots/wallet-dark.png#gh-dark-mode-only" width="150"/><br/>Wallet</td>
-</tr>
-<tr>
 <td align="center"><img src="docs/screenshots/health-light.png#gh-light-mode-only" width="150"/><img src="docs/screenshots/health-dark.png#gh-dark-mode-only" width="150"/><br/>Health</td>
 </tr>
 </table>
@@ -123,8 +121,8 @@ Releases are signed with this certificate (SHA-256), if you want to check:
   SD card, like the built-in file manager. Nothing leaves your device.
 - **Tasks** asks to set exact alarms, so reminders (medications, say) arrive on the minute. It
   works without, but Android may then deliver a reminder up to an hour late.
-- **Music and Tasks** can use your own server: Music any Subsonic-compatible server (Navidrome and
-  others), Tasks a CalDAV server with task lists (tested with Radicale, which OpenCloud uses). Plain `http://` is
+- **Music, Calendar, Contacts and Tasks** can use your own server: Music any Subsonic-compatible server
+  (Navidrome and others), the others a CalDAV or CardDAV server (tested with Radicale, which OpenCloud uses). Plain `http://` is
   only allowed on your home network or Tailscale.
 - **Feeds** syncs with [yarr](https://github.com/nkanaev/yarr) (with or without its login), keeping
   read and starred articles in step with yarr's web page, or fetches feeds on the phone. Move
@@ -135,8 +133,9 @@ Releases are signed with this certificate (SHA-256), if you want to check:
 
 ## Building
 
-You need JDK 17 or newer (21 recommended) and the Android SDK with platform `android-37.0` and
-build-tools `37.0.0`.
+You need JDK 17 or newer (21 recommended) and the Android SDK with platforms
+`android-37.0` and `android-37.1` and build-tools `37.0.0`. Recorder also needs NDK `30.0.16248370`, CMake
+`4.1.2` and its submodule (`git submodule update --init`).
 
 ```sh
 ./gradlew assembleDebug check
@@ -158,7 +157,7 @@ Bug reports and ideas are welcome in [Issues](../../issues).
 
 [GNU GPL v3.0](LICENSE).
 
-[apps badge]: https://img.shields.io/badge/Apps-16-5B4B8A?style=for-the-badge
+[apps badge]: https://img.shields.io/badge/Apps-19-5B4B8A?style=for-the-badge
 [releases]: https://github.com/michaelmassoni/tessera/releases
 [android badge]: https://img.shields.io/badge/Android-12%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white
 [kotlin badge]: https://img.shields.io/badge/Built%20with-Kotlin-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white
