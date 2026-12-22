@@ -1,1 +1,1 @@
-Backups no longer include the speech model, so they're much smaller. Restoring one keeps the model you have. Transcripts stay in backups and only ever show on their own recording.
+Backups no longer include the speech model, so they're much smaller. Restoring one keeps the model you have. Transcripts stay in backups and only ever show on their own recording. Back up all Tessera apps: choose which to include, and see any that couldn't be saved.
