@@ -31,9 +31,15 @@ data class SavedQueue(
     val unshuffled: List<String>? = null,
     /** Where the queue came from. */
     val from: PlayingFrom? = null,
+    /** Which saved queue this is, for [SavedPosition]; 0 in one saved before 1.0.3. */
+    val id: Long = 0,
 ) {
     /** Index and position made safe for [items] (an empty queue is never saved). */
     fun clamped(): SavedQueue = copy(index = index.coerceIn(0, (items.size - 1).coerceAtLeast(0)), positionMs = positionMs.coerceAtLeast(0))
+
+    /** The queue at [position], or null if that's for another queue. */
+    fun at(position: SavedPosition): SavedQueue? =
+        if (position.queue == id) copy(index = position.index, positionMs = position.positionMs).clamped() else null
 
     fun encode(): String = json.encodeToString(serializer(), this)
 
@@ -45,6 +51,25 @@ data class SavedQueue(
                 json.decodeFromString(serializer(), text).takeIf { it.items.isNotEmpty() }?.clamped()
             } catch (_: SerializationException) {
                 null
+            } catch (_: IllegalArgumentException) {
+                null
+            }
+    }
+}
+
+/** The song and position reached in the [SavedQueue] whose id is [queue], saved apart as it changes all the time. */
+@Serializable
+data class SavedPosition(
+    val queue: Long,
+    val index: Int,
+    val positionMs: Long,
+) {
+    fun encode(): String = Json.encodeToString(serializer(), this)
+
+    companion object {
+        fun decode(text: String): SavedPosition? =
+            try {
+                Json.decodeFromString(serializer(), text)
             } catch (_: IllegalArgumentException) {
                 null
             }

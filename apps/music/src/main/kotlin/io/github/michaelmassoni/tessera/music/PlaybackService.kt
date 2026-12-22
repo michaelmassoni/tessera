@@ -11,6 +11,7 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
+import androidx.media3.common.Timeline
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
@@ -41,6 +42,7 @@ import io.github.michaelmassoni.tessera.music.data.LibraryLoader
 import io.github.michaelmassoni.tessera.music.data.LikeStore
 import io.github.michaelmassoni.tessera.music.data.MusicSettings
 import io.github.michaelmassoni.tessera.music.data.PlayHistory
+import io.github.michaelmassoni.tessera.music.data.QueueStore
 import io.github.michaelmassoni.tessera.music.engine.BrowseTree
 import io.github.michaelmassoni.tessera.music.engine.Library
 import io.github.michaelmassoni.tessera.music.engine.PlayingFrom
@@ -67,8 +69,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
-import java.io.IOException
 import kotlin.coroutines.cancellation.CancellationException
 
 /**
@@ -77,14 +77,14 @@ import kotlin.coroutines.cancellation.CancellationException
  * strips them), so the app sends each URI in the item's request metadata and [Callback]
  * restores it.
  *
- * The queue, track, position, shuffle and repeat are saved to `queue.json` whenever they change
- * (and the position on pause), and put back, paused, when the service starts again: after the
- * app was swiped away, the process died, or from Android's "resume playback" controls.
+ * The queue, shuffle and repeat are saved whenever they change, and the track and position on their
+ * own as playback moves on (see [QueueStore]). They're put back, paused, when the service starts
+ * again: after the app was swiped away, the process died, or from Android's "resume playback" controls.
  */
 class PlaybackService : MediaLibraryService() {
     private var session: MediaLibrarySession? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private val queueFile by lazy { File(filesDir, "queue.json") }
+    private val queueStore by lazy { QueueStore.of(this) }
     private val scrobbler by lazy { Scrobbler(applicationContext, scope) }
 
     // The phone's player, and the cast device's while casting (the session plays through one or the other).
@@ -134,7 +134,7 @@ class PlaybackService : MediaLibraryService() {
                 // Tapping the player (Quick Settings, notification, lock screen) opens the app on the player.
                 .setSessionActivity(openPlayerIntent())
                 .build()
-        loadQueue()?.let { saved ->
+        queueStore.load()?.let { saved ->
             player.setMediaItems(saved.items.map(::mediaItem), saved.index, saved.positionMs)
             shuffled = saved.shuffle
             unshuffled = saved.unshuffled
@@ -172,23 +172,39 @@ class PlaybackService : MediaLibraryService() {
 
     private val listener =
         object : Player.Listener {
+            private var queueChanged = false
+
+            override fun onTimelineChanged(
+                timeline: Timeline,
+                reason: Int,
+            ) {
+                // The other reason, a song's length becoming known, changes nothing that's saved.
+                if (reason == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) queueChanged = true
+            }
+
             override fun onEvents(
                 player: Player,
                 events: Player.Events,
             ) {
-                if (events.containsAny(
-                        Player.EVENT_TIMELINE_CHANGED,
-                        Player.EVENT_MEDIA_ITEM_TRANSITION,
+                // First, so the order before shuffling is saved too.
+                if (events.contains(Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED)) reorderForShuffle(player)
+                if (queueChanged ||
+                    events.containsAny(
                         Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED,
                         Player.EVENT_REPEAT_MODE_CHANGED,
                         Player.EVENT_PLAYLIST_METADATA_CHANGED,
+                    )
+                ) {
+                    queueChanged = false
+                    saveQueue(player)
+                } else if (events.containsAny(
+                        Player.EVENT_MEDIA_ITEM_TRANSITION,
                         Player.EVENT_IS_PLAYING_CHANGED,
                         Player.EVENT_POSITION_DISCONTINUITY,
                     )
                 ) {
-                    saveQueue(player)
+                    savePosition(player)
                 }
-                if (events.contains(Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED)) reorderForShuffle(player)
                 if (events.contains(Player.EVENT_IS_PLAYING_CHANGED)) keepSavingPosition(player)
                 if (events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION) || events.contains(Player.EVENT_IS_PLAYING_CHANGED)) {
                     recordPlay(player)
@@ -253,7 +269,7 @@ class PlaybackService : MediaLibraryService() {
     /** Stop when the user swipes the app away while nothing is playing. */
     override fun onTaskRemoved(rootIntent: Intent?) {
         val player = session?.player
-        player?.let(::saveQueue)
+        player?.let(::savePosition)
         if (player == null || !player.playWhenReady || player.mediaItemCount == 0) stopSelf()
     }
 
@@ -261,7 +277,7 @@ class PlaybackService : MediaLibraryService() {
     @OptIn(UnstableApi::class)
     override fun onDestroy() {
         session?.run {
-            saveQueue(player)
+            savePosition(player)
             remote?.release()
             equalizer.release()
             soundListener?.let(settings::stopListening)
@@ -272,6 +288,8 @@ class PlaybackService : MediaLibraryService() {
         Cast.disconnect()
         session = null
         scope.cancel()
+        // After a swipe away Android may end the process as soon as this returns.
+        queueStore.flush()
         super.onDestroy()
     }
 
@@ -411,7 +429,7 @@ class PlaybackService : MediaLibraryService() {
             scope.launch {
                 while (isActive) {
                     delay(POSITION_SAVE_MS)
-                    saveQueue(player)
+                    savePosition(player)
                     scrobbler.progress(player)
                 }
             }
@@ -447,30 +465,13 @@ class PlaybackService : MediaLibraryService() {
         )
     }
 
-    /** Writes the queue off the main thread; an empty queue removes the file. */
-    private fun saveQueue(player: Player) {
-        val text = snapshot(player)?.encode()
-        scope.launch(Dispatchers.IO) {
-            try {
-                if (text == null) {
-                    queueFile.delete()
-                } else {
-                    val temp = File(queueFile.path + ".tmp")
-                    temp.writeText(text)
-                    temp.renameTo(queueFile)
-                }
-            } catch (_: IOException) {
-                // Not worth interrupting playback for; the previous save stays.
-            }
-        }
-    }
+    /** Saves the whole queue; an empty one is removed. Read here on the player's thread, written on another. */
+    private fun saveQueue(player: Player) = queueStore.save(snapshot(player))
 
-    private fun loadQueue(): SavedQueue? =
-        try {
-            if (queueFile.exists()) SavedQueue.decode(queueFile.readText()) else null
-        } catch (_: IOException) {
-            null
-        }
+    /** Saves only where playback is in the queue. */
+    private fun savePosition(player: Player) {
+        if (player.mediaItemCount > 0) queueStore.savePosition(player.currentMediaItemIndex, player.currentPosition)
+    }
 
     /**
      * The library as browsers see it, built off the main thread and rebuilt when Android Auto
@@ -757,7 +758,7 @@ class PlaybackService : MediaLibraryService() {
             controller: MediaSession.ControllerInfo,
             isForPlayback: Boolean,
         ): ListenableFuture<MediaItemsWithStartPosition> {
-            val saved = loadQueue() ?: return Futures.immediateFailedFuture(UnsupportedOperationException("Nothing to resume"))
+            val saved = queueStore.load() ?: return Futures.immediateFailedFuture(UnsupportedOperationException("Nothing to resume"))
             return Futures.immediateFuture(MediaItemsWithStartPosition(saved.items.map(::mediaItem), saved.index, saved.positionMs))
         }
     }

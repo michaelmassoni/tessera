@@ -35,6 +35,7 @@ import io.github.michaelmassoni.tessera.music.data.LyricsRepository
 import io.github.michaelmassoni.tessera.music.data.MusicRepository
 import io.github.michaelmassoni.tessera.music.data.MusicSettings
 import io.github.michaelmassoni.tessera.music.data.PlayHistory
+import io.github.michaelmassoni.tessera.music.data.PlaylistStore
 import io.github.michaelmassoni.tessera.music.engine.Library
 import io.github.michaelmassoni.tessera.music.engine.Likes
 import io.github.michaelmassoni.tessera.music.engine.Offline
@@ -62,8 +63,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
-import java.io.IOException
 
 class MainActivity : ComponentActivity() {
     // Goes up each time the media notification (or Quick Settings player) opens the app: the player opens.
@@ -223,8 +222,6 @@ class MainActivity : ComponentActivity() {
         load()
     }
 
-    private val playlistFile by lazy { File(filesDir, "playlists.json") }
-
     private fun load() {
         if (source == MusicSource.Server) {
             loadServer()
@@ -232,12 +229,13 @@ class MainActivity : ComponentActivity() {
         }
         lifecycleScope.launch {
             val songs = withContext(Dispatchers.IO) { MusicRepository(contentResolver).songs() }
-            // Once loaded, the playlists on screen are the latest (writes are in flight); only read them once.
-            val playlists = if (library.loaded) library.playlists else withContext(Dispatchers.IO) { readPlaylists() }
-            library =
+            val playlists = withContext(Dispatchers.IO) { PlaylistStore.of(this@MainActivity).read() }
+            val loaded =
                 withContext(Dispatchers.Default) {
                     state(songs, playlists, fromServer = false)
                 }
+            // Once loaded, the playlists on screen are the latest: one may have been edited meanwhile.
+            library = if (library.loaded) loaded.copy(playlists = library.playlists) else loaded
         }
     }
 
@@ -376,26 +374,10 @@ class MainActivity : ComponentActivity() {
         fromServer = fromServer,
     )
 
-    private fun readPlaylists(): List<Playlist> =
-        try {
-            if (playlistFile.exists()) Playlists.decode(playlistFile.readText()) else emptyList()
-        } catch (_: IOException) {
-            emptyList()
-        }
-
-    /** Applies a change to the playlists on screen at once, then writes them. */
+    /** Applies a change to the playlists on screen at once, and to the saved ones. */
     private fun editPlaylists(change: (List<Playlist>) -> List<Playlist>) {
-        val updated = change(library.playlists)
-        library = library.copy(playlists = updated)
-        val text = Playlists.encode(updated)
-        lifecycleScope.launch(Dispatchers.IO) {
-            val _ =
-                runCatching {
-                    val temp = File(playlistFile.path + ".tmp")
-                    temp.writeText(text)
-                    temp.renameTo(playlistFile)
-                }
-        }
+        library = library.copy(playlists = change(library.playlists))
+        PlaylistStore.of(this).edit(change)
     }
 
     private inner class LibraryActionsImpl : LibraryActions {

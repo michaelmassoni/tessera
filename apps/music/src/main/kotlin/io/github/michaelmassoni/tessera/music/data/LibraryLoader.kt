@@ -5,12 +5,10 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import io.github.michaelmassoni.tessera.music.engine.Playlist
-import io.github.michaelmassoni.tessera.music.engine.Playlists
 import io.github.michaelmassoni.tessera.music.engine.Song
 import io.github.michaelmassoni.tessera.music.server.MusicSource
 import io.github.michaelmassoni.tessera.music.server.ServerLibrary
 import io.github.michaelmassoni.tessera.music.server.ServerStore
-import java.io.File
 
 /**
  * The library for the playback service (Android Auto browses it without the app open): the
@@ -33,7 +31,6 @@ object LibraryLoader {
             }
         if (context.checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED) return emptyList<Song>() to emptyList()
         val songs = MusicRepository(context.contentResolver).songs()
-        val playlists = runCatching { Playlists.decode(File(context.filesDir, "playlists.json").readText()) }.getOrDefault(emptyList())
-        return songs to playlists
+        return songs to PlaylistStore.of(context).read()
     }
 }

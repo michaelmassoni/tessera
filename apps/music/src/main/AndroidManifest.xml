@@ -27,11 +27,11 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Tessera">
         <!-- Left out of Tessera backups: the queue (content URIs that only mean something on this
-             phone), the server sign-in (its password only decrypts on this phone) and the saved
-             server library (fetched again). -->
+             phone) and the position in it, the server sign-in (its password only decrypts on this
+             phone), the saved server library (fetched again) and downloaded songs (downloaded again). -->
         <meta-data
             android:name="io.github.michaelmassoni.tessera.BACKUP_EXCLUDE"
-            android:value="files/queue.json,files/server-library.json,prefs/music_server.xml" />
+            android:value="files/queue.json,files/queue-position.json,files/server-library.json,files/downloads/,prefs/music_server.xml" />
         <!-- Android Auto: Music is a media app; the car browses PlaybackService's library. -->
         <meta-data
             android:name="com.google.android.gms.car.application"

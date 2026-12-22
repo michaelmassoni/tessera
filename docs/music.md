@@ -49,10 +49,14 @@ a Media3 `MediaSessionService`.
   times.
 - **Audio focus:** pauses for calls and ducks for navigation prompts (Media3 handles audio
   focus). Unplugging headphones pauses ("becoming noisy").
-- **Resuming:** `PlaybackService` saves the queue (URI, title, artist, album per track), current
-  track, position, shuffle and repeat to `queue.json` whenever they change, every 10 seconds
-  while playing, and when the app is swiped away. When the service starts again it puts the queue
-  back, paused. Media3's `onPlaybackResumption` serves the same file, so Android's media controls
+- **Resuming:** `PlaybackService` saves the queue (URI, title, artist, album per track), shuffle and
+  repeat to `queue.json` whenever they change. The current track and position go to the small
+  `queue-position.json`: when they change, every 10 seconds while playing, when the app is swiped
+  away and when the service ends (which waits up to a second for the save). That file names the queue
+  it's for, so a position left from another queue is ignored, and a queue saved before 1.0.3 (with the
+  position only in `queue.json`) still loads. `QueueStore` (unit tested) encodes and writes both off
+  the main thread, in order. When the service starts again it puts the queue
+  back, paused. Media3's `onPlaybackResumption` serves the same queue, so Android's media controls
   and Bluetooth "play" resume it too (`MediaButtonReceiver` is declared for that).
 - **Progress** is its own flow, ticking twice a second while playing. Only the progress line and
   the seek slider read it, so the rest of the player doesn't recompose with each tick.
@@ -62,6 +66,9 @@ a Media3 `MediaSessionService`.
 - Kept by the app in `playlists.json` (by MediaStore song id), not in MediaStore, whose
   playlists are deprecated and unreliable on Android 12+. Songs that leave the library are
   skipped when shown and stay in the file in case they come back.
+- `PlaylistStore` (unit tested) makes and writes edits one at a time, in order. A `playlists.json`,
+  `likes.json` or `plays.json` that won't read is renamed to `<name>.unreadable-<time>`, not
+  written over.
 - **Playlists tab:** New playlist, then every playlist with its song count.
 - **Adding:** long-press a song (Songs tab or search) for a sheet with Add to playlist, which
   lists the playlists and New playlist. A song already in a playlist isn't added twice.
@@ -471,6 +478,10 @@ server can be downloaded. Songs on the phone (local library) need nothing.
 - **On the phone:** `files/downloads/<account>/`, one file per song named by its server id, never
   evicted. Playback uses the file before the network, so it plays with no connection. Files are
   written as `.part` and renamed when complete.
+- **Backups** leave the songs out (they can be gigabytes) but hold what was chosen to download.
+  Restoring leaves the songs on the phone alone, also with an older backup that has songs in it; the
+  next library refresh then downloads what's missing and deletes what the restored choices don't
+  need. On a new phone that follows signing in to the server again.
 - **In the background:** WorkManager foreground work (dataSync) with a progress notification and
   Cancel; one pass at a time, a new pass replacing a running one. Wi-Fi only by default. A song that
   fails is tried again on the next pass. Notifications are asked for the first time a download is

@@ -18,7 +18,7 @@ object PlayHistory {
 
     fun read(context: Context): Map<Long, Long> =
         synchronized(lock) {
-            runCatching { Json.decodeFromString(serializer, file(context).readText()) }.getOrDefault(emptyMap())
+            file(context).readOrSetAside { Json.decodeFromString(serializer, it) }.orEmpty()
         }
 
     /** Records [songId] as played now. Blocking: call off the main thread. */
@@ -29,13 +29,7 @@ object PlayHistory {
         if (songId <= 0) return
         synchronized(lock) {
             val updated = read(context) + (songId to System.currentTimeMillis())
-            val f = file(context)
-            val temp = File(f.path + ".tmp")
-            val _ =
-                runCatching {
-                    temp.writeText(Json.encodeToString(serializer, updated))
-                    temp.renameTo(f)
-                }
+            file(context).replaceText(Json.encodeToString(serializer, updated))
         }
     }
 }
