@@ -11,9 +11,12 @@ data class Birthday(
     val day: MonthDay,
     val year: Int?,
 ) {
-    /** 29 February is the last day of February in other years. */
+    /**
+     * 29 February is the last day of February in other years. Said as every 12 months: Android skips the other
+     * years of a yearly rule that starts on that day.
+     */
     val rrule: String
-        get() = if (day == LEAP_DAY) "FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=-1" else "FREQ=YEARLY"
+        get() = if (day == LEAP_DAY) "FREQ=MONTHLY;INTERVAL=12;BYMONTHDAY=-1" else "FREQ=YEARLY"
 
     /** The first one shown: the day they were born, though not before the calendar database's own start. */
     val first: LocalDate

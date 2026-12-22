@@ -29,7 +29,7 @@ class BirthdayTest {
         assertEquals("FREQ=YEARLY", of("--12-09")!!.rrule)
         val leap = of("1992-02-29")!!
         assertEquals(LocalDate.of(1992, 2, 29), leap.first)
-        assertEquals("FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=-1", leap.rrule)
+        assertEquals("FREQ=MONTHLY;INTERVAL=12;BYMONTHDAY=-1", leap.rrule)
         assertEquals(LocalDate.of(1970, 2, 28), of("--02-29")!!.first)
     }
 
