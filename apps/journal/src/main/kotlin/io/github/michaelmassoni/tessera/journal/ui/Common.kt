@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -28,7 +29,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
@@ -66,13 +66,17 @@ internal val Mood.face: Int
             Mood.Great -> R.drawable.ic_mood_great
         }
 
-/** From the theme's tertiary (awful) to its primary (great): the container, and what's drawn on it. */
-@Composable
-internal fun Mood.colors(): Pair<Color, Color> {
-    val scheme = MaterialTheme.colorScheme
-    val at = ordinal / (Mood.entries.size - 1f)
-    return lerp(scheme.tertiaryContainer, scheme.primaryContainer, at) to lerp(scheme.onTertiaryContainer, scheme.onPrimaryContainer, at)
-}
+/**
+ * The container, and what's drawn on it: tertiary for the bad moods, secondary for Okay, primary for
+ * the good ones. Always a pair as the theme made it, never a blend of two: in some wallpapers' dark
+ * themes one container is light and the other dark, and halfway the face can't be seen.
+ */
+internal fun Mood.colors(scheme: ColorScheme): Pair<Color, Color> =
+    when (this) {
+        Mood.Awful, Mood.Bad -> scheme.tertiaryContainer to scheme.onTertiaryContainer
+        Mood.Okay -> scheme.secondaryContainer to scheme.onSecondaryContainer
+        Mood.Good, Mood.Great -> scheme.primaryContainer to scheme.onPrimaryContainer
+    }
 
 @Composable
 internal fun locale(): Locale = LocalConfiguration.current.locales[0]

@@ -25,6 +25,7 @@ One page for each date, never two. Opening today again later goes back to the sa
   in the app. **Another question** shows the next; **Answer** puts it at the top of the page and opens the
   keyboard. Each date starts on its own question. Can be turned off.
 - **Past days** can be written and changed; days to come can't.
+- **Date:** the title, shortened when Undo and Redo or large text leave less room; TalkBack reads it in full.
 - **Menu:** Share (the text), Delete (with Undo). A page with no text, mood or photos isn't kept.
 
 A day is the date on the phone's clock, and keeps its date when the time zone changes.
@@ -32,14 +33,14 @@ A day is the date on the phone's clock, and keeps its date when the time zone ch
 ## Screens
 
 - **Timeline (home):** `TesseraSearchTopBar` with Calendar and Settings inside it, then the pages, newest first,
-  under a heading for each month. A page shows its day, up to 4 lines, its mood and its first photo.
-  **Write** (the button) opens today.
+  under a heading for each month. A page shows its day, up to 4 lines, its mood and its first photo. One
+  with only a mood shows it larger, beside the day. **Write** (the button) opens today.
 - **On this day:** above the timeline, the pages from this date in earlier years, each headed "1 year ago".
   A page of 29 February also shows on 28 February in years without one.
 - **Search:** every word typed must be in the page's text, ignoring case and accents, as you type.
 - **Calendar:** a month at a time, by swiping, with the arrows, or with **Go to date**. Written days are filled,
-  coloured by mood, with the mood's face, so colour is never the only sign. Tapping a day opens its page.
-  Weeks start on the locale's first day.
+  coloured by mood (three colours: bad, okay, good), with the mood's face, so colour is never the only sign.
+  Tapping a day opens its page. Weeks start on the locale's first day.
 - **Lock:** as in Authenticator.
 
 | Window | Layout |

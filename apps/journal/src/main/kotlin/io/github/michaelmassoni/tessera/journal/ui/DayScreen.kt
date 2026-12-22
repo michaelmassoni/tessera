@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -35,6 +36,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -65,6 +67,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.michaelmassoni.tessera.journal.R
@@ -95,10 +98,7 @@ internal fun DayScreen(
         modifier = modifier,
         topBar = {
             TopAppBar(
-                title = {
-                    val title = formatDate(date, if (date.year == today.year) "EEEEdMMMM" else "EEEdMMMyyyy")
-                    Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                },
+                title = { DayTitle(date, today) },
                 navigationIcon = {
                     IconButton(onClick = actions::back) {
                         Icon(
@@ -141,6 +141,23 @@ internal fun DayScreen(
                 PageField(text, blank, Modifier.focusRequester(focus))
             }
         }
+    }
+}
+
+/** The date, in the longest form there's room for: Undo and Redo take some, and so does large text. */
+@Composable
+private fun DayTitle(
+    date: LocalDate,
+    today: LocalDate,
+) {
+    val forms = if (date.year == today.year) listOf("EEEEdMMMM", "EEEdMMM", "dMMM") else listOf("EEEdMMMyyyy", "dMMMyyyy", "yMd")
+    val titles = forms.map { formatDate(date, it) }
+    val full = fullDate(date)
+    val measurer = rememberTextMeasurer()
+    val style = LocalTextStyle.current
+    BoxWithConstraints {
+        val title = titles.firstOrNull { measurer.measure(it, style, maxLines = 1).size.width <= constraints.maxWidth } ?: titles.last()
+        Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { contentDescription = full })
     }
 }
 
@@ -205,7 +222,7 @@ private fun MoodPicker(
     Row(modifier.selectableGroup().semantics { contentDescription = group }) {
         Mood.entries.forEach { option ->
             val chosen = option == mood
-            val (container, content) = option.colors()
+            val (container, content) = option.colors(MaterialTheme.colorScheme)
             val label = stringResource(option.label)
             Box(
                 Modifier

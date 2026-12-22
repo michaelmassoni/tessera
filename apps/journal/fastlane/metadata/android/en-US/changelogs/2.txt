@@ -1,0 +1,1 @@
+Fixed: the Okay face could be invisible in dark theme, and the date was cut off while writing. Days with only a mood look tidier in the list.
