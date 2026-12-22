@@ -49,7 +49,7 @@ class MainActivity : ComponentActivity() {
                     volumes = { StorageVolumes.list(applicationContext) },
                     io = Dispatchers.IO,
                     ops = FileOperations(freeSpace = AndroidFreeSpace(applicationContext)),
-                    trash = Trash(File(filesDir, "trash.json")),
+                    trash = Trash(File(filesDir, "trash.json"), mounted = applicationContext::readableRoots),
                     // Copies, moves and zips run in a foreground service, so they finish after the app is left.
                     startTransfer = { kind, files, target, options ->
                         askForNotifications()
@@ -117,6 +117,10 @@ class MainActivity : ComponentActivity() {
         const val ACTION_DOWNLOADS = "io.github.michaelmassoni.tessera.files.DOWNLOADS"
     }
 }
+
+/** The mounted volumes, or none before access is granted: files can't be told from missing ones then. */
+private fun Context.readableRoots(): List<File> =
+    if (Environment.isExternalStorageManager()) StorageVolumes.list(this).map { it.root } else emptyList()
 
 internal fun Context.filesSettings() = SharedPreferencesFilesSettings(getSharedPreferences("settings", Context.MODE_PRIVATE))
 

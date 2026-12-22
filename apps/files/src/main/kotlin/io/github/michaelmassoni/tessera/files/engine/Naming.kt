@@ -5,6 +5,9 @@ import java.io.File
 enum class NameProblem { Empty, Reserved, InvalidCharacter, TooLong, Exists }
 
 object Naming {
+    /** The longest file name Android's file systems take, in UTF-8 bytes. */
+    const val MAX_BYTES = 255
+
     /** Extensions that belong together, so "x.tar.gz" becomes "x (1).tar.gz", not "x.tar (1).gz". */
     private val COMPOUND = listOf(".tar.gz", ".tar.bz2", ".tar.xz", ".tar.zst")
 
@@ -38,6 +41,23 @@ object Naming {
         return "$stem ($n)$ext"
     }
 
+    /** [name] cut to at most [maxBytes] of UTF-8, between characters, keeping its extension if that fits. */
+    fun shorten(
+        name: String,
+        maxBytes: Int,
+    ): String {
+        if (name.toByteArray().size <= maxBytes) return name
+        val (stem, extension) = split(name)
+        val keepsExtension = extension.toByteArray().size <= maxBytes / 2
+        val ext = if (keepsExtension) extension else ""
+        var base = if (keepsExtension) stem else name
+        while (base.toByteArray().size + ext.toByteArray().size > maxBytes) {
+            base = base.substring(0, base.offsetByCodePoints(base.length, -1))
+        }
+        // FAT cards drop spaces and dots at the end of a name.
+        return base.trimEnd(' ', '.') + ext
+    }
+
     fun validate(
         name: String,
         dir: File? = null,
@@ -46,7 +66,7 @@ object Naming {
             name.isBlank() -> NameProblem.Empty
             name == "." || name == ".." -> NameProblem.Reserved
             name.any { it == '/' || it == '\u0000' } -> NameProblem.InvalidCharacter
-            name.toByteArray().size > 255 -> NameProblem.TooLong
+            name.toByteArray().size > MAX_BYTES -> NameProblem.TooLong
             dir != null && File(dir, name).exists() -> NameProblem.Exists
             else -> null
         }

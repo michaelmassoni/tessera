@@ -2,6 +2,7 @@ package io.github.michaelmassoni.tessera.files.ui
 
 import android.text.format.Formatter
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -181,10 +182,16 @@ private fun TrashRow(
         onClick = onToggle,
         leadingContent = { Icon(painterResource(type.icon()), contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
         supportingContent = {
-            Text(
-                "${Formatter.formatShortFileSize(context, item.size)} · ${pluralStringResource(R.plurals.days_left, daysLeft, daysLeft)}",
-                maxLines = 1,
-            )
+            Column {
+                Text(
+                    "${Formatter.formatShortFileSize(
+                        context,
+                        item.size,
+                    )} · ${pluralStringResource(R.plurals.days_left, daysLeft, daysLeft)}",
+                    maxLines = 1,
+                )
+                if (item.recovered) Text(stringResource(R.string.trash_recovered))
+            }
         },
         trailingContent = { Checkbox(checked = selected, onCheckedChange = null) },
     ) { Text(item.name, maxLines = 1, overflow = TextOverflow.Ellipsis) }

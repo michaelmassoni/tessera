@@ -50,7 +50,7 @@ class FilesViewModelTest {
                 { listOf(volume) },
                 dispatcher,
                 FileOperations(freeSpace = { it.usableSpace }),
-                Trash(File(tmp.root, "trash.json")),
+                Trash(File(tmp.root, "trash.json"), { listOf(root) }),
             )
     }
 
@@ -167,6 +167,19 @@ class FilesViewModelTest {
         assertFalse(File(root, "Download/b.txt").exists())
         assertTrue(vm.back())
         assertNull(vm.state.value.trash)
+    }
+
+    @Test fun `files lost from the trash's index are listed when Trash opens`() {
+        vm.open(File(root, "Download"))
+        vm.delete(listOf(File(root, "Download/a.txt")))
+        assertTrue(File(tmp.root, "trash.json").delete())
+        vm.openTrash()
+        val item =
+            vm.state.value.trash!!
+                .items
+                .single()
+        assertEquals("a.txt", item.name)
+        assertTrue(item.recovered)
     }
 
     @Test fun `search finds nested matches from the current folder`() {

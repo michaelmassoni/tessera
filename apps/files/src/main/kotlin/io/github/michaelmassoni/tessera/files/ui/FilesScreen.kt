@@ -1098,6 +1098,15 @@ private fun TrashPreview() {
             TrashedItem("1", "/storage/emulated/0/Download/Invoice.pdf", "", now - day, isDirectory = false, size = 182_000),
             TrashedItem("2", "/storage/emulated/0/DCIM/Holiday", "", now - 12 * day, isDirectory = true, size = 48_000_000),
             TrashedItem("3", "/storage/emulated/0/Music/Demo.mp3", "", now - 29 * day, isDirectory = false, size = 4_200_000),
+            TrashedItem(
+                "4",
+                "/storage/ABCD-1234/Download/Notes.txt",
+                "",
+                now,
+                isDirectory = false,
+                size = 2_000,
+                recovered = true,
+            ),
         )
     io.github.michaelmassoni.tessera.core.design.TesseraTheme(dynamicColor = false) {
         TrashScreen(TrashState(items, selection = setOf("2")), PreviewActions, remember { SnackbarHostState() }, now = now)

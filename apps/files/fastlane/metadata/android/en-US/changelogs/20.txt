@@ -1,0 +1,1 @@
+Files deleted on an SD card stay in Trash while the card is out. Files missing from Trash's list, after a reinstall for example, are back in it. Files with very long names can be deleted.
