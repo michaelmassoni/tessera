@@ -63,6 +63,9 @@ jobs:
         # 2026-12-21). assembleRelease still runs lintVitalRelease.
         run: ./gradlew :apps:${{ steps.tag.outputs.app }}:assembleRelease --console=plain
 
+      - name: Check that R8 kept the widgets working
+        run: scripts/check-widget-callbacks.sh ${{ steps.tag.outputs.app }}
+
       - name: Publish GitHub release
         env:
           GH_TOKEN: ${{ github.token }}

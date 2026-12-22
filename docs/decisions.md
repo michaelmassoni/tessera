@@ -10,6 +10,18 @@ The maintainer chose them from the suggestions in the suite check of 2026-12-22.
 the bugs and missing features in that check are done (docs/reviews/2026-12-22-suite-check.md). Each gets
 its own spec first, and Translate needs research into engines, model licences and download sizes.
 
+## 2026-12-22: Widget R8 rules are shared, and CI builds release APKs (Accepted)
+
+Health 1.1.0 to 1.6.1 shipped a widget whose habit buttons couldn't work: R8 had removed the
+constructor Glance calls by reflection. Calendar had the same bug in 0.5 and got keep rules, which
+were then copied into each new widget app; Health and Podcasts were missed. No check could see it,
+because CI never ran R8 before a tag.
+
+**Decision:** the rules live in `build-logic/glance-rules.pro` and apply to every app. CI on main
+builds every release APK (`assembleRelease` instead of `compileReleaseKotlin`) and
+`scripts/check-widget-callbacks.sh` checks the widget classes in them; the release workflow runs the
+same check before it publishes. PRs still only compile release Kotlin, to stay quick.
+
 ## 2026-12-21: One page transition for every app (Accepted)
 
 An audit on 2026-12-21 found five kinds of page change across the suite: Settings slid and faded

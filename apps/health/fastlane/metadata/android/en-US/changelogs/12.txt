@@ -1,0 +1,1 @@
+Fixed: ticking a habit in the home screen widget works again.
