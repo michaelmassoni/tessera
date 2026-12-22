@@ -76,6 +76,7 @@ import io.github.michaelmassoni.tessera.calendar.Detail
 import io.github.michaelmassoni.tessera.calendar.EditorState
 import io.github.michaelmassoni.tessera.calendar.R
 import io.github.michaelmassoni.tessera.calendar.data.CalendarRepository
+import io.github.michaelmassoni.tessera.calendar.engine.Answer
 import io.github.michaelmassoni.tessera.calendar.engine.CalendarInfo
 import io.github.michaelmassoni.tessera.calendar.engine.EventDraft
 import io.github.michaelmassoni.tessera.calendar.engine.RecurrenceWords
@@ -122,6 +123,7 @@ fun EventDetailSheet(
     onEdit: (Scope) -> Unit,
     onDelete: (Scope) -> Unit,
     onMap: (String) -> Unit,
+    onAnswer: (Answer) -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -135,7 +137,10 @@ fun EventDetailSheet(
     val repeating = event.rrule != null
     val writable = detail.calendar?.writable != false
     ModalBottomSheet(onDismissRequest = onDismiss, modifier = modifier) {
-        Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(
+            Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 val color = detail.calendar?.color ?: instance.color
                 Box(Modifier.size(16.dp).clip(RoundedCornerShape(4.dp)).background(Color(color)))
@@ -163,6 +168,9 @@ fun EventDetailSheet(
                 }
             DetailRow(DesignR.drawable.ic_schedule, time)
             event.rrule?.let { DetailRow(DesignR.drawable.ic_repeat, describe(it, recurrenceWords(resources))) }
+            if (detail.guests.list.isNotEmpty()) {
+                Invitation(detail.guests, writable, repeating, detail.calendar?.sendsAnswers, onAnswer)
+            }
             if (event.location.isNotBlank()) DetailRow(DesignR.drawable.ic_location_on, event.location) { onMap(event.location) }
             if (event.description.isNotBlank()) DetailRow(DesignR.drawable.ic_notes, event.description)
             event.reminders.forEach { DetailRow(DesignR.drawable.ic_notifications, reminderLabel(it, resources)) }

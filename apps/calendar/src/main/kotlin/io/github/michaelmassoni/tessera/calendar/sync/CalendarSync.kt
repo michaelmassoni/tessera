@@ -28,6 +28,7 @@ import io.github.michaelmassoni.tessera.core.dav.stopsSync
 import java.net.URI
 import java.net.URLEncoder
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.util.UUID
 import android.icu.util.TimeZone as IcuTimeZone
@@ -62,7 +63,9 @@ class CalendarSync(
     )
 
     fun syncAll() {
-        val remote = runCatching { CalendarDavStore(context).account?.home?.let { client.calendars(it, "VEVENT") } }.getOrNull()
+        val home = CalendarDavStore(context).account?.home
+        val remote = runCatching { home?.let { client.calendars(it, "VEVENT") } }.getOrNull()
+        val _ = runCatching { home?.let(::learnAddresses) }
         for (cal in localCalendars()) {
             problems.carryOn {
                 remote?.firstOrNull { sameHref(it.href, cal.href) }?.let { r -> refreshCalendar(cal, r.displayName, r.color, r.writable) }
@@ -70,6 +73,38 @@ class CalendarSync(
             }
         }
         problems.report()
+    }
+
+    /**
+     * Keeps with each calendar which addresses are the person's own, so invitations can be answered, and
+     * whether the server passes answers on. Asked once a day.
+     */
+    private fun learnAddresses(home: String) {
+        val today = LocalDate.now().toString()
+        val known =
+            resolver
+                .query(
+                    calendarsUri,
+                    arrayOf(Calendars.CAL_SYNC5),
+                    "${Calendars.ACCOUNT_NAME} = ? AND ${Calendars.ACCOUNT_TYPE} = ?",
+                    arrayOf(account.name, account.type),
+                    null,
+                )?.use { c -> generateSequence { if (c.moveToNext()) c.getString(0).orEmpty() else null }.toList() }
+                .orEmpty()
+        if (known.all { it == today }) return
+        val addresses = client.emailAddresses(home)
+        val values =
+            ContentValues().apply {
+                put(Calendars.CAL_SYNC3, addresses.joinToString(","))
+                put(Calendars.CAL_SYNC4, if (client.sendsAnswers(home)) "1" else "0")
+                put(Calendars.CAL_SYNC5, today)
+            }
+        resolver.update(
+            calendarsUri,
+            values,
+            "${Calendars.ACCOUNT_NAME} = ? AND ${Calendars.ACCOUNT_TYPE} = ?",
+            arrayOf(account.name, account.type),
+        )
     }
 
     private fun localCalendars(): List<LocalCalendar> {
@@ -245,6 +280,7 @@ class CalendarSync(
             }
 
             reply.code == 412 || (reply.code == 409 && main.name != null) -> {
+                answerAgain(cal, main, resource, name)
                 refetch += name
             }
 
@@ -252,6 +288,28 @@ class CalendarSync(
             else -> {
                 problems.refused("PUT", reply)
             }
+        }
+    }
+
+    /**
+     * The server's copy changed, and its version wins. But an answer to an invitation isn't lost for that,
+     * as someone else answering first is enough to change it: it's given again on the server's version.
+     */
+    private fun answerAgain(
+        cal: LocalCalendar,
+        main: LocalEvent,
+        resource: EventResource,
+        name: String,
+    ) {
+        val answers = main.raw?.let { ics.onlyAnswers(resource, it, Instant.now()) } ?: return
+        repeat(ANSWER_TRIES) { attempt ->
+            val latest = client.fetch(cal.href, listOf(href(cal, name))).firstOrNull() ?: return
+            // Null when the event or the invitation is gone: then there's nothing to answer.
+            val text = latest.data?.let { ics.answer(it, answers, Instant.now()) } ?: return
+            val reply = client.put(href(cal, name), text, latest.etag ?: return)
+            if (reply.isSuccess) return
+            // 412: changed yet again.
+            if (reply.code != 412 || attempt == ANSWER_TRIES - 1) return problems.refused("PUT", reply)
         }
     }
 
@@ -623,6 +681,8 @@ class CalendarSync(
     ) = runCatching { URI(a).path.trimEnd('/') == URI(b).path.trimEnd('/') }.getOrDefault(a == b)
 
     companion object {
+        private const val ANSWER_TRIES = 3
+
         /** CAL_SYNC2 on a calendar whose colour was changed here and not yet sent. */
         const val COLOR_DIRTY = "color"
     }

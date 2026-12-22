@@ -207,4 +207,22 @@
     <string name="past_events">Past events</string>
     <!-- Launcher shortcuts (long-press the icon). -->
     <string name="shortcut_new_event">New event</string>
+    <string name="going">Going?</string>
+    <string name="going_series">Going? This answers for every occurrence.</string>
+    <string name="answer_yes">Yes</string>
+    <string name="answer_maybe">Maybe</string>
+    <string name="answer_no">No</string>
+    <string name="answer_not_sent">Your server doesn\'t send answers. The organiser only sees yours if they use the same server.</string>
+    <plurals name="guests">
+        <item quantity="one">%d guest</item>
+        <item quantity="other">%d guests</item>
+    </plurals>
+    <string name="guests_yes">Yes: %1$d</string>
+    <string name="guests_maybe">Maybe: %1$d</string>
+    <string name="guests_no">No: %1$d</string>
+    <string name="guests_waiting">Waiting: %1$d</string>
+    <string name="guest_organizer">Organiser</string>
+    <string name="guest_optional">Optional</string>
+    <string name="guest_waiting">No answer yet</string>
+    <string name="guest_me">%1$s (you)</string>
 </resources>
