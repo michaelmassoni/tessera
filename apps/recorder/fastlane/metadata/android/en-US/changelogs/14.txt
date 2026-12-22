@@ -1,0 +1,1 @@
+Backups no longer include the speech model, so they're much smaller. Restoring one keeps the model you have.
