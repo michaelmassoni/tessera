@@ -93,7 +93,8 @@ The app never uploads, indexes in the background, or scans storage when nobody i
   removes them for good, and Empty trash removes everything, each after a confirmation. Items
   are deleted for good after 30 days, checked when the app starts and when Trash opens.
 - **Trash on an SD card or USB drive that's out:** its items aren't listed (they can't be restored or
-  deleted), but stay in the index and are back when it is. One that expired meanwhile goes then. An
+  deleted), but stay in the index and are back when it is. Trash says how many there are, instead of
+  that it's empty. One that expired meanwhile goes then. An
   item is forgotten only when its volume is mounted and its file is gone.
 - **Items missing from the index:** files in a mounted volume's `.Trash-tessera` that the index doesn't
   know (after a reinstall, or a damaged index) are listed again, checked at the same times. The folder

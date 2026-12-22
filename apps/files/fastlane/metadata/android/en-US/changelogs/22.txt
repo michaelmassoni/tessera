@@ -1,0 +1,1 @@
+Trash says when deleted files are on an SD card or USB drive that's out, instead of saying it's empty.

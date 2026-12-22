@@ -63,6 +63,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.github.michaelmassoni.tessera.core.design.TesseraPageTransition
 import io.github.michaelmassoni.tessera.core.design.TesseraSearchTopBar
@@ -1110,5 +1111,13 @@ private fun TrashPreview() {
         )
     io.github.michaelmassoni.tessera.core.design.TesseraTheme(dynamicColor = false) {
         TrashScreen(TrashState(items, selection = setOf("2")), PreviewActions, remember { SnackbarHostState() }, now = now)
+    }
+}
+
+@Preview(widthDp = 411, heightDp = 891)
+@Composable
+private fun TrashAwayPreview() {
+    io.github.michaelmassoni.tessera.core.design.TesseraTheme(dynamicColor = false) {
+        TrashScreen(TrashState(away = 2), PreviewActions, remember { SnackbarHostState() })
     }
 }
