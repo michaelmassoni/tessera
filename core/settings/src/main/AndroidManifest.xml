@@ -9,7 +9,16 @@
         </intent>
     </queries>
 
+    <!-- Automatic backups (docs/backup.md): the schedule survives a restart, and a failure can be told. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
     <application>
+        <service
+            android:name="io.github.michaelmassoni.tessera.core.settings.AutoBackupJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
         <!--
             Shares appearance settings between Tessera apps. Exported without a permission on
             purpose: the provider checks that the caller has the same signing certificate (see

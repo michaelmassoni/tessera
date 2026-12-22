@@ -38,6 +38,8 @@ fun TesseraPasswordField(
     enabled: Boolean = true,
     isError: Boolean = false,
     supportingText: String? = null,
+    /** What TalkBack calls the show button; name the field in it when a screen has two. */
+    showLabel: String = stringResource(R.string.design_show_password),
     onDone: () -> Unit = {},
 ) {
     val state = rememberTextFieldState(value)
@@ -63,7 +65,7 @@ fun TesseraPasswordField(
             IconButton(onClick = { show = !show }) {
                 Icon(
                     painterResource(if (show) R.drawable.ic_visibility_off else R.drawable.ic_visibility),
-                    contentDescription = stringResource(if (show) R.string.design_hide_password else R.string.design_show_password),
+                    contentDescription = if (show) stringResource(R.string.design_hide_password) else showLabel,
                 )
             }
         },

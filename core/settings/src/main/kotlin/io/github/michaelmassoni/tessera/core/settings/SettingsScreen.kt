@@ -91,6 +91,8 @@ interface SettingsActions {
     fun backUpAll()
 
     fun restoreAll()
+
+    val autoBackup: AutoBackupActions
 }
 
 /** Version and other facts shown in the About section. */
@@ -120,22 +122,29 @@ fun SettingsScreen(
     importExport: (@Composable ColumnScope.() -> Unit)? = null,
     /** The apps "Back up all Tessera apps" offers; null while they're being looked for. */
     backupChoice: BackupChoice? = null,
+    autoBackup: AutoBackupPage = AutoBackupPage(),
 ) {
     val sharedCategories =
-        sharedCategories(shared, icon, launcherIcon, about, actions, importExport) { onOpen(SettingsCategory.BACKUP_APPS) }
+        sharedCategories(shared, icon, launcherIcon, about, actions, importExport, autoBackup, onOpen)
     val backupApps =
         SettingsCategory(
             key = SettingsCategory.BACKUP_APPS,
             title = stringResource(R.string.backup_choose_title),
             icon = DesignR.drawable.ic_settings_backup_restore,
         ) { BackupChoiceList(backupChoice, actions::setBackedUp) }
-    val page = (categories + sharedCategories + backupApps).firstOrNull { it.key == category }
+    val automatic =
+        SettingsCategory(
+            key = SettingsCategory.AUTO_BACKUP,
+            title = stringResource(R.string.auto_backup_title),
+            icon = DesignR.drawable.ic_settings_backup_restore,
+        ) { AutoBackupSection(autoBackup, actions.autoBackup) }
+    val page = (categories + sharedCategories + backupApps + automatic).firstOrNull { it.key == category }
     TesseraPageTransition(
         targetState = page,
         depth = {
             when (it?.key) {
                 null -> 0
-                SettingsCategory.BACKUP_APPS -> 2
+                SettingsCategory.BACKUP_APPS, SettingsCategory.AUTO_BACKUP -> 2
                 else -> 1
             }
         },
@@ -230,7 +239,8 @@ private fun sharedCategories(
     about: AboutInfo,
     actions: SettingsActions,
     importExport: (@Composable ColumnScope.() -> Unit)?,
-    onChooseApps: () -> Unit,
+    autoBackup: AutoBackupPage,
+    onOpen: (String) -> Unit,
 ): List<SettingsCategory> =
     listOf(
         SettingsCategory(
@@ -255,7 +265,7 @@ private fun sharedCategories(
                 stringResource(
                     if (importExport == null) R.string.settings_backup_summary else R.string.settings_backup_import_summary,
                 ),
-        ) { BackupSection(actions, importExport, onChooseApps) },
+        ) { BackupSection(actions, importExport, autoBackup, onOpen) },
         SettingsCategory(
             key = SettingsCategory.ABOUT,
             title = stringResource(R.string.settings_about),
@@ -464,7 +474,8 @@ private fun IconStyle.label() =
 private fun BackupSection(
     actions: SettingsActions,
     importExport: (@Composable ColumnScope.() -> Unit)?,
-    onChooseApps: () -> Unit,
+    autoBackup: AutoBackupPage,
+    onOpen: (String) -> Unit,
 ) {
     Column {
         InfoSetting(
@@ -482,13 +493,19 @@ private fun BackupSection(
         InfoSetting(
             stringResource(R.string.backup_all),
             stringResource(R.string.backup_all_summary),
-            onClick = onChooseApps,
+            onClick = { onOpen(SettingsCategory.BACKUP_APPS) },
             external = false,
         )
         InfoSetting(
             stringResource(R.string.restore_all),
             stringResource(R.string.restore_all_summary),
             onClick = actions::restoreAll,
+            external = false,
+        )
+        InfoSetting(
+            stringResource(R.string.auto_backup_title),
+            autoBackup.summary(),
+            onClick = { onOpen(SettingsCategory.AUTO_BACKUP) },
             external = false,
         )
         if (importExport != null) {
@@ -528,6 +545,8 @@ private object PreviewActions : SettingsActions {
 
     override fun restoreAll() = Unit
 
+    override val autoBackup = AutoBackupActions()
+
     override fun setTheme(theme: ThemeSettings) = Unit
 
     override fun setSyncAll(enabled: Boolean) = Unit
@@ -558,9 +577,10 @@ private val previewCategories =
     )
 
 @Composable
-private fun SettingsPreview(
+internal fun SettingsPreview(
     category: String?,
     backupChoice: BackupChoice? = null,
+    autoBackup: AutoBackupPage = AutoBackupPage(),
     importExport: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     TesseraTheme(dynamicColor = false) {
@@ -577,6 +597,7 @@ private fun SettingsPreview(
             categories = previewCategories,
             importExport = importExport,
             backupChoice = backupChoice,
+            autoBackup = autoBackup,
         )
     }
 }

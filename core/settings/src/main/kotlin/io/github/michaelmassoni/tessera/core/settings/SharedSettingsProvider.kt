@@ -49,6 +49,10 @@ class SharedSettingsProvider : ContentProvider() {
                 null
             }
 
+            METHOD_AUTO_BACKUP -> {
+                AutoBackupElsewhere.answer(AutoBackup.get(context).load())
+            }
+
             METHOD_RESTORE_STATUS -> {
                 val status = restoreStatus
                 Bundle().apply { putString(KEY_STATUS, status) }.also {
@@ -146,6 +150,7 @@ class SharedSettingsProvider : ContentProvider() {
         const val METHOD_GET = "get"
         const val METHOD_PUT = "put"
         const val METHOD_RESTORE_STATUS = "restore_status"
+        const val METHOD_AUTO_BACKUP = "auto_backup"
         const val KEY_STATUS = "status"
         const val STATUS_RUNNING = "running"
         const val STATUS_DONE = "done"

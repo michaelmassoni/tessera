@@ -9,7 +9,7 @@ android {
     defaultConfig {
         applicationId = "io.github.michaelmassoni.tessera.tasks"
         versionCode = 18
-        versionName = "1.0.3"
+        versionName = "1.1.0"
     }
 }
 

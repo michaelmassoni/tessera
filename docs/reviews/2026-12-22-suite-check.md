@@ -90,7 +90,7 @@ before fixing it.
 
 Each starts with its app's spec. The order is a suggestion.
 
-- [ ] **W3.1 Scheduled automatic backups** (suite), to a folder the person picks. Authenticator's keys
+- [x] **W3.1 Scheduled automatic backups** (suite), to a folder the person picks. Authenticator's keys
   are unencrypted in Tessera backups (decision of 2026-11-29): settle that first.
 - [x] **W3.2 Messages (1.6.0):** choose the SIM, and answer on the SIM that received the message.
 - [x] **W3.3 Podcasts (1.1.0):** carry on an interrupted download instead of starting again.

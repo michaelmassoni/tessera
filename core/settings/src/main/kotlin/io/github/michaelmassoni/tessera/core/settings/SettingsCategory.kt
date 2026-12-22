@@ -63,6 +63,9 @@ class SettingsCategory(
         /** The page Backup opens to choose the apps for "Back up all Tessera apps". */
         internal const val BACKUP_APPS = "backup_apps"
 
+        /** The page Backup opens for automatic backups. */
+        internal const val AUTO_BACKUP = "auto_backup"
+
         /** Opens [activity] (an app's settings) straight on the category [key]. */
         fun intent(
             context: Context,

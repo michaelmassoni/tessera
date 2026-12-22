@@ -13,6 +13,8 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
+import java.io.InputStream
 import java.io.OutputStream
 
 /** A backup chosen to restore, waiting for the user to confirm. */
@@ -20,24 +22,34 @@ sealed interface PendingRestore {
     val uri: Uri
     val created: Long
 
+    /** Opens it, if it's encrypted. */
+    val password: String?
+
     data class One(
         override val uri: Uri,
         override val created: Long,
         val label: String,
+        override val password: String? = null,
     ) : PendingRestore
 
     data class All(
         override val uri: Uri,
         override val created: Long,
         val labels: List<String>,
+        override val password: String? = null,
     ) : PendingRestore
 }
+
+/** The backup is encrypted: it needs its password. */
+class PasswordNeededException : IOException("Encrypted backup")
 
 /** What became of one app in a suite backup. */
 internal data class AppResult(
     val packageName: String,
     val label: String,
     val outcome: Outcome,
+    /** It failed because it can't be backed up from here at all ([BackupCandidate.problem]). */
+    val unreachable: Boolean = false,
 ) {
     enum class Outcome { BackedUp, Failed, LeftOut }
 
@@ -55,7 +67,7 @@ internal data class AppResult(
                         in off -> Outcome.LeftOut
                         else -> Outcome.Failed
                     }
-                AppResult(app.packageName, app.label, outcome)
+                AppResult(app.packageName, app.label, outcome, unreachable = app.problem != null)
             }
     }
 }
@@ -92,47 +104,78 @@ internal class BackupFlows(
     ): List<AppResult>? =
         withContext(Dispatchers.IO) {
             runCatching {
-                resolver.openOutputStream(uri, "wt")!!.use { out ->
-                    val choice = BackupChoice.of(suite.candidates(icons = false), off)
-                    val peers = suite.peers().associateBy { it.packageName }
-                    val written =
-                        BackupArchive.writeSuite(
-                            out,
-                            BackupManifest(BackupArchive.SUITE, "Tessera", 0, System.currentTimeMillis()),
-                            File(context.cacheDir, SUITE_OUT),
-                            choice.chosen.map { app ->
-                                app.packageName to { o: OutputStream ->
-                                    if (app.own) own.write(o) else suite.backUp(peers.getValue(app.packageName), o)
-                                }
-                            },
-                        )
-                    AppResult.of(choice.apps, off, written)
-                }
+                resolver.openOutputStream(uri, "wt")!!.use { writeAll(it, off, SUITE_OUT) }
             }.getOrNull()
         }
 
+    /** Writes every app that can be backed up, except those in [off], to [out]. Blocks. [temp] names a file in the cache. */
+    fun writeAll(
+        out: OutputStream,
+        off: Set<String>,
+        temp: String,
+    ): List<AppResult> {
+        val choice = BackupChoice.of(suite.candidates(icons = false), off)
+        val peers = suite.peers().associateBy { it.packageName }
+        val written =
+            BackupArchive.writeSuite(
+                out,
+                BackupManifest(BackupArchive.SUITE, "Tessera", 0, System.currentTimeMillis()),
+                File(context.cacheDir, temp),
+                choice.chosen.map { app ->
+                    app.packageName to { o: OutputStream ->
+                        if (app.own) own.write(o) else suite.backUp(peers.getValue(app.packageName), o)
+                    }
+                },
+            )
+        return AppResult.of(choice.apps, off, written)
+    }
+
+    /**
+     * What [uri] holds, decrypted if it's encrypted.
+     * @throws PasswordNeededException without a [password] for one that is, WrongPasswordException with another one.
+     */
+    private fun open(
+        uri: Uri,
+        password: String?,
+    ): InputStream {
+        val encrypted = resolver.openInputStream(uri)!!.use(EncryptedBackup::isEncrypted)
+        if (encrypted && password == null) throw PasswordNeededException()
+        val input = resolver.openInputStream(uri)!!
+        if (!encrypted) return input
+        try {
+            return EncryptedBackup.input(input, password!!)
+        } catch (e: IOException) {
+            input.close()
+            throw e
+        }
+    }
+
     /** Reads what [uri] holds, to ask before restoring. Throws [RestoreRefused] for a file that isn't a backup. */
-    suspend fun inspect(uri: Uri): PendingRestore =
+    suspend fun inspect(
+        uri: Uri,
+        password: String? = null,
+    ): PendingRestore =
         withContext(Dispatchers.IO) {
             val manifest =
-                resolver.openInputStream(uri)?.use(BackupArchive::manifest) ?: throw RestoreRefused(RestoreRefused.Reason.NotTessera)
-            if (manifest.app != BackupArchive.SUITE) return@withContext PendingRestore.One(uri, manifest.created, manifest.label)
+                open(uri, password).use(BackupArchive::manifest) ?: throw RestoreRefused(RestoreRefused.Reason.NotTessera)
+            if (manifest.app != BackupArchive.SUITE) return@withContext PendingRestore.One(uri, manifest.created, manifest.label, password)
             val installed = (listOf(context.packageName to own.label) + suite.peers().map { it.packageName to it.label }).toMap()
             val labels = mutableListOf<String>()
-            resolver.openInputStream(uri)!!.use { input ->
+            open(uri, password).use { input ->
                 BackupArchive.readSuite(input) { pkg, _ -> installed[pkg]?.let(labels::add) }
             }
-            PendingRestore.All(uri, manifest.created, labels)
+            PendingRestore.All(uri, manifest.created, labels, password)
         }
 
     /** Restores this app from a single-app backup. The caller relaunches the app. */
-    suspend fun restore(uri: Uri): BackupManifest = withContext(Dispatchers.IO) { resolver.openInputStream(uri)!!.use(own::restore) }
+    suspend fun restore(pending: PendingRestore.One): BackupManifest =
+        withContext(Dispatchers.IO) { open(pending.uri, pending.password).use(own::restore) }
 
     /**
      * Restores every installed app in a suite backup: the others first (each restarts itself),
      * then this one. @return how many were restored and whether this app was among them.
      */
-    suspend fun restoreAll(uri: Uri): Pair<Int, Boolean> =
+    suspend fun restoreAll(pending: PendingRestore.All): Pair<Int, Boolean> =
         withContext(Dispatchers.IO) {
             val peers = suite.peers().associateBy { it.packageName }
             var count = 0
@@ -140,7 +183,7 @@ internal class BackupFlows(
             val mine = File(context.cacheDir, SUITE_IN)
             var kept = false
             try {
-                resolver.openInputStream(uri)!!.use { input ->
+                open(pending.uri, pending.password).use { input ->
                     BackupArchive.readSuite(input) { pkg, entry ->
                         when {
                             pkg == context.packageName -> {

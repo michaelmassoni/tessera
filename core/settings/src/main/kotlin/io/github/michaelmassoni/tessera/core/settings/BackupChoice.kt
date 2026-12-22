@@ -60,7 +60,7 @@ data class BackupCandidate(
     /** Its backup holds secrets anyone with the file can read: Authenticator's keys (docs/authenticator.md). */
     val unencryptedKeys: Boolean get() = packageName == AUTHENTICATOR
 
-    private companion object {
+    internal companion object {
         const val AUTHENTICATOR = "io.github.michaelmassoni.tessera.authenticator"
     }
 }
