@@ -1,0 +1,1 @@
+Quick changes to playlists and likes are no longer lost, the place in the queue is kept when the app is swiped away, and backups leave out downloaded songs.

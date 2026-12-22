@@ -1,7 +1,6 @@
 package io.github.michaelmassoni.tessera.music.engine
 
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.SerializationException
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 
@@ -24,14 +23,8 @@ object Playlists {
 
     fun encode(playlists: List<Playlist>): String = json.encodeToString(serializer, playlists)
 
-    fun decode(text: String): List<Playlist> =
-        try {
-            json.decodeFromString(serializer, text)
-        } catch (_: SerializationException) {
-            emptyList()
-        } catch (_: IllegalArgumentException) {
-            emptyList()
-        }
+    /** Throws if [text] isn't playlists, so the caller can keep the file rather than write over it. */
+    fun decode(text: String): List<Playlist> = json.decodeFromString(serializer, text)
 
     fun create(
         playlists: List<Playlist>,

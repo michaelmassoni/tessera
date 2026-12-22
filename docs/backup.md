@@ -25,7 +25,8 @@ temporary files, caches and library state (Glance widget state, WorkManager, pro
 and per app, through `<meta-data android:name="io.github.michaelmassoni.tessera.BACKUP_EXCLUDE">`:
 
 - Weather: cached forecasts (they refresh).
-- Music: the queue (content URIs that only mean something on this phone).
+- Music: the queue (content URIs that only mean something on this phone) and downloaded songs
+  (they download again).
 - Files: the trash index (paths on this phone; trashed files themselves aren't backed up).
 
 An app whose data can't be copied as it is implements `PortableBackup` on its `Application`: the

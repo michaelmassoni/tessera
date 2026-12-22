@@ -8,12 +8,7 @@ import io.github.michaelmassoni.tessera.music.engine.Song
 import io.github.michaelmassoni.tessera.music.engine.Subsonic
 import io.github.michaelmassoni.tessera.music.server.ServerStore
 import io.github.michaelmassoni.tessera.music.server.SubsonicClient
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.serialization.builtins.MapSerializer
-import kotlinx.serialization.builtins.serializer
-import kotlinx.serialization.json.Json
 import java.io.File
 
 /**
@@ -22,38 +17,15 @@ import java.io.File
  * couldn't be sent stays here and is sent again after the next library refresh ([sync]).
  */
 object LikeStore {
-    private val serializer = MapSerializer(Long.serializer(), LikeChange.serializer())
-    private val lock = Any()
-    private val changes = MutableStateFlow<Map<Long, LikeChange>?>(null)
+    private val changes = LikeChanges()
 
     private fun file(context: Context) = File(context.filesDir, "likes.json")
 
     /** The changes, read once from disk. Blocking the first time: call off the main thread. */
-    fun read(context: Context): Map<Long, LikeChange> =
-        changes.value ?: synchronized(lock) {
-            changes.value ?: runCatching { Json.decodeFromString(serializer, file(context).readText()) }
-                .getOrDefault(emptyMap())
-                .also { changes.value = it }
-        }
+    fun read(context: Context): Map<Long, LikeChange> = changes.read(file(context))
 
     /** Every change from now on (null until [read]). */
-    val flow: StateFlow<Map<Long, LikeChange>?> = changes.asStateFlow()
-
-    private fun write(
-        context: Context,
-        updated: Map<Long, LikeChange>,
-    ) {
-        synchronized(lock) {
-            changes.value = updated
-            val f = file(context)
-            val temp = File(f.path + ".tmp")
-            val _ =
-                runCatching {
-                    temp.writeText(Json.encodeToString(serializer, updated))
-                    temp.renameTo(f)
-                }
-        }
-    }
+    val flow: StateFlow<Map<Long, LikeChange>?> = changes.flow
 
     /** Likes or unlikes [song], and stars it on the server. Blocking: call off the main thread. */
     fun set(
@@ -61,7 +33,7 @@ object LikeStore {
         song: Song,
         liked: Boolean,
     ) {
-        write(context, read(context) + (song.id to LikeChange(liked, System.currentTimeMillis())))
+        changes.update(file(context)) { it + (song.id to LikeChange(liked, System.currentTimeMillis())) }
         val serverId = Subsonic.songId(song.uri) ?: return
         client(context)?.let { val _ = runCatching { it.star(serverId, liked) } }
     }
@@ -92,11 +64,8 @@ object LikeStore {
             }
         }
         if (left != current) {
-            synchronized(lock) {
-                // Keep anything changed meanwhile.
-                val now = read(context)
-                write(context, now.filterKeys { it in left || now[it] != current[it] })
-            }
+            // Keep anything changed meanwhile.
+            changes.update(file(context)) { now -> now.filterKeys { it in left || now[it] != current[it] } }
         }
     }
 
