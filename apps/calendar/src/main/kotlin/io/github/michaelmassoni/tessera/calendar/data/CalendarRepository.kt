@@ -41,6 +41,8 @@ class CalendarRepository(
                     // Tessera's own: the addresses, and whether the server sends answers (CalendarSync.learnAddresses).
                     Calendars.CAL_SYNC3,
                     Calendars.CAL_SYNC4,
+                    // A synced calendar's address (CalendarAccounts, and DAVx5).
+                    Calendars.NAME,
                 ),
                 null,
                 null,
@@ -63,6 +65,7 @@ class CalendarRepository(
                                     .filter { '@' in it }
                                     .toSet(),
                             sendsAnswers = if (tessera) c.getString(9)?.let { it == "1" } else null,
+                            birthdays = c.getString(10).orEmpty().contains("contact_birthdays"),
                         )
                 }
             }

@@ -156,6 +156,15 @@
     <!-- Sync with a CalDAV server (docs/sync.md) -->
     <string name="account_label">Tessera Calendar</string>
     <string name="settings_events">Events</string>
+    <!-- The Birthdays calendar, made from the phone's contacts -->
+    <string name="birthdays">Birthdays</string>
+    <string name="birthday_title">%1$s\'s birthday</string>
+    <string name="birthday_born">Born in %1$s</string>
+    <string name="settings_birthdays">Birthdays from contacts</string>
+    <string name="settings_birthdays_summary">Shows them in a calendar of their own</string>
+    <string name="settings_birthdays_denied">Calendar isn\'t allowed to read your contacts</string>
+    <string name="settings_birthdays_twice">You already have %1$s, so birthdays would show twice</string>
+    <string name="settings_birthdays_failed">Couldn\'t change the Birthdays calendar</string>
     <string name="settings_default_calendar">Default calendar</string>
     <string name="default_calendar_first_shown">First shown calendar</string>
     <string name="calendar_with_account">%1$s · %2$s</string>

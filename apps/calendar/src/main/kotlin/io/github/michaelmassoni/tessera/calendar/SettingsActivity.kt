@@ -5,6 +5,9 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Resources
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
@@ -22,9 +25,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
+import io.github.michaelmassoni.tessera.calendar.data.BirthdayCalendar
 import io.github.michaelmassoni.tessera.calendar.data.CalendarRepository
 import io.github.michaelmassoni.tessera.calendar.data.DefaultCalendar
 import io.github.michaelmassoni.tessera.calendar.engine.CalendarInfo
@@ -44,6 +49,7 @@ import io.github.michaelmassoni.tessera.core.settings.ChoiceSetting
 import io.github.michaelmassoni.tessera.core.settings.InfoSetting
 import io.github.michaelmassoni.tessera.core.settings.LauncherIcon
 import io.github.michaelmassoni.tessera.core.settings.SettingsCategory
+import io.github.michaelmassoni.tessera.core.settings.SwitchSetting
 import io.github.michaelmassoni.tessera.core.settings.TesseraSettingsActivity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -72,17 +78,19 @@ class SettingsActivity : TesseraSettingsActivity() {
         // Signed in, with access to the system database the sync writes to.
         val a = dav.takeIf { access }
         // The calendars a new event can go in, read off the main thread.
-        val writable by produceState<List<CalendarInfo>?>(null, access) {
+        val calendars by produceState<List<CalendarInfo>?>(null, access) {
             value =
                 if (!access) {
                     emptyList()
                 } else {
                     withContext(Dispatchers.IO) {
-                        runCatching { CalendarRepository(context.contentResolver).calendars().filter { it.writable } }
+                        runCatching { CalendarRepository(context.contentResolver).calendars() }
                             .getOrDefault(emptyList())
                     }
                 }
         }
+        val writable = calendars?.filter { it.writable }
+        val choice = writable.orEmpty().size > 1
         var defaultId by remember { mutableStateOf(DefaultCalendar.get(context)) }
         val firstShown = stringResource(R.string.default_calendar_first_shown)
         val resources = LocalResources.current
@@ -94,23 +102,26 @@ class SettingsActivity : TesseraSettingsActivity() {
                 key = EVENTS,
                 title = stringResource(R.string.settings_events),
                 icon = DesignR.drawable.ic_event,
-                summary = label(defaultId),
+                summary = if (choice) label(defaultId) else stringResource(R.string.birthdays),
             ) {
-                ChoiceSetting(
-                    title = stringResource(R.string.settings_default_calendar),
-                    options = listOf<Long?>(null) + writable.orEmpty().map { it.id },
-                    // A calendar that has gone (or can no longer take events) shows as the fallback.
-                    selected = defaultId?.takeIf { id -> writable.orEmpty().any { it.id == id } },
-                    label = { label(it) },
-                    onSelect = { id ->
-                        defaultId = id
-                        DefaultCalendar.set(context, id)
-                    },
-                )
+                // Once there is more than one calendar to choose from.
+                if (choice) {
+                    ChoiceSetting(
+                        title = stringResource(R.string.settings_default_calendar),
+                        options = listOf<Long?>(null) + writable.orEmpty().map { it.id },
+                        // A calendar that has gone (or can no longer take events) shows as the fallback.
+                        selected = defaultId?.takeIf { id -> writable.orEmpty().any { it.id == id } },
+                        label = { label(it) },
+                        onSelect = { id ->
+                            defaultId = id
+                            DefaultCalendar.set(context, id)
+                        },
+                    )
+                }
+                BirthdaysSetting(existing = calendars.orEmpty().firstOrNull { it.birthdays }?.let { calendarLabel(it, resources) })
             }
         return listOfNotNull(
-            // Only with calendar access, and once there is more than one calendar to choose from.
-            events.takeIf { writable.orEmpty().size > 1 },
+            events.takeIf { access },
             SettingsCategory(
                 key = SYNC,
                 title = stringResource(R.string.settings_sync),
@@ -131,6 +142,51 @@ class SettingsActivity : TesseraSettingsActivity() {
                     onPrefs = { prefs = it },
                 )
             },
+        )
+    }
+
+    /** The Birthdays calendar on or off, asking for the contacts first. [existing] is another calendar that has them. */
+    @Composable
+    private fun BirthdaysSetting(existing: String?) {
+        val context = LocalContext.current
+        val scope = rememberCoroutineScope()
+        var on by remember { mutableStateOf(BirthdayCalendar.isOn(context)) }
+        var denied by rememberSaveable { mutableStateOf(false) }
+        var failed by remember { mutableStateOf(false) }
+
+        fun set(value: Boolean) {
+            on = value
+            denied = false
+            scope.launch {
+                failed = withContext(Dispatchers.IO) { runCatching { BirthdayCalendar.set(context.applicationContext, value) } }.isFailure
+                on = BirthdayCalendar.isOn(context)
+            }
+        }
+        val ask =
+            rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+                if (granted) {
+                    set(true)
+                } else {
+                    // Android no longer asks after two refusals: only the app's own page can change it.
+                    if (denied && !shouldShowRequestPermissionRationale(Manifest.permission.READ_CONTACTS)) {
+                        startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:$packageName".toUri()))
+                    }
+                    denied = true
+                }
+            }
+        SwitchSetting(
+            title = stringResource(R.string.settings_birthdays),
+            checked = on,
+            onCheckedChange = {
+                if (it && !BirthdayCalendar.allowed(context)) ask.launch(Manifest.permission.READ_CONTACTS) else set(it)
+            },
+            summary =
+                when {
+                    failed -> stringResource(R.string.settings_birthdays_failed)
+                    denied -> stringResource(R.string.settings_birthdays_denied)
+                    existing != null && !on -> stringResource(R.string.settings_birthdays_twice, existing)
+                    else -> stringResource(R.string.settings_birthdays_summary)
+                },
         )
     }
 

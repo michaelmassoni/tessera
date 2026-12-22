@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The Birthdays calendar, until another colour is picked for it. -->
+    <color name="birthdays_calendar">#FFD81B60</color>
+</resources>

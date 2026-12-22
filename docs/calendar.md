@@ -15,6 +15,7 @@ Package `io.github.michaelmassoni.tessera.calendar`. Status: v0.1, first impleme
 |------------|-----|
 | `READ_CALENDAR`, `WRITE_CALENDAR` | Show, create, edit and delete events |
 | `POST_NOTIFICATIONS` | Event reminders |
+| `READ_CONTACTS` | Only for the Birthdays calendar, and asked for only when it's turned on. Contacts are never written or sent anywhere |
 | `INTERNET` | Only to sync with the CalDAV server the person adds (docs/sync.md); nothing else is contacted |
 | `ACCESS_LOCAL_NETWORK` | Android 17 asks before an app reaches the local network. Asked for only when the server is on it: at sign-in, and once on launch for an account made earlier. Without it a server on the local network can't be reached; Settings says so and links to the permission. |
 | `READ_SYNC_SETTINGS`, `WRITE_SYNC_SETTINGS` | The sync account: whether it syncs on local changes |
@@ -34,10 +35,22 @@ Package `io.github.michaelmassoni.tessera.calendar`. Status: v0.1, first impleme
   (from the FAB, shortcuts and other apps that don't name a calendar). The choices are every
   writable calendar, by name and account, plus "First shown calendar" (the default, and the old
   behaviour). A hidden default is still used and offered in the editor. If the default is removed
-  or becomes read-only, new events go to the first shown calendar. The Events page appears only
-  with calendar access and more than one writable calendar.
+  or becomes read-only, new events go to the first shown calendar. The setting appears only
+  with more than one writable calendar; the Events page with calendar access.
   Only Tessera's own local calendar is shown as "Device"; other apps' local calendars keep their
   names, so they can be told apart here and in the editor.
+- **Birthdays (1.1):** Settings > Events > Birthdays from contacts, off at first, makes a read-only local
+  calendar with a yearly all-day event for each contact with a birthday. It's a calendar in the system database,
+  so the widgets and other calendar apps show it, and it can be hidden or recoloured like any other. Turning it
+  off removes it.
+  - It follows the contacts: updated when one changes (a content-triggered job, also with Calendar closed) and
+    whenever the app is opened. Only changed birthdays are written.
+  - The event says the year of birth when it's known. It starts at birth, or in 1970 if that's later or unknown.
+    A 29 February birthday is on the last day of February.
+  - Birthdays are changed in the contact. They have no reminders, and other dates (anniversaries) aren't included.
+  - If the server already has a calendar of birthdays (Nextcloud's `contact_birthdays`), the setting says they'd
+    show twice.
+  - After a restore on another phone it's off until the contacts are allowed there.
 - **Reloading:** the provider is watched only while the app is visible (returning reloads anyway),
   and a burst of changes from a sync becomes one reload 500 ms after the last. Launching loads
   once, not once in onCreate and again in onResume.

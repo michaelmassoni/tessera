@@ -75,6 +75,7 @@ import androidx.compose.ui.unit.dp
 import io.github.michaelmassoni.tessera.calendar.Detail
 import io.github.michaelmassoni.tessera.calendar.EditorState
 import io.github.michaelmassoni.tessera.calendar.R
+import io.github.michaelmassoni.tessera.calendar.data.BirthdayCalendar
 import io.github.michaelmassoni.tessera.calendar.data.CalendarRepository
 import io.github.michaelmassoni.tessera.calendar.engine.Answer
 import io.github.michaelmassoni.tessera.calendar.engine.CalendarInfo
@@ -217,6 +218,10 @@ private fun DetailRow(
     }
 }
 
+/** The Birthdays calendar made from the contacts. */
+fun isBirthdayCalendar(calendar: CalendarInfo): Boolean =
+    calendar.accountType == android.provider.CalendarContract.ACCOUNT_TYPE_LOCAL && calendar.accountName == BirthdayCalendar.ACCOUNT
+
 /** Tessera's own Device calendar, named in the user's language. Other apps' local calendars keep their names. */
 fun isDeviceCalendar(calendar: CalendarInfo): Boolean =
     calendar.accountType == android.provider.CalendarContract.ACCOUNT_TYPE_LOCAL &&
@@ -228,6 +233,8 @@ fun calendarName(
 ): String =
     if (isDeviceCalendar(calendar)) {
         resources.getString(R.string.device_calendar)
+    } else if (isBirthdayCalendar(calendar)) {
+        resources.getString(R.string.birthdays)
     } else {
         calendar.name.ifBlank { calendar.accountName }
     }
