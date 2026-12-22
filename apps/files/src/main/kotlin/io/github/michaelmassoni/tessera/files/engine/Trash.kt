@@ -55,6 +55,12 @@ class Trash(
     /** The items that can be restored or deleted now: those whose files can be seen. */
     fun available(): List<TrashedItem> = items().filter { File(it.trashedPath).exists() }
 
+    /** How many items are on volumes that are out: they come back with them. */
+    fun away(): Int {
+        val roots = mounted()
+        return items().map { File(it.trashedPath) }.count { file -> !file.exists() && roots.none { file.startsWith(it) && it.isDirectory } }
+    }
+
     private fun save(items: List<TrashedItem>) = index.write(json.encodeToString(serializer, items))
 
     /**

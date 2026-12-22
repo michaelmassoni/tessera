@@ -84,8 +84,10 @@ class TrashTest {
         assertEquals(0, trash.purge())
         assertEquals(listOf(item), trash.items())
         assertTrue(trash.available().isEmpty())
+        assertEquals(1, trash.away())
         insert(root)
         assertEquals(listOf(item), trash.available())
+        assertEquals(0, trash.away())
         assertEquals(listOf(file), trash.restore(listOf(item.id)))
         assertEquals("hello", file.readText())
     }

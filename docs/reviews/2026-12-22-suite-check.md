@@ -96,7 +96,7 @@ Each starts with its app's spec. The order is a suggestion.
 - [x] **W3.3 Podcasts (1.1.0):** carry on an interrupted download instead of starting again.
 - [ ] **W3.4 Calendar:** answer invitations, and see who's invited.
 - [ ] **W3.5 Notes:** sync with your own server.
-- [ ] **W3.6 Files:** with an SD card out, Trash says it's empty: say that items on the card come back with it.
+- [x] **W3.6 Files (1.0.4):** with an SD card out, Trash says it's empty: say that items on the card come back with it.
   Found while testing 1.0.2 with an ejected card, which works.
 
 ## Then: new apps

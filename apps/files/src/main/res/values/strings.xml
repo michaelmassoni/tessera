@@ -142,6 +142,10 @@
         <item quantity="one">Trash is empty. Deleted files stay here for %d day.</item>
         <item quantity="other">Trash is empty. Deleted files stay here for %d days.</item>
     </plurals>
+    <plurals name="trash_away">
+        <item quantity="one">%d item is on an SD card or USB drive that\'s out. It\'ll be here again when you put it back in.</item>
+        <item quantity="other">%d items are on an SD card or USB drive that\'s out. They\'ll be here again when you put it back in.</item>
+    </plurals>
     <plurals name="trash_note">
         <item quantity="one">Items are deleted for good after %d day.</item>
         <item quantity="other">Items are deleted for good after %d days.</item>

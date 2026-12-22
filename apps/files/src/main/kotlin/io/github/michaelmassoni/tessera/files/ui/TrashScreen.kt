@@ -117,7 +117,12 @@ fun TrashScreen(
         if (!state.loading && state.items.isEmpty()) {
             Box(Modifier.fillMaxSize().padding(padding).padding(32.dp), contentAlignment = Alignment.Center) {
                 Text(
-                    pluralStringResource(R.plurals.trash_empty, Trash.KEEP_DAYS, Trash.KEEP_DAYS),
+                    // Not "empty" while there's something on a card that's out.
+                    if (state.away > 0) {
+                        pluralStringResource(R.plurals.trash_away, state.away, state.away)
+                    } else {
+                        pluralStringResource(R.plurals.trash_empty, Trash.KEEP_DAYS, Trash.KEEP_DAYS)
+                    },
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
@@ -132,6 +137,16 @@ fun TrashScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
                     )
+                }
+                if (state.away > 0) {
+                    item(key = "away") {
+                        Text(
+                            pluralStringResource(R.plurals.trash_away, state.away, state.away),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+                        )
+                    }
                 }
                 items(
                     state.items,

@@ -73,6 +73,8 @@ data class TrashState(
     val items: List<TrashedItem> = emptyList(),
     val selection: Set<String> = emptySet(),
     val loading: Boolean = false,
+    /** Items on an SD card or USB drive that's out ([Trash.away]). */
+    val away: Int = 0,
 )
 
 sealed interface FilesEvent {
@@ -383,10 +385,10 @@ class FilesViewModel(
 
     private fun reloadTrash() {
         viewModelScope.launch {
-            val items =
+            val (items, away) =
                 withContext(io) {
                     tidyTrash()
-                    runCatching { trash.available() }.getOrDefault(emptyList())
+                    runCatching { trash.available() to trash.away() }.getOrDefault(emptyList<TrashedItem>() to 0)
                 }
             _state.update { s ->
                 s.trash?.let { t ->
@@ -394,6 +396,7 @@ class FilesViewModel(
                         trash =
                             t.copy(
                                 items = items,
+                                away = away,
                                 loading = false,
                                 selection =
                                     t.selection
