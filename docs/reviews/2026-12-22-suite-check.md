@@ -19,11 +19,11 @@ before fixing it.
 
 ## Wave 1: bugs
 
-- [x] **W1.1 Health widget, shared R8 rules, CI check.** *Confirmed.* Health 1.6.1's APK has no
+- [x] **W1.1 Health widget, shared R8 rules, CI check** (#246, Health 1.6.2). *Confirmed.* Health 1.6.1's APK has no
   constructor for `TickHabit`, which Glance creates by reflection, so ticking a habit from the widget
   can't work. Health and Podcasts lack the keep rules in the other widget apps' `proguard-rules.pro`.
   Move the rules to `build-logic/` for every app, and have CI build release APKs and check them.
-- [ ] **W1.2 Backups.** `core:settings`, Music and Recorder.
+- [x] **W1.2 Backups** (#247). `core:settings`, Music and Recorder.
   - `BackupArchive.writeSuite` holds each app's backup in memory and leaves out one that fails without
     naming it. Stream through a temporary file and name the apps left out.
   - `SharedSettingsProvider.openFile` closes the pipe normally when a backup fails, so half a backup is
@@ -31,7 +31,7 @@ before fixing it.
   - A restore must refuse a cut-off zip before it empties the app's data.
   - Leave out Music's `files/downloads/` and Recorder's `files/models/`.
   - `SuiteBackup.restore` gives up after 10 seconds, though a big restore may still finish.
-- [ ] **W1.3 Files trash.** `Trash.purge` runs at every launch and forgets items whose file it can't
+- [x] **W1.3 Files trash** (#249, Files 1.0.2). `Trash.purge` runs at every launch and forgets items whose file it can't
   see, so an SD card that's out loses its trash. Forget only when the volume is mounted; bring back
   items found in `.Trash-tessera` but not in the index; don't treat an unreadable index as empty; cope
   with names too long for the `<uuid>-` prefix.
@@ -57,6 +57,11 @@ before fixing it.
   backup starts, list every Tessera app found, each with a switch, all on by default, so it's clear that
   all were detected and any can be left out. List an app that can't be backed up with the reason.
   Afterwards, name what was saved and what failed.
+- [ ] **W1.9 Recorder: transcripts follow their recordings** (the maintainer's decision, 2026-12-22). They're
+  in backups but stored by MediaStore id, which differs between phones, so one could show on the wrong
+  recording. Keep them, and match them to the recording itself.
+- [ ] **W1.10 Contacts groups.** With separate group vCards, a group with a member this phone doesn't have is
+  sent back without them. Found while doing W1.4.
 - [ ] **W1.7 Bump the other apps** for W1.2 and W1.8 (`scripts/release.sh bump`), once those merge.
 
 ## Wave 2: shared foundations and the build
@@ -69,10 +74,14 @@ before fixing it.
 - [ ] **W2.3 Release lint and workflow.** `release.yml` and decisions.md say releases run
   `lintVitalRelease`; `checkReleaseBuilds = false` stops it (*confirmed*). Turn it on or correct them.
   Pin the actions to commits. Bring the Actions cache under 10 GB (12.3 GB on 2026-12-22).
+  GitHub's dependency graph sees none of the Gradle libraries (only the Actions), so Dependabot can't warn
+  about them: send it the list from CI (setup-gradle's `dependency-graph`, in a job of its own, as it needs
+  write access), and check they appear. Main's full build takes 24 minutes with the release APKs (15
+  before): look at running tests in parallel.
 - [ ] **W2.4 Dependencies:** core-ktx 1.20.0, Coil 3.7.0, Roborazzi 1.82.0 (check the preview scanner
   pin), libphonenumber 9.0.46. Dependabot's last PR was on 2026-12-09: check its log.
 - [ ] **W2.5 README:** it says 16 apps and offers custom icon colours, removed on 2026-12-16.
-- [ ] **W2.6 Repository settings (needs the maintainer's yes):** protect `main`, turn on Dependabot
+- [x] **W2.6 Repository settings** (done 2026-12-22, with the maintainer's yes): protect `main`, turn on Dependabot
   alerts, secret scanning and push protection, delete the leftover `faster-checks` branch.
 - [ ] **W2.7 Measure** cold start and scrolling on the Pixel, then decide on baseline profiles (on hold
   since 2026-11-27).
