@@ -15,6 +15,17 @@ right size are ever read. Waveforms stay by id and leave the backups.
 Recorder still sees only recordings its own install made (2026-11-23), so transcripts don't yet show on
 recordings copied to another phone.
 
+## 2026-12-22: Dependabot sees stable androidx releases; guava is held past a vulnerability (Proposed)
+
+- **Dependabot:** it had offered no androidx library but Compose since it was set up. It waits 3 days after a
+  release and drops versions without a known date, and Google's Maven repository only dates the newest
+  version, usually an alpha. `androidx.*` now skips the wait. The limit of open PRs is 15 instead of 5:
+  at the limit the weekly search doesn't run at all.
+- **guava** is held at a fixed version by one constraint in `build-logic` (`AndroidCommon.kt`), because the
+  libraries that bring it ask for vulnerable ones. Remove it when they all ask for 33.7.2 or later.
+- **`core:testing` is left out of the library list** GitHub gets: it holds test tools, which no app ships.
+- **ktlint stays at 1.8.0:** 2.0.0 has new Maven coordinates and new formatting rules, so it's a change of its own.
+
 ## 2026-12-22: Workflow actions are pinned to commits; GitHub gets the list of shipped libraries (Accepted)
 
 From the suite check of 2026-12-22:

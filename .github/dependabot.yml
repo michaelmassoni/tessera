@@ -4,6 +4,14 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    # The default of 5 also stops the weekly search for new versions while 5 are open.
+    open-pull-requests-limit: 15
+    cooldown:
+      # Dependabot waits 3 days after a release by default, and drops a version whose date it can't find.
+      # Google's Maven repository only dates the newest version, so a stable androidx release was never
+      # offered while a newer alpha existed (dependabot-core#16055).
+      default-days: 3
+      exclude: ["androidx.*"]
     ignore:
       # Each roborazzi is built against one scanner series: 1.82 against 0.11 (docs/decisions.md, 2026-11-19).
       # Raise this together with roborazzi.
