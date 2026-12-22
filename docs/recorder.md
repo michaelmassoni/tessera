@@ -135,6 +135,8 @@ download is Recorder's only network use.
   deleted and the row says "Download failed. Try again".
 - The model: `ggml-base.en-q5_1.bin` (59,721,011 bytes) at a pinned Hugging Face revision
   (`SpeechModel`). English only: other languages come out as poor English.
+- Tessera backups leave the model out (`files/models/`), and restoring one leaves an installed model
+  alone. Restored on a phone without it, the switch shows off, and turning it on offers the download.
 - **Remove speech model** frees the space and turns transcription off.
 - A phone whose CPU has no build of the library (32-bit ARM, x86) shows "Transcription isn't
   available on this phone" instead of the switch.

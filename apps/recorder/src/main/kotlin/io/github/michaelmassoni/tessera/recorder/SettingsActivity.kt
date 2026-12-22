@@ -86,7 +86,8 @@ class SettingsActivity : TesseraSettingsActivity() {
         val status by SpeechService.status.collectAsStateWithLifecycle()
         val available by produceState(true) { value = withContext(Dispatchers.IO) { Whisper.available } }
         var enabled by remember { mutableStateOf(Transcription.enabled(this)) }
-        var installed by remember { mutableStateOf(false) }
+        // Until the file has been looked at: on means installed, except after a restore on another phone.
+        var installed by remember { mutableStateOf(enabled) }
         var asking by remember { mutableStateOf(false) }
         val scope = rememberCoroutineScope()
         // Again when a download ends: it may have failed, and turned transcription back off.
@@ -118,7 +119,8 @@ class SettingsActivity : TesseraSettingsActivity() {
             val downloading = status.downloading
             SwitchSetting(
                 title = stringResource(R.string.transcribe_setting),
-                checked = enabled,
+                // A restored backup can have it on without the model: off, so turning it on offers the download.
+                checked = enabled && (installed || downloading != null),
                 summary =
                     when {
                         downloading != null -> stringResource(R.string.downloading_model, downloading)

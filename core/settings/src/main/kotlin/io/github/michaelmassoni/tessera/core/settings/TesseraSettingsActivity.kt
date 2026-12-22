@@ -49,6 +49,7 @@ abstract class TesseraSettingsActivity : ComponentActivity() {
 
     private val backups by lazy { BackupFlows(this) }
     private var pendingRestore by mutableStateOf<PendingRestore?>(null)
+    private var incomplete by mutableStateOf<List<AppResult>?>(null)
     private var working by mutableStateOf(false)
     private val messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
 
@@ -73,16 +74,16 @@ abstract class TesseraSettingsActivity : ComponentActivity() {
         registerForActivityResult(ActivityResultContracts.CreateDocument(ZIP)) { uri ->
             uri ?: return@registerForActivityResult
             busy {
-                val count = backups.backUpAll(uri)
-                messages.emit(
-                    if (count <
-                        0
-                    ) {
-                        getString(R.string.backup_failed)
+                val results = backups.backUpAll(uri)
+                if (results == null) {
+                    messages.emit(getString(R.string.backup_failed))
+                } else {
+                    if (results.any { it.outcome == AppResult.Outcome.Failed }) {
+                        incomplete = results
                     } else {
-                        resources.getQuantityString(R.plurals.backup_all_done, count, count)
-                    },
-                )
+                        messages.emit(resources.getQuantityString(R.plurals.backup_all_done, results.size, results.size))
+                    }
+                }
             }
         }
 
@@ -145,6 +146,7 @@ abstract class TesseraSettingsActivity : ComponentActivity() {
                         null
                 })
             }
+            incomplete?.let { results -> IncompleteBackupDialog(results) { incomplete = null } }
             if (working) WorkingDialog()
             val actions = remember { Actions(settings) }
             SettingsScreen(

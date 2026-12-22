@@ -69,7 +69,7 @@ class SharedSettingsProvider : ContentProvider() {
 
     /**
      * Backups for "Back up all Tessera apps": `backup` streams this app's backup out, `restore`
-     * takes one in (reported through [METHOD_RESTORE_STATUS]). Same signature check as [call].
+     * takes one in, both ending in an error if they fail partway (reported through [METHOD_RESTORE_STATUS]). Same signature check as [call].
      */
     override fun openFile(
         uri: Uri,
@@ -82,7 +82,7 @@ class SharedSettingsProvider : ContentProvider() {
         return when (uri.lastPathSegment) {
             "backup" -> {
                 thread(name = "tessera-backup") {
-                    runCatching { ParcelFileDescriptor.AutoCloseOutputStream(write).use(backup::write) }
+                    runCatching { write.send(backup::write) }
                         .onFailure { Log.w(TAG, "Backup failed", it) }
                 }
                 read

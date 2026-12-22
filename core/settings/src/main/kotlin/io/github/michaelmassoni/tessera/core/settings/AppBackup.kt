@@ -5,8 +5,10 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.ParcelFileDescriptor
 import android.os.Process
+import android.util.Log
 import androidx.core.net.toUri
 import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
@@ -15,7 +17,7 @@ import java.io.OutputStream
 class RestoreRefused(
     val reason: Reason,
 ) : IOException(reason.name) {
-    enum class Reason { NotTessera, OtherApp, NewerVersion }
+    enum class Reason { NotTessera, OtherApp, NewerVersion, Incomplete }
 }
 
 /**
@@ -145,27 +147,71 @@ class SuiteBackup(
         ParcelFileDescriptor.AutoCloseInputStream(fd).use { it.copyTo(out) }
     }
 
-    /** Sends [input] (an app backup) to [peer] to restore. @return whether it was restored. */
+    /**
+     * Sends [input] (an app backup) to [peer] to restore. One that's cut off ends in an error, so the
+     * peer refuses it, also a version that can't see that itself. @return whether it was restored.
+     */
     fun restore(
         peer: Peer,
         input: InputStream,
     ): Boolean {
-        val fd = app.contentResolver.openFileDescriptor("content://${peer.authority}/restore".toUri(), "w") ?: return false
-        ParcelFileDescriptor.AutoCloseOutputStream(fd).use { input.copyTo(it) }
-        // The peer reports once it has unpacked everything, then restarts itself.
-        repeat(STATUS_TRIES) {
-            val status = app.contentResolver.call(peer.authority, SharedSettingsProvider.METHOD_RESTORE_STATUS, null, null)
-            when (status?.getString(SharedSettingsProvider.KEY_STATUS)) {
-                SharedSettingsProvider.STATUS_DONE -> return true
-                SharedSettingsProvider.STATUS_FAILED -> return false
-            }
-            Thread.sleep(STATUS_WAIT_MS)
+        // Held throughout, so Android doesn't freeze the peer as an idle app in the middle of it.
+        // Unstable: if the peer dies, this app isn't taken down with it.
+        val client = app.contentResolver.acquireUnstableContentProviderClient(peer.authority) ?: return false
+        return client.use {
+            val fd = client.openFile("content://${peer.authority}/restore".toUri(), "w") ?: return false
+            // A peer that stops reading early has refused, or (older versions) needs no more: ask it.
+            runCatching { fd.send { WholeZipInput(input).copyTo(it) } }
+                .onFailure { Log.w(TAG, "Sending ${peer.packageName} its backup failed", it) }
+            // The peer reports once it has unpacked everything, then restarts itself.
+            awaitRestore({
+                client.call(SharedSettingsProvider.METHOD_RESTORE_STATUS, null, null)?.getString(SharedSettingsProvider.KEY_STATUS)
+            })
         }
-        return false
     }
 
     private companion object {
-        const val STATUS_TRIES = 40
-        const val STATUS_WAIT_MS = 250L
+        const val TAG = "TesseraBackup"
     }
+}
+
+/**
+ * Writes to this pipe with [write] and closes it. If that fails the reader gets an error instead of
+ * what looks like the end of a whole file, and the exception goes on to the caller.
+ */
+internal fun ParcelFileDescriptor.send(write: (OutputStream) -> Unit) {
+    try {
+        write(FileOutputStream(fileDescriptor))
+    } catch (e: Throwable) {
+        val _ = runCatching { closeWithError(e.message ?: e.javaClass.simpleName) }
+        throw e
+    }
+    close()
+}
+
+private const val STATUS_WAIT_MS = 250L
+private const val STATUS_UNKNOWN_MS = 10_000L
+private const val STATUS_RUNNING_MS = 15 * 60_000L
+
+/**
+ * Waits until a peer has restored its backup, asking for its [status]: up to a quarter of an hour
+ * while it says it's still running, but only ten seconds in all without an answer (its process was
+ * killed, and with it the restore). @return whether it was restored.
+ */
+internal fun awaitRestore(
+    status: () -> String?,
+    sleep: (Long) -> Unit = Thread::sleep,
+): Boolean {
+    var running = 0L
+    var unknown = 0L
+    while (running < STATUS_RUNNING_MS && unknown < STATUS_UNKNOWN_MS) {
+        when (status()) {
+            SharedSettingsProvider.STATUS_DONE -> return true
+            SharedSettingsProvider.STATUS_FAILED -> return false
+            SharedSettingsProvider.STATUS_RUNNING -> running += STATUS_WAIT_MS
+            else -> unknown += STATUS_WAIT_MS
+        }
+        sleep(STATUS_WAIT_MS)
+    }
+    return false
 }
