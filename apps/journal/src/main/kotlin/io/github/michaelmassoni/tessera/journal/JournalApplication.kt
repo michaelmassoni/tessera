@@ -18,7 +18,8 @@ import java.time.LocalTime
 class JournalApplication :
     Application(),
     PortableBackup {
-    val store by lazy { JournalStore(File(noBackupFilesDir, "journal"), KeystoreSeal) }
+    // Not noBackupFilesDir: asking for it touches the disk, and this is first read on the main thread.
+    val store by lazy { JournalStore(File(dataDir, "no_backup/journal"), KeystoreSeal) }
 
     /** Outlives the activity, so what was being saved when it closed still is. */
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)

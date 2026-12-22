@@ -266,7 +266,7 @@ class SettingsActivity : TesseraSettingsActivity() {
     private fun keep(pages: List<Entry>): String? {
         val store = journal.store
         val taken = (store.state.value as? JournalState.Ready)?.entries ?: return null
-        val new = pages.filter { it.date !in taken && !it.date.isAfter(LocalDate.now()) }
+        val new = pages.filter { it.date !in taken }
         val skipped = pages.count { it.date in taken }
         if (!new.all { page -> store.update(page.date) { page.copy(created = it.created) } }) return null
         return listOfNotNull(

@@ -120,7 +120,8 @@ internal fun TimelineScreen(
 internal fun WriteButton(actions: JournalActions) {
     ExtendedFloatingActionButton(
         onClick = actions::writeToday,
-        icon = { Icon(painterResource(DesignR.drawable.ic_edit), contentDescription = null) },
+        // The label is here: Material hides an extended button's text from TalkBack.
+        icon = { Icon(painterResource(DesignR.drawable.ic_edit), contentDescription = stringResource(R.string.write)) },
         text = { Text(stringResource(R.string.write)) },
     )
 }
