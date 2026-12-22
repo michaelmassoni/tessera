@@ -146,6 +146,7 @@
         <item quantity="one">Items are deleted for good after %d day.</item>
         <item quantity="other">Items are deleted for good after %d days.</item>
     </plurals>
+    <string name="trash_recovered">Restores to Downloads</string>
     <string name="action_empty_trash">Empty trash</string>
     <string name="action_restore">Restore</string>
     <string name="action_move_to_trash">Move to trash</string>

@@ -50,4 +50,13 @@ class NamingTest {
         assertTrue(Naming.isInside(a, a))
         assertFalse(Naming.isInside(File(tmp.root, "ab"), a)) // prefix but not inside
     }
+
+    @Test fun `shortening keeps the extension and whole characters`() {
+        assertEquals("a.txt", Naming.shorten("a.txt", 10))
+        assertEquals("aaaaaa.txt", Naming.shorten("a".repeat(20) + ".txt", 10))
+        assertEquals("😀.txt", Naming.shorten("😀".repeat(3) + ".txt", 11))
+        // An "extension" that's most of the name isn't one.
+        assertEquals("a.bbbbbbbb", Naming.shorten("a." + "b".repeat(20), 10))
+        assertEquals("abc", Naming.shorten("abc . defghijklm", 6))
+    }
 }

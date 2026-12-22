@@ -150,7 +150,7 @@ class FilesViewModel(
             }
         }
         // Items kept longer than 30 days go for good.
-        viewModelScope.launch(io) { val _ = runCatching { trash.purge() } }
+        viewModelScope.launch(io) { tidyTrash() }
     }
 
     // ------------------------------------------------------------------ navigation
@@ -367,6 +367,15 @@ class FilesViewModel(
             .firstOrNull { Naming.isInside(file, it.root) }
             ?.root ?: file.absoluteFile.parentFile ?: file
 
+    /** Lists what the index has lost, and deletes what's expired. If the index can't be saved, the next time does it. */
+    private fun tidyTrash() {
+        val _ =
+            runCatching {
+                trash.recover()
+                trash.purge()
+            }
+    }
+
     fun openTrash() {
         _state.update { it.copy(trash = TrashState(loading = true), selection = emptySet(), search = null) }
         reloadTrash()
@@ -376,8 +385,8 @@ class FilesViewModel(
         viewModelScope.launch {
             val items =
                 withContext(io) {
-                    trash.purge()
-                    trash.items()
+                    tidyTrash()
+                    runCatching { trash.available() }.getOrDefault(emptyList())
                 }
             _state.update { s ->
                 s.trash?.let { t ->
@@ -432,7 +441,9 @@ class FilesViewModel(
         viewModelScope.launch {
             val restored = withContext(io) { runCatching { trash.restore(ids) }.getOrNull() }
             _state.update { s -> s.copy(trash = s.trash?.copy(selection = emptySet())) }
-            eventChannel.trySend(if (restored != null) FilesEvent.Restored(restored.size) else FilesEvent.Failed(FilesEvent.Reason.Io))
+            eventChannel.trySend(
+                if (!restored.isNullOrEmpty()) FilesEvent.Restored(restored.size) else FilesEvent.Failed(FilesEvent.Reason.Io),
+            )
             if (_state.value.trash != null) reloadTrash()
             reload()
         }
@@ -441,13 +452,10 @@ class FilesViewModel(
     /** Deletes items in the trash for good; [ids] null empties it. */
     fun deleteForever(ids: Collection<String>?) {
         viewModelScope.launch {
-            val count =
-                ids?.size ?: _state.value.trash
-                    ?.items
-                    ?.size ?: 0
-            val error = withContext(io) { runCatching { if (ids == null) trash.empty() else trash.delete(ids) }.exceptionOrNull() }
+            // What's on a card taken out meanwhile stays, and isn't counted.
+            val count = withContext(io) { runCatching { if (ids == null) trash.empty() else trash.delete(ids) }.getOrDefault(0) }
             _state.update { s -> s.copy(trash = s.trash?.copy(selection = emptySet())) }
-            eventChannel.trySend(if (error == null) FilesEvent.Deleted(count) else FilesEvent.Failed(FilesEvent.Reason.Io))
+            eventChannel.trySend(if (count > 0) FilesEvent.Deleted(count) else FilesEvent.Failed(FilesEvent.Reason.Io))
             reloadTrash()
         }
     }

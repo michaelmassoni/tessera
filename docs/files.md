@@ -86,10 +86,20 @@ The app never uploads, indexes in the background, or scans storage when nobody i
   snackbar offers Undo. Each item is renamed into a hidden `.Trash-tessera` folder at the root
   of its own volume (instant, no extra space; folders go whole) with a `.nomedia` file so
   galleries skip it, and recorded in `trash.json` in the app's private storage.
+  A name too long to take the `<uuid>-` prefix (255 bytes in all) is shortened there only; Restore
+  uses the whole name.
 - **Trash (home screen):** trashed items, newest first, with size and days left. Tap to select;
   Restore puts items back where they were (with "name (1)" if that name has been reused), Delete
   removes them for good, and Empty trash removes everything, each after a confirmation. Items
   are deleted for good after 30 days, checked when the app starts and when Trash opens.
+- **Trash on an SD card or USB drive that's out:** its items aren't listed (they can't be restored or
+  deleted), but stay in the index and are back when it is. One that expired meanwhile goes then. An
+  item is forgotten only when its volume is mounted and its file is gone.
+- **Items missing from the index:** files in a mounted volume's `.Trash-tessera` that the index doesn't
+  know (after a reinstall, or a damaged index) are listed again, checked at the same times. The folder
+  doesn't record where they came from, so the row says they restore to Downloads (`Download` on the
+  same volume), and their 30 days start again. An index that won't read is set aside as
+  `trash.json.unreadable-<time>`, never written over, and its items come back this way.
 - **Rename:** the base name is pre-selected, not the extension. Names containing `/` or a NUL
   character, empty names, `.` and `..` are rejected. Clashing with an existing name shows an error.
 - **New folder:** uses the same name checks as rename.
@@ -127,7 +137,7 @@ docs/decisions.md (2026-11-25) for the library.
 - `copy(sources, targetDir)` and `move(sources, targetDir)`, with progress callbacks and
   cancellation (they check a cancellation flag between buffers).
 - `delete(paths)`, recursive.
-- `Trash`: `move`, `restore`, `delete`, `empty` and `purge`, on real files (unit tested).
+- `Trash`: `move`, `restore`, `delete`, `empty`, `purge` and `recover`, on real files (unit tested).
 - `uniqueName(dir, name)` produces "a.txt", then "a (1).txt", "a (2).txt", and so on. For a
   folder it produces "dir (1)". Compound extensions stay together: "x.tar.gz" becomes
   "x (1).tar.gz".
