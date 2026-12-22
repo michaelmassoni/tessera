@@ -72,8 +72,13 @@ changes" for all three).
   - **Groups as separate vCards** (default): each group is its own vCard (`KIND:group`, or
     Apple's `X-ADDRESSBOOKSERVER-KIND:group` in 3.0) listing members by UID (`MEMBER` /
     `X-ADDRESSBOOKSERVER-MEMBER`). What iOS, macOS and Nextcloud use.
+    A member this phone doesn't have (one in another address book, or not a UID at all) stays in the
+    group when it's written back, and joins it here if it arrives later. A contact deleted here leaves
+    its groups once the server has accepted the deletion.
   - **Groups as per-contact categories**: each contact's `CATEGORIES` lists its groups; there are
     no group vCards.
+    Deleting a group here takes it out of its members' vCards: the provider doesn't mark them as
+    changed, so they're found by comparing their last synced vCard with the groups they're in.
   - Changing the method re-reads the address book from the server after uploading local changes,
     as DAVx5 does.
 - Tessera Contacts doesn't show groups yet; they sync both ways and other apps see them.

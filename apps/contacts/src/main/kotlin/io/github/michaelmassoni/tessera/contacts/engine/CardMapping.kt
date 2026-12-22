@@ -285,6 +285,8 @@ object CardMapping {
         previous: Component?,
     ): String {
         val card = previous?.takeIf(::isGroup) ?: newCard()
+        // A member that isn't a UID (a mailto: address, say) is written back as it was.
+        val written = (card.all("MEMBER") + card.all("X-ADDRESSBOOKSERVER-MEMBER")).associate { stripUrn(it.value) to it.value.trim() }
         card.set(Property("VERSION", value = "3.0"))
         card.set(Property("UID", value = group.uid))
         card.set(Property("X-ADDRESSBOOKSERVER-KIND", value = "group"))
@@ -292,7 +294,7 @@ object CardMapping {
         card.set(Property("N", value = ICal.escape(group.name)))
         card.remove("MEMBER")
         card.remove("X-ADDRESSBOOKSERVER-MEMBER")
-        group.members.forEach { card.properties += Property("X-ADDRESSBOOKSERVER-MEMBER", value = "urn:uuid:$it") }
+        group.members.forEach { card.properties += Property("X-ADDRESSBOOKSERVER-MEMBER", value = written[it] ?: "urn:uuid:$it") }
         return ICal.write(card)
     }
 

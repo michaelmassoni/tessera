@@ -76,6 +76,9 @@ class ContactsSync(
     private val store = File(context.filesDir, "cards/" + hash(account.name.toByteArray()).take(16)).apply { mkdirs() }
     private val problems = SyncProblems()
 
+    /** The UIDs of contacts deleted here, once they're gone from the server too: groups drop them. */
+    private val deletedHere = mutableSetOf<String>()
+
     fun sync() {
         if (method == GroupMethod.Categories) markMembersOfChangedGroups()
         val refetch = uploadContacts()
@@ -182,13 +185,27 @@ class ContactsSync(
 
     /** Categories method: a renamed or deleted group changes its members' vCards. */
     private fun markMembersOfChangedGroups() {
-        for (g in groups().filter { it.dirty || it.deleted }) {
+        val changed = groups().filter { it.dirty || it.deleted }
+        if (changed.any { it.deleted }) markMembersOfDeletedGroups()
+        for (g in changed) {
             members(g.id).forEach { raw -> setRaw(raw, ContentValues().apply { put(RawContacts.DIRTY, 1) }) }
             if (g.deleted) {
                 resolver.delete(ContentUris.withAppendedId(groupsUri, g.id), null, null)
             } else {
                 resolver.update(ContentUris.withAppendedId(groupsUri, g.id), ContentValues().apply { put(Groups.DIRTY, 0) }, null, null)
             }
+        }
+    }
+
+    /**
+     * Marks the contacts whose vCard names a group they're no longer in. The provider drops a deleted
+     * group's memberships at once, without marking its contacts, so only their saved vCards tell.
+     */
+    private fun markMembersOfDeletedGroups() {
+        for (raw in raws("${RawContacts.DELETED} = 0 AND ${RawContacts.DIRTY} = 0")) {
+            val before = raw.name?.let(::saved)?.let(CardMapping::readContact) ?: continue
+            val now = readContact(raw.id, before.uid).categories
+            if (now.toSet() != before.categories.toSet()) setRaw(raw.id, ContentValues().apply { put(RawContacts.DIRTY, 1) })
         }
     }
 
@@ -207,6 +224,7 @@ class ContactsSync(
         if (raw.name != null && !deleteOnServer(raw.name, refetch)) return
         resolver.delete(ContentUris.withAppendedId(rawUri, raw.id), null, null)
         raw.name?.let { file(it).delete() }
+        raw.uid?.let { deletedHere += it }
     }
 
     /**
@@ -285,7 +303,8 @@ class ContactsSync(
      */
     private fun uploadGroups(refetch: MutableSet<String>): Set<String> {
         val refused = mutableSetOf<String>()
-        val uids = raws().associate { it.id to it.uid }
+        // One whose deletion the server refused is still there, and still in its groups.
+        val uids = raws().filter { !it.deleted }.associate { it.id to it.uid }
         for (g in groups()) {
             problems.carryOn {
                 if (!g.deleted) {
@@ -305,9 +324,12 @@ class ContactsSync(
         refetch: MutableSet<String>,
         refused: MutableSet<String>,
     ) {
-        val members = members(g.id).mapNotNull { uids[it] }.sorted()
         val previous = g.name?.let(::saved)
         val before = previous?.let(CardMapping::readGroup)
+        // Who's in it here, and those it lists that this phone doesn't have (in another address book, say).
+        val known = uids.values.filterNotNull().toSet() + deletedHere
+        val elsewhere = before?.members.orEmpty().filter { it !in known }
+        val members = (members(g.id).mapNotNull { uids[it] } + elsewhere).distinct().sorted()
         if (!g.dirty && before != null && before.name == g.title && before.members.sorted() == members) return
         val uid = g.uid ?: UUID.randomUUID().toString()
         val name = g.name ?: (URLEncoder.encode(uid, "UTF-8") + ".vcf")
@@ -380,6 +402,13 @@ class ContactsSync(
         changed -= waiting
         gone -= waiting
 
+        // A contact that arrives after its groups joins them.
+        val groupsOf = mutableMapOf<String, MutableSet<Long>>()
+        if (method == GroupMethod.SeparateVCards) {
+            for (g in localGroups.values.filter { !it.deleted }) {
+                saved(g.name!!)?.let(CardMapping::readGroup)?.members?.forEach { groupsOf.getOrPut(it) { mutableSetOf() } += g.id }
+            }
+        }
         val missing = changed.toMutableSet()
         val groupsDownloaded = mutableListOf<DownloadedGroup>()
         if (changed.isNotEmpty()) {
@@ -399,7 +428,10 @@ class ContactsSync(
                             groupsDownloaded += DownloadedGroup(storeGroup(name, group, localGroups[name]), name, r.etag, group, text)
                         }
                     } else if (card != null) {
-                        CardMapping.readContact(card)?.let { storeContact(name, r.etag, it, card, text, localRaws[name]) }
+                        CardMapping
+                            .readContact(
+                                card,
+                            )?.let { storeContact(name, r.etag, it, card, text, localRaws[name], groupsOf[it.uid].orEmpty()) }
                     }
                     missing -= name
                 }
@@ -418,14 +450,12 @@ class ContactsSync(
             val byUid = raws().filter { it.uid != null }.associate { it.uid!! to it.id }
             for (g in groupsDownloaded) {
                 problems.carryOn {
-                    val here =
+                    setMembers(
+                        g.id,
                         g.group.members
                             .mapNotNull { byUid[it] }
-                            .toSet()
-                    setMembers(g.id, here)
-                    // A member may be among what the server didn't send: fetch the group again too, rather than
-                    // sending it back without them.
-                    if (missing.isNotEmpty() && here.size < g.group.members.size) return@carryOn
+                            .toSet(),
+                    )
                     file(g.name).writeText(g.text)
                     resolver.update(
                         ContentUris.withAppendedId(groupsUri, g.id),
@@ -488,6 +518,7 @@ class ContactsSync(
         card: Component,
         text: String,
         existing: LocalRaw?,
+        groups: Set<Long>,
     ) {
         val photo = CardMapping.photo(card)
         val values =
@@ -516,7 +547,13 @@ class ContactsSync(
             values.put(RawContacts.ACCOUNT_TYPE, account.type)
             operations += ContentProviderOperation.newInsert(rawUri).withValues(values).build()
         }
-        val rows = dataRows(contact) + if (method == GroupMethod.Categories) categoryRows(contact.categories) else emptyList()
+        val memberships =
+            when {
+                method == GroupMethod.Categories -> categoryRows(contact.categories)
+                existing == null -> groups.map(::membership)
+                else -> emptyList()
+            }
+        val rows = dataRows(contact) + memberships
         rows.forEach { (mime, row) ->
             val insert = ContentProviderOperation.newInsert(dataUri).withValues(row).withValue(Data.MIMETYPE, mime)
             operations +=
@@ -820,6 +857,9 @@ class ContactsSync(
         (removed + added).chunked(BATCH).forEach { val _ = apply(ArrayList(it)) }
     }
 
+    private fun membership(groupId: Long) =
+        GroupMembership.CONTENT_ITEM_TYPE to ContentValues().apply { put(GroupMembership.GROUP_ROW_ID, groupId) }
+
     /** Categories method: memberships in exactly the groups named, made here as needed. */
     private fun categoryRows(titles: List<String>): List<Pair<String, ContentValues>> {
         if (titles.isEmpty()) return emptyList()
@@ -837,7 +877,7 @@ class ContactsSync(
                         },
                     ) ?: return@mapNotNull null,
                 )
-            GroupMembership.CONTENT_ITEM_TYPE to ContentValues().apply { put(GroupMembership.GROUP_ROW_ID, id) }
+            membership(id)
         }
     }
 
