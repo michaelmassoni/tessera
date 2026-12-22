@@ -549,7 +549,7 @@ private fun Bubble(
         ) {
             Column {
                 // A tap on a failed message's picture sends it again, like the rest of the bubble.
-                m.attachments.forEach { a -> AttachmentView(a, actions, enabled = !selected && !m.failed) }
+                m.attachments.forEach { a -> AttachmentView(a, actions, enabled = !selected && !(m.failed && a.isImage)) }
                 // A picture with no text has no text area (it left an empty band under the picture).
                 val label = m.hasMedia && m.attachments.isEmpty()
                 if (m.downloadable || label || m.body.isNotEmpty()) {
@@ -664,7 +664,8 @@ private fun AttachmentView(
                     .fillMaxWidth()
                     .heightIn(max = 360.dp)
                     .clip(RoundedCornerShape(20.dp))
-                    .combinedClickable(enabled = enabled, onClick = { actions.openAttachment(a) }),
+                    // Left off rather than disabled: a disabled one still swallows the bubble's taps.
+                    .then(if (enabled) Modifier.combinedClickable(onClick = { actions.openAttachment(a) }) else Modifier),
         )
     } else {
         AssistChip(
