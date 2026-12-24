@@ -1,1 +1,1 @@
-Sync: an edit made on another phone within the same second as this one's is no longer lost on Nextcloud.
+Sync: an edit made on another phone within the same second as this one's is no longer lost on Nextcloud. Nextcloud's calendar address works for signing in too.

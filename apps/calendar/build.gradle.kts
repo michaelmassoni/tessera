@@ -7,8 +7,8 @@ android {
 
     defaultConfig {
         applicationId = "io.github.michaelmassoni.tessera.calendar"
-        versionCode = 40
-        versionName = "1.2.1"
+        versionCode = 41
+        versionName = "1.2.2"
     }
 }
 
