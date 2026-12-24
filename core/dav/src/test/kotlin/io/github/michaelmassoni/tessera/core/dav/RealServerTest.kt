@@ -115,6 +115,8 @@ class RealServerTest {
                 val down = client.download(href)!!
                 assertArrayEquals(content, down.content)
                 assertEquals(file.etag, down.etag)
+                // Nextcloud gives versions written within the same second the same ETag.
+                Thread.sleep(1_100)
                 assertTrue(client.upload(href, byteArrayOf(3), "text/markdown", down.etag).code in 200..299)
                 assertEquals("changed since", 412, client.upload(href, content, "text/markdown", down.etag).code)
             } finally {
