@@ -33,6 +33,7 @@ core/testing      test-only: the preview tester that adds accessibility checks t
 scripts/          launcher-icons.sh (generates Colour/Light/Dark launcher icons), fastlane-images.sh and
                   fdroid-metadata.sh (F-Droid store listings and recipes; docs/fdroid.md)
                   release.sh (bump and tag), wait-ci.sh (wait for CI), emu.sh (drive the emulator)
+                  dav-servers.sh (real sync servers in containers, and the tests against them)
 apps/<name>       one application module per app, package io.github.michaelmassoni.tessera.<name>
 docs/<name>.md    spec for each app, written before the implementation
 docs/decisions.md dated decision log

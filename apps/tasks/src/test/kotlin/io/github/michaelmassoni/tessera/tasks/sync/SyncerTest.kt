@@ -22,7 +22,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.time.ZoneOffset
 
-/** Tasks sync against a pretend server (RadicaleSyncTest runs it against a real one). */
+/** Tasks sync against a pretend server (RealServerTest runs it against real ones). */
 class SyncerTest {
     @get:Rule
     val folder = TemporaryFolder()

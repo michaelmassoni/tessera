@@ -1,6 +1,6 @@
 package io.github.michaelmassoni.tessera.tasks.sync
 
-import io.github.michaelmassoni.tessera.core.dav.DavClient
+import io.github.michaelmassoni.tessera.core.dav.testing.RealServer
 import io.github.michaelmassoni.tessera.tasks.data.TaskData
 import io.github.michaelmassoni.tessera.tasks.data.TaskStore
 import io.github.michaelmassoni.tessera.tasks.engine.Due
@@ -15,31 +15,24 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
-import org.junit.Assume.assumeTrue
 import org.junit.Test
 import java.nio.file.Files
 import java.time.ZoneId
-import java.util.UUID
 
-/**
- * Sync against a real Radicale (what OpenCloud serves CalDAV with). Skipped unless RADICALE_URL
- * (e.g. http://127.0.0.1:5232) names a server with user tester / sesame-test.
- */
-class RadicaleSyncTest {
-    private val url = System.getenv("RADICALE_URL")
+/** Sync against real servers (scripts/dav-servers.sh). */
+class RealServerTest {
     private val zone = ZoneId.of("Australia/Melbourne")
 
     @Test
-    fun `round trips with a real server`() {
-        assumeTrue("RADICALE_URL not set", url != null)
-        val client = DavClient("tester", "sesame-test")
-        val home = client.findHome(url!!)
-        assertTrue(home, home.endsWith("/tester/"))
+    fun `round trips with a real server`() = RealServer.each { server -> server.withCalendar("VTODO") { roundTrip(server, it) } }
 
-        // A new list on the server, and another client's task in it.
-        val id = UUID.randomUUID().toString()
-        val collection = client.makeCalendar(home, id, "Integration", "VTODO")
-        assertTrue(client.calendars(home, "VTODO").any { it.href == collection && it.displayName == "Integration" })
+    private fun roundTrip(
+        server: RealServer,
+        collection: String,
+    ) {
+        val client = server.client
+
+        // Another client's task in the list.
         val theirs = Task("their-task", "x", "From Tasks.org", due = Due("2026-11-23", "08:00"), repeat = Repeat(Repeat.Frequency.Daily))
         assertEquals(201, client.put("${collection}their-task.ics", VTodo.write(theirs, 0, zone), null).code)
 
@@ -118,7 +111,6 @@ class RadicaleSyncTest {
                 .isEmpty(),
         )
 
-        client.deleteCollection(collection)
         file.delete()
     }
 }

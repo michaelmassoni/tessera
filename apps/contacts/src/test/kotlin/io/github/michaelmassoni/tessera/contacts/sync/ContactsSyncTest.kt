@@ -26,6 +26,7 @@ import io.github.michaelmassoni.tessera.core.dav.SyncProblem
 import io.github.michaelmassoni.tessera.core.dav.testing.FakeDav
 import io.github.michaelmassoni.tessera.core.dav.testing.FakeProvider
 import io.github.michaelmassoni.tessera.core.dav.testing.FakeTable
+import io.github.michaelmassoni.tessera.core.dav.testing.RealServer
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
@@ -205,6 +206,49 @@ class ContactsSyncTest {
         )
         assertEquals(1, server.requests("PUT").size)
     }
+
+    @Test
+    fun `contacts go both ways with a real server`() =
+        RealServer.each { real ->
+            real.withAddressBook { book ->
+                val client = real.client
+
+                fun sync() = ContactsSync(context, account, client, GroupMethod.SeparateVCards, PHOTO_WAIT_MS).sync()
+
+                fun etags() = client.etags(book, DavKind.CardDav).map { it.etag }.toSet()
+
+                fun texts() = client.fetch(book, client.etags(book, DavKind.CardDav).map { it.href }, DavKind.CardDav).map { it.data!! }
+                for (table in listOf("data", "raw_contacts", "groups")) provider.db.execSQL("DELETE FROM $table")
+                AccountManager.get(context).setUserData(account, "href", book)
+                ContactsAccounts.setToken(context, account, null)
+                val cards =
+                    mapOf(
+                        "a" to card("a", "Ada", extra = "PHOTO;ENCODING=b;TYPE=PNG:$PNG\r\nX-OTHER:kept\r\n"),
+                        "b" to card("b", "Bob"),
+                        "g" to group("Friends", "a", "b").replace("FN:Friends", "FN:Friends\r\nN:Friends;;;;"),
+                    )
+                for ((name, text) in cards) assertEquals(201, client.put("$book$name.vcf", text, null, DavKind.CardDav).code)
+                sync()
+                assertEquals(setOf("Ada", "Bob"), names())
+                assertEquals(setOf("a", "b"), members("Friends"))
+
+                rename("a", "Ada L")
+                addGroup("Work")
+                sync()
+                assertEquals(4, texts().size)
+                assertTrue(texts().any { "FN:Ada L" in it && "PHOTO" in it && "X-OTHER:kept" in it })
+                assertTrue(texts().any { "FN:Work" in it })
+                val before = etags()
+                sync()
+                assertEquals("nothing changed", before, etags())
+
+                delete("b")
+                client.delete("${book}a.vcf", null)
+                sync()
+                assertTrue(raws().isEmpty())
+                assertTrue(texts().none { "FN:Ada" in it || "FN:Bob" in it })
+            }
+        }
 
     private val withPhoto get() = card("a", "Ada", extra = "PHOTO;ENCODING=b;TYPE=PNG:$PNG\r\n")
 

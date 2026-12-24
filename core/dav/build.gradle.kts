@@ -18,5 +18,6 @@ dependencies {
     implementation(libs.work.runtime)
     testImplementation(libs.okhttp.mockwebserver)
     testFixturesApi(libs.okhttp.mockwebserver)
+    testFixturesImplementation(libs.junit)
     testFixturesImplementation(libs.robolectric)
 }
