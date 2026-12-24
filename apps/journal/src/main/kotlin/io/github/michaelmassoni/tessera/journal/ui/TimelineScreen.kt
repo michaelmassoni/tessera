@@ -41,6 +41,7 @@ import io.github.michaelmassoni.tessera.core.design.TesseraSearchTopBar
 import io.github.michaelmassoni.tessera.core.design.keyboardVisible
 import io.github.michaelmassoni.tessera.journal.R
 import io.github.michaelmassoni.tessera.journal.engine.Entry
+import io.github.michaelmassoni.tessera.journal.engine.Streak
 import io.github.michaelmassoni.tessera.journal.engine.Timeline
 import java.time.LocalDate
 import io.github.michaelmassoni.tessera.core.design.R as DesignR
@@ -51,6 +52,8 @@ internal fun TimelineScreen(
     entries: Map<LocalDate, Entry>,
     query: String,
     today: LocalDate,
+    streak: Streak?,
+    reminderOffer: String?,
     snackbar: SnackbarHostState,
     actions: JournalActions,
     modifier: Modifier = Modifier,
@@ -84,7 +87,10 @@ internal fun TimelineScreen(
         Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
             when {
                 entries.isEmpty() -> {
-                    EmptyState(DesignR.drawable.ic_edit, stringResource(R.string.empty_title), text = stringResource(R.string.empty_text))
+                    EmptyState(DesignR.drawable.ic_edit, stringResource(R.string.empty_title), text = stringResource(R.string.empty_text)) {
+                        // Room to scroll them clear of the button.
+                        CheckIn(today, actions, Modifier.padding(bottom = 72.dp))
+                    }
                 }
 
                 months.isEmpty() -> {
@@ -98,6 +104,13 @@ internal fun TimelineScreen(
                         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
+                        // With streaks off, only until today has its page.
+                        if (!searching && (streak != null || today !in entries)) {
+                            item("today") { TodayCard(entries, today, streak, actions) }
+                        }
+                        if (!searching && reminderOffer != null) {
+                            item("reminder") { ReminderOffer(reminderOffer, actions) }
+                        }
                         if (memories.isNotEmpty()) {
                             item("memories") { Heading(stringResource(R.string.on_this_day)) }
                             items(memories, key = { "memory ${it.date}" }) { entry ->

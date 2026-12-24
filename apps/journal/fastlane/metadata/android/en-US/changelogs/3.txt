@@ -1,0 +1,1 @@
+New: a streak that forgives a missed day, with the last seven days on the timeline. Tap a face there, or in the daily reminder, and today is done.

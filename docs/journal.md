@@ -1,6 +1,6 @@
 # Journal: spec
 
-Package `io.github.michaelmassoni.tessera.journal`. Status: v0.1, first implementation.
+Package `io.github.michaelmassoni.tessera.journal`. Status: v0.2.
 
 ## Goals
 
@@ -29,6 +29,23 @@ One page for each date, never two. Opening today again later goes back to the sa
 - **Menu:** Share (the text), Delete (with Undo). A page with no text, mood or photos isn't kept.
 
 A day is the date on the phone's clock, and keeps its date when the time zone changes.
+
+## Streak
+
+For someone who finds it hard to write regularly (reviews/2026-12-24-journal-competitors.md). On top of the
+timeline, hidden while searching:
+
+- **The streak:** how many days have a page, in a run up to today. Anything on the page counts, a mood alone too.
+  Today isn't missed until it's over. **One missed day in any seven doesn't end it**, and isn't counted; a second
+  one leaves the days written since the first. Two in a row end it.
+- **Only dates matter:** a missed day filled in later repairs the streak, and never makes it shorter.
+- **The last seven days**, each with its mood's face or a tick; tapping one opens its page.
+- **How was today?** The five faces, until today has a page: one tap is a page. After it, **Add a few words**.
+- **Reward:** when the streak grows, the number goes up with a spring and a vibration, once the timeline is back in
+  sight, never while writing. The badge changes shape for the day at 3, 7, 14, 30 and 50 days, every hundred and
+  every 365. "Your longest yet" when it is.
+- **No telling-off:** nothing says a streak was lost. After a break it offers a new start, and the longest so far.
+- **Off:** Settings > Writing > Streak. The faces stay until today has a page.
 
 ## Screens
 
@@ -79,8 +96,13 @@ A day is the date on the phone's clock, and keeps its date when the time zone ch
 
 Settings > Notifications: **Daily reminder**, off at first, with a time (default 20:00). It asks for
 `POST_NOTIFICATIONS` when it's turned on. The notification shows the day's question (or "Write in your journal"
-when questions are off) and opens today. It isn't shown when today already has a page. The alarm is inexact, so
+when questions are off) and opens today. With a streak of two days or more the title is "Keep your 12-day streak going".
+Its buttons, Good, Okay and Bad, set the mood of the day it was about without opening the app (Android asks to unlock
+the phone first), and never replace one already chosen; it then shows the streak for 20 seconds. That holds with
+the app's lock on too: it adds to the journal but shows nothing from it. It isn't shown when today already has a page. The alarm is inexact, so
 it needs no alarm permission and may come a few minutes late; one missed while the phone was off isn't shown.
+
+The timeline offers the reminder once there's a page, until it's answered or set in Settings.
 
 ## Data and engine
 
@@ -91,7 +113,7 @@ it needs no alarm permission and may come a few minutes late; one missed while t
 - **One damaged page** is set aside by `DataFile`; the others are unaffected, and no photos are tidied away.
 - **A restore** is built beside the old journal and swapped in whole.
 - Photos no page uses are deleted when the app starts, so Undo works until then.
-- Pure and unit tested: `Entry`, `Timeline` (months, on this day, search), `MonthGrid`, `Questions`, `Reminder`,
+- Pure and unit tested: `Entry`, `Timeline` (months, on this day, search), `Streak`, `MonthGrid`, `Questions`, `Reminder`,
   `Sealer`, `JournalStore`, `MarkdownZip`.
 
 ## Accessibility
@@ -112,5 +134,5 @@ See [setup.md](setup.md): the welcome, and the offer to restore a backup.
 
 ## Later
 
-Not in 0.1: sync (Notes' Markdown over WebDAV could be reused, but it would put the text on a server unencrypted,
+See reviews/2026-12-24-journal-competitors.md for what others have. Not yet: sync (Notes' Markdown over WebDAV could be reused, but it would put the text on a server unencrypted,
 which needs deciding first), imports from other diaries, formatting, voice, places and weather.

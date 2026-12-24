@@ -30,6 +30,7 @@ import io.github.michaelmassoni.tessera.journal.R
 import io.github.michaelmassoni.tessera.journal.data.JournalState
 import io.github.michaelmassoni.tessera.journal.engine.Entry
 import io.github.michaelmassoni.tessera.journal.engine.Mood
+import io.github.michaelmassoni.tessera.journal.engine.Streak
 import kotlinx.coroutines.flow.Flow
 import java.time.LocalDate
 import io.github.michaelmassoni.tessera.core.design.R as DesignR
@@ -69,6 +70,9 @@ interface JournalActions {
 
     fun openSettings()
 
+    /** Answers the offer of a daily reminder. */
+    fun answerReminder(yes: Boolean)
+
     /** A photo no wider than [width], or null if it's gone. */
     suspend fun photo(
         name: String,
@@ -80,7 +84,8 @@ private val ExpandedWidth = 840.dp
 
 /**
  * The app: one page at a time on compact and medium widths; on expanded widths the timeline or the
- * calendar, with the day beside it. [questions] is empty when they're turned off.
+ * calendar, with the day beside it. [questions] is empty when they're turned off, and so is the streak without
+ * [streaks]. [reminderOffer] is the time of the daily reminder while it's being offered.
  */
 @Composable
 fun JournalApp(
@@ -89,6 +94,8 @@ fun JournalApp(
     query: String,
     today: LocalDate,
     questions: List<String>,
+    streaks: Boolean,
+    reminderOffer: String?,
     messages: Flow<Message>,
     actions: JournalActions,
     modifier: Modifier = Modifier,
@@ -112,6 +119,7 @@ fun JournalApp(
                 state.entries
             }
         }
+    val streak = remember(entries.keys, today, streaks) { if (streaks) Streak.of(entries.keys, today) else null }
     // Lists keep their place while a day is open over them.
     val saveable = rememberSaveableStateHolder()
     val list: @Composable (Page, Modifier) -> Unit = { page, m ->
@@ -119,7 +127,7 @@ fun JournalApp(
             if (page == Page.Calendar) {
                 CalendarScreen(entries, today, snackbar, actions, m)
             } else {
-                TimelineScreen(entries, query, today, snackbar, actions, m)
+                TimelineScreen(entries, query, today, streak, reminderOffer, snackbar, actions, m)
             }
         }
     }

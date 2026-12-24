@@ -53,6 +53,11 @@ class JournalSettings(
         get() = prefs.getBoolean("questions", true)
         set(value) = prefs.edit { putBoolean("questions", value) }
 
+    /** Show the streak, and mention it in the reminder. */
+    var streaks: Boolean
+        get() = prefs.getBoolean("streaks", true)
+        set(value) = prefs.edit { putBoolean("streaks", value) }
+
     var reminder: Boolean
         get() = prefs.getBoolean("reminder", false)
         set(value) = prefs.edit { putBoolean("reminder", value) }
@@ -60,6 +65,11 @@ class JournalSettings(
     var reminderTime: LocalTime
         get() = LocalTime.ofSecondOfDay(prefs.getInt("reminder_minute", EVENING) * 60L)
         set(value) = prefs.edit { putInt("reminder_minute", value.toSecondOfDay() / 60) }
+
+    /** The timeline has offered the reminder, or it has been turned on or off in Settings. */
+    var reminderOffered: Boolean
+        get() = prefs.getBoolean("reminder_offered", false) || prefs.contains("reminder")
+        set(value) = prefs.edit { putBoolean("reminder_offered", value) }
 
     private companion object {
         const val EVENING = 20 * 60

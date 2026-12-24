@@ -213,7 +213,7 @@ private fun DayMenu(
 
 /** Five faces, at most one chosen; choosing it again clears it. */
 @Composable
-private fun MoodPicker(
+internal fun MoodPicker(
     mood: Mood?,
     onPick: (Mood?) -> Unit,
     modifier: Modifier = Modifier,
