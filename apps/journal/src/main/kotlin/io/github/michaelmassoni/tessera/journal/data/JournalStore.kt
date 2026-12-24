@@ -85,6 +85,9 @@ class JournalStore(
     /** Whether [date] has a page. Works without opening any, so the reminder can ask. */
     fun hasPage(date: LocalDate): Boolean = File(entries, date.toString()).exists()
 
+    /** The days with a page. Like [hasPage], it opens none. */
+    fun written(): List<LocalDate> = dates()
+
     /**
      * Applies [change] to [date]'s page (an empty one if it has none) and saves it; a page left empty
      * is deleted. @return false if it couldn't be saved, and then nothing has changed.

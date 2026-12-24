@@ -161,7 +161,11 @@ class JournalViewModel(
         change: (Entry) -> Entry,
     ) {
         app.scope.launch {
-            if (!withContext(app.writes) { store.update(date, change) }) channel.trySend(Message.SaveFailed)
+            if (withContext(app.writes) { store.update(date, change) }) {
+                if (date == LocalDate.now()) DailyReminder.clear(app)
+            } else {
+                channel.trySend(Message.SaveFailed)
+            }
         }
     }
 

@@ -4,6 +4,18 @@ Newest first. Each entry records the date, the decision, the reason and its stat
 entries wait for the maintainer's sign-off. Agreed changes to the founding decisions are recorded
 here.
 
+## 2026-12-24: Journal counts a streak that forgives a missed day (Accepted)
+
+The maintainer asked for Journal to be easy to keep up and for a streak to feel rewarding, after a check against
+other journals (docs/reviews/2026-12-24-journal-competitors.md). The details are ours to change:
+
+- **One missed day in seven is forgiven**, and filling a day in repairs the streak. A strict count makes one bad
+  evening cost weeks, and people whose streak broke tend to carry on less.
+- **A mood alone counts.** A small page is better than none.
+- **The reminder can set a mood** without opening the app, also when the app is locked: it writes, and shows nothing.
+- **On by default**, with a switch, since a count is pressure for some.
+- **Still no widget:** the spec rules it out; whether one with only faces and the streak is fine is open.
+
 ## 2026-12-22: Journal is a page a day, locked and encrypted, and left out of backups anyone can read (Accepted)
 
 The maintainer settled the open questions before the spec (docs/journal.md):

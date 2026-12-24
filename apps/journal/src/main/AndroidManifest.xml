@@ -85,6 +85,11 @@
             android:name=".reminders.ReminderReceiver"
             android:exported="false" />
 
+        <!-- A mood chosen in the reminder: only this app sends it. -->
+        <receiver
+            android:name=".reminders.MoodReceiver"
+            android:exported="false" />
+
         <!-- System broadcasts after a restart, an update or a time change: they only set the alarm again. -->
         <receiver
             android:name=".reminders.RestartReceiver"

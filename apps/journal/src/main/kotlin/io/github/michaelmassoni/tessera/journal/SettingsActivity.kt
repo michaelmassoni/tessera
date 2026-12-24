@@ -4,7 +4,6 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
-import android.text.format.DateFormat
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -42,7 +41,6 @@ import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.time.LocalDate
 import java.time.LocalTime
-import java.util.Calendar
 import io.github.michaelmassoni.tessera.core.design.R as DesignR
 
 class SettingsActivity : TesseraSettingsActivity() {
@@ -68,6 +66,7 @@ class SettingsActivity : TesseraSettingsActivity() {
     private fun writing(): SettingsCategory {
         val settings = remember { JournalSettings(this) }
         var questions by remember { mutableStateOf(settings.questions) }
+        var streaks by remember { mutableStateOf(settings.streaks) }
         return SettingsCategory(
             key = "writing",
             title = stringResource(R.string.settings_writing),
@@ -83,6 +82,15 @@ class SettingsActivity : TesseraSettingsActivity() {
                     settings.questions = it
                 },
             )
+            SwitchSetting(
+                title = stringResource(R.string.settings_streaks),
+                summary = stringResource(R.string.settings_streaks_summary),
+                checked = streaks,
+                onCheckedChange = {
+                    streaks = it
+                    settings.streaks = it
+                },
+            )
         }
     }
 
@@ -91,7 +99,7 @@ class SettingsActivity : TesseraSettingsActivity() {
         val settings = remember { JournalSettings(this) }
         var reminder by remember { mutableStateOf(settings.reminder) }
         var time by remember { mutableStateOf(settings.reminderTime) }
-        val clock = clock(time)
+        val clock = DailyReminder.clock(this, time)
         return SettingsCategory(
             key = "notifications",
             title = stringResource(R.string.settings_notifications),
@@ -147,16 +155,6 @@ class SettingsActivity : TesseraSettingsActivity() {
                 )
             }
         }
-    }
-
-    /** [time] as the phone shows times (12 or 24 hours). */
-    private fun clock(time: LocalTime): String {
-        val at =
-            Calendar.getInstance().apply {
-                set(Calendar.HOUR_OF_DAY, time.hour)
-                set(Calendar.MINUTE, time.minute)
-            }
-        return DateFormat.getTimeFormat(this).format(at.time)
     }
 
     @OptIn(ExperimentalMaterial3Api::class)

@@ -136,6 +136,7 @@ internal fun EmptyState(
     title: String,
     modifier: Modifier = Modifier,
     text: String? = null,
+    content: @Composable () -> Unit = {},
 ) {
     Column(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(32.dp),
@@ -157,6 +158,7 @@ internal fun EmptyState(
                 textAlign = TextAlign.Center,
             )
         }
+        content()
     }
 }
 

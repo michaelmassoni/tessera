@@ -19,6 +19,33 @@
     </plurals>
     <string name="empty_title">Your journal is empty</string>
     <string name="empty_text">Write a few lines about today. Only this phone can read them.</string>
+    <!-- Today and the streak, on top of the timeline -->
+    <string name="check_in">How was today?</string>
+    <string name="add_words">Add a few words</string>
+    <plurals name="streak_days">
+        <item quantity="one">%d-day streak</item>
+        <item quantity="other">%d-day streak</item>
+    </plurals>
+    <plurals name="streak_longest">
+        <item quantity="one">Longest so far: %d day</item>
+        <item quantity="other">Longest so far: %d days</item>
+    </plurals>
+    <plurals name="streak_milestone">
+        <item quantity="one">You\'ve made it to %d day. Well done!</item>
+        <item quantity="other">You\'ve made it to %d days. Well done!</item>
+    </plurals>
+    <string name="streak_none">Start a new streak</string>
+    <string name="streak_start">A line or a mood is enough</string>
+    <string name="streak_first">A good start. See you tomorrow.</string>
+    <string name="streak_open">A line or a mood keeps it going</string>
+    <string name="streak_at_risk">You missed a day, and that\'s fine. Write today to keep it going.</string>
+    <string name="streak_record">Your longest yet</string>
+    <string name="day_written">%1$s, written</string>
+    <string name="day_not_written">%1$s, not written</string>
+    <string name="offer_reminder">Want a daily reminder?</string>
+    <string name="offer_reminder_text">At %1$s, only on days you haven\'t written yet. You can change the time in Settings.</string>
+    <string name="not_now">Not now</string>
+    <string name="remind_me">Remind me</string>
     <string name="no_matches">No pages match</string>
     <string name="unreadable_title">Your journal can\'t be opened</string>
     <string name="unreadable_text">The key that protects it is gone from this phone. Restore a Tessera backup in Settings to get it back. Nothing has been deleted.</string>
@@ -100,6 +127,13 @@
     <!-- Reminder -->
     <string name="channel_reminder">Daily reminder</string>
     <string name="reminder_title">Write in your journal</string>
+    <plurals name="reminder_streak">
+        <item quantity="one">Keep your %d-day streak going</item>
+        <item quantity="other">Keep your %d-day streak going</item>
+    </plurals>
+    <string name="reminder_mood">Or just say how today was:</string>
+    <string name="reminder_saved">Mood saved</string>
+    <string name="reminder_add">Tap to add a few words</string>
 
     <!-- Settings -->
     <string name="settings_writing">Writing</string>
@@ -107,6 +141,8 @@
     <string name="settings_questions_summary">Suggest a question on an empty page</string>
     <string name="settings_questions_on">Questions on</string>
     <string name="settings_questions_off">Questions off</string>
+    <string name="settings_streaks">Streak</string>
+    <string name="settings_streaks_summary">Count the days you write. One missed day in seven doesn\'t end it.</string>
     <string name="settings_notifications">Notifications</string>
     <string name="settings_reminder">Daily reminder</string>
     <string name="settings_reminder_summary">Only on days you haven\'t written yet</string>

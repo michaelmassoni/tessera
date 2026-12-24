@@ -3,8 +3,9 @@ A diary with one page for each day, that only you can read.
 * Write as much or as little as you like: it saves itself as you type
 * Photos and a mood for each day
 * A timeline and a calendar of the days you've written
+* A streak that forgives a missed day, and one tap on a face when you have no words
 * On this day: what you wrote on this date in earlier years
-* A question to start from when the page is empty, and a daily reminder if you want one
+* A question to start from when the page is empty, and a daily reminder you can answer with a mood
 * Search everything you've written
 * Every page and photo is encrypted on the phone, and you can lock the app with your fingerprint, face or screen lock
 * Export everything as Markdown files and photos, readable in any editor

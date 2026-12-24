@@ -75,6 +75,8 @@ private object PreviewActions : JournalActions {
 
     override fun openSettings() = Unit
 
+    override fun answerReminder(yes: Boolean) = Unit
+
     /** A plain landscape: sky, sun and ground. */
     override suspend fun photo(
         name: String,
@@ -101,15 +103,34 @@ private fun Shown(
     vararg stack: Page,
     state: JournalState = JournalState.Ready(sampleEntries),
     query: String = "",
+    reminderOffer: String? = null,
 ) {
     TesseraTheme(dynamicColor = false) {
-        JournalApp(state, stack.toList(), query, today, sampleQuestions, emptyFlow(), PreviewActions)
+        JournalApp(state, stack.toList(), query, today, sampleQuestions, true, reminderOffer, emptyFlow(), PreviewActions)
     }
 }
 
 @TesseraPreviews
 @Composable
 private fun TimelinePreview() = Shown(Page.Timeline)
+
+@TesseraPreviews
+@Composable
+private fun TodayOpenPreview() = Shown(Page.Timeline, state = JournalState.Ready(sampleEntries - today), reminderOffer = "20:00")
+
+/** A week in a row, today with only a mood. */
+@TesseraPreviews
+@Composable
+private fun MilestonePreview() =
+    Shown(
+        Page.Timeline,
+        state = JournalState.Ready(List(7) { Entry(today.minusDays(it.toLong()), mood = Mood.Good) }.associateBy { it.date }),
+    )
+
+/** After some days away: a new start, not a telling-off. */
+@TesseraPreviews
+@Composable
+private fun StreakEndedPreview() = Shown(Page.Timeline, state = JournalState.Ready(sampleEntries.filterKeys { it < today.minusDays(2) }))
 
 @TesseraPreviews
 @Composable

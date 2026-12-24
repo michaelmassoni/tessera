@@ -1,7 +1,9 @@
 package io.github.michaelmassoni.tessera.journal
 
+import android.Manifest
 import android.content.Intent
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -35,6 +37,10 @@ class MainActivity : ComponentActivity() {
     private lateinit var lock: AppLock
     private var today by mutableStateOf(LocalDate.now())
     private var questions by mutableStateOf(true)
+    private var streaks by mutableStateOf(true)
+
+    /** The time to offer the daily reminder at, until it has been answered. */
+    private var reminderOffer by mutableStateOf<String?>(null)
 
     /** The day the photo picker was opened from. In the saved state: the picker may outlive this activity. */
     private var picking: LocalDate? = null
@@ -43,6 +49,15 @@ class MainActivity : ComponentActivity() {
         registerForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(Photos.PICK_LIMIT)) { uris ->
             picking?.let { if (uris.isNotEmpty()) model.addPhotos(it, uris) }
             picking = null
+        }
+
+    private val askNotifications =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (granted) {
+                turnOnReminder()
+            } else {
+                Toast.makeText(this, R.string.notifications_blocked, Toast.LENGTH_LONG).show()
+            }
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -64,6 +79,8 @@ class MainActivity : ComponentActivity() {
                         query = model.query,
                         today = today,
                         questions = remember(all, questions) { if (questions) all.toList() else emptyList() },
+                        streaks = streaks,
+                        reminderOffer = reminderOffer,
                         messages = model.messages,
                         actions = actions,
                     )
@@ -75,7 +92,10 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         today = LocalDate.now()
-        questions = JournalSettings(this).questions
+        val settings = JournalSettings(this)
+        questions = settings.questions
+        streaks = settings.streaks
+        reminderOffer = if (settings.reminderOffered) null else DailyReminder.clock(this, settings.reminderTime)
     }
 
     override fun onStop() {
@@ -95,6 +115,11 @@ class MainActivity : ComponentActivity() {
 
     private fun handle(intent: Intent?) {
         if (intent?.action == ACTION_TODAY) model.open(Page.Day(LocalDate.now()))
+    }
+
+    private fun turnOnReminder() {
+        JournalSettings(this).reminder = true
+        DailyReminder.schedule(this)
     }
 
     private inner class Actions : JournalActions {
@@ -142,6 +167,16 @@ class MainActivity : ComponentActivity() {
         override fun openSettings() {
             lock.leaveOpen()
             startActivity(Intent(this@MainActivity, SettingsActivity::class.java))
+        }
+
+        override fun answerReminder(yes: Boolean) {
+            JournalSettings(this@MainActivity).reminderOffered = true
+            reminderOffer = null
+            when {
+                !yes -> Unit
+                DailyReminder.allowed(this@MainActivity) -> turnOnReminder()
+                else -> askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
         }
 
         override suspend fun photo(
