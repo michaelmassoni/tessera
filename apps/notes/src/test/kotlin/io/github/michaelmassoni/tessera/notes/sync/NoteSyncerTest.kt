@@ -247,6 +247,8 @@ class NoteSyncerTest {
                 syncAll()
                 assertEquals(listOf("Milk", "Plan a trip: Zoë & co"), a.titles())
                 assertEquals(a.notes.notes.value, b.notes.notes.value)
+                // Nextcloud gives versions written within the same second the same ETag.
+                Thread.sleep(1_100)
 
                 b.edit("Plan a trip: Zoë & co") { it.copy(body = "by train", labels = setOf("Travel")) }
                 a.edit("Milk") { it.copy(body = "one") }
