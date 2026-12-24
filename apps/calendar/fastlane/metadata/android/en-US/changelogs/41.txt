@@ -1,0 +1,1 @@
+Sync: signs in to Baïkal as it comes (Digest), and finds Nextcloud and Baïkal servers whose automatic discovery isn't set up.

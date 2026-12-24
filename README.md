@@ -124,7 +124,7 @@ Releases are signed with this certificate (SHA-256), if you want to check:
 - **Tasks** asks to set exact alarms, so reminders (medications, say) arrive on the minute. It
   works without, but Android may then deliver a reminder up to an hour late.
 - **Music, Calendar, Contacts and Tasks** can use your own server: Music any Subsonic-compatible server
-  (Navidrome and others), the others a CalDAV or CardDAV server (tested with Nextcloud and Radicale, which OpenCloud uses). Plain `http://` is
+  (Navidrome and others), the others a CalDAV or CardDAV server (tested with Nextcloud, Baïkal, and Radicale, which OpenCloud uses). Plain `http://` is
   only allowed on your home network or Tailscale.
 - **Feeds** syncs with [yarr](https://github.com/nkanaev/yarr) (with or without its login), keeping
   read and starred articles in step with yarr's web page, or fetches feeds on the phone. Move

@@ -79,7 +79,7 @@ every client reads the same way.
 
 ## CalDAV sync
 
-- **Account:** server address, username, password (an app password). Discovery: PROPFIND
+- **Account:** server address, username, password (an app password). Discovery (docs/sync.md): PROPFIND
   `current-user-principal`, then `calendar-home-set`, then the home's calendars, keeping those
   whose `supported-calendar-component-set` includes VTODO. The person picks which become lists.
   Creating a list makes a new calendar collection (MKCALENDAR, VTODO only).

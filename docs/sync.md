@@ -21,6 +21,12 @@ schedule and the settings below.
 - **Each app signs in on its own** (three sign-ins for three apps). Sharing one sign-in between apps
   would mean passing a password from one app to another; not in v1.
 - Plain `http://` only for private and Tailscale addresses, as in Music and Tasks.
+- **Signing in:** Basic, or Digest (MD5 or SHA-256) where the server asks for that and not Basic, as Baïkal does unless
+  it's changed. The first request of a sync always offers Basic, since the server only says what it wants after one.
+- **Finding the service:** the address as given, then `/.well-known/caldav` (or `carddav`), then where Nextcloud and
+  Baïkal answer (`remote.php/dav/`, `dav.php/`), for servers whose well-known address isn't set up. For an address in
+  a folder (`example.com/nextcloud`) those come before the site's well-known address. A 401 stops the search, as it's
+  about the password.
 
 ## Settings (each syncing app, under "Sync")
 
