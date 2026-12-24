@@ -1,0 +1,1 @@
+Sync: an edit made on another phone within the same second as this one's is no longer lost on Nextcloud.

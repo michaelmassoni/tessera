@@ -39,6 +39,12 @@ class NoteSyncerTest {
         val folders = mutableSetOf<String>()
         val writes = mutableListOf<String>()
         var version = 0
+
+        /** Off: a new version gets the same ETag, as Nextcloud gives one written in the same second. */
+        var newTags = true
+
+        private fun tag() = "\"${if (newTags) ++version else version}\""
+
         var refuse: (String, String) -> Int? = { _, _ -> null }
 
         /** Runs before a request is answered: something else happening meanwhile. */
@@ -56,7 +62,7 @@ class NoteSyncerTest {
             name: String,
             text: String,
         ) {
-            files[name] = Stored("\"${++version}\"", text.toByteArray())
+            files[name] = Stored(tag(), text.toByteArray())
         }
 
         fun text(name: String) = files.getValue(name).content.decodeToString()
@@ -102,7 +108,7 @@ class NoteSyncerTest {
                         }
 
                         else -> {
-                            files[path] = Stored("\"${++version}\"", request.body?.toByteArray() ?: ByteArray(0))
+                            files[path] = Stored(tag(), request.body?.toByteArray() ?: ByteArray(0))
                             reply(201, etag = files.getValue(path).etag)
                         }
                     }
@@ -140,6 +146,7 @@ class NoteSyncerTest {
             .code(code)
             .body(Buffer().write(body))
             .apply { etag?.let { addHeader("ETag", it) } }
+            .apply { if (!newTags) for (name in listOf("Date", "Last-Modified")) setHeader(name, "Thu, 24 Dec 2026 09:26:43 GMT") }
             .build()
     }
 
@@ -247,8 +254,6 @@ class NoteSyncerTest {
                 syncAll()
                 assertEquals(listOf("Milk", "Plan a trip: Zoë & co"), a.titles())
                 assertEquals(a.notes.notes.value, b.notes.notes.value)
-                // Nextcloud gives versions written within the same second the same ETag.
-                Thread.sleep(1_100)
 
                 b.edit("Plan a trip: Zoë & co") { it.copy(body = "by train", labels = setOf("Travel")) }
                 a.edit("Milk") { it.copy(body = "one") }
@@ -284,6 +289,31 @@ class NoteSyncerTest {
         assertEquals("one, two", a.find("List").body)
         assertEquals("one, three", a.find("List (phone)").body)
         assertEquals(a.titles(), b.titles())
+    }
+
+    @Test
+    fun `versions written in the same second aren't taken for the same one`() {
+        server.newTags = false
+        a.add("List", "one")
+        a.add("Plan", "one")
+        syncAll()
+        a.edit("List") { it.copy(body = "one, two") }
+        a.edit("Plan") { it.copy(body = "two") }
+        b.edit("List") { it.copy(body = "one, three") }
+        a.sync()
+        b.sync()
+        assertEquals("two", b.find("Plan").body)
+        assertEquals("one, two", b.find("List").body)
+        assertEquals("one, three", b.find("List (phone)").body)
+    }
+
+    @Test
+    fun `a note deleted right after it was sent stays deleted`() {
+        a.sync()
+        a.notes.delete(a.add("List").also { a.sync() }.id)
+        a.sync()
+        assertEquals(emptySet<String>(), server.files.keys)
+        assertEquals(emptyList<String>(), a.titles())
     }
 
     @Test

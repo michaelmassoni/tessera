@@ -96,6 +96,9 @@ only, Sync now). `INTERNET` and, for a server at home, `ACCESS_LOCAL_NETWORK` ar
 - **How:** a sync lists the folder's ETags and compares both sides with what they last agreed on (`NoteSync`,
   kept outside backups). Uploads only replace the version they were based on (`If-Match`), so two phones syncing
   at once can't undo each other.
+- **Two versions with one ETag:** Nextcloud makes a file's ETag from its time in whole seconds, so versions written in
+  the same second can share one. A file that was only just written when it was noted (every upload, and a download
+  the server dates to the last 2 seconds) is read once more at the next sync and compared by its text.
 
 The account isn't in backups.
 
