@@ -9,6 +9,7 @@ import okhttp3.Response
 import java.io.IOException
 import java.net.URI
 import java.net.URLEncoder
+import java.util.UUID
 import java.util.concurrent.TimeUnit
 
 /** Why talking to the server failed. */
@@ -42,8 +43,8 @@ class DavFile(
 )
 
 /**
- * Talks WebDAV (CalDAV, CardDAV) to one server as one user, with Basic auth over HTTPS, as
- * OpenCloud, Nextcloud and Radicale expect. Blocking: call off the main thread.
+ * Talks WebDAV (CalDAV, CardDAV) to one server as one user. It signs in with Basic, as OpenCloud,
+ * Nextcloud and Radicale expect, or with Digest where the server asks for that (Baïkal). Blocking: call off the main thread.
  */
 open class DavClient(
     private val username: String,
@@ -53,6 +54,9 @@ open class DavClient(
     private val xml = "application/xml; charset=utf-8".toMediaType()
     private val ics = "text/calendar; charset=utf-8".toMediaType()
     private val vcard = "text/vcard; charset=utf-8".toMediaType()
+
+    /** Set once the server has asked for Digest. */
+    @Volatile private var digest: DigestLogin? = null
 
     fun send(
         method: String,
@@ -74,7 +78,6 @@ open class DavClient(
                 .Builder()
                 .url(url)
                 .method(method, body?.toRequestBody(type))
-                .header("Authorization", Credentials.basic(username, password, Charsets.UTF_8))
                 .apply {
                     depth?.let { header("Depth", it) }
                     headers.forEach { (k, v) -> header(k, v) }
@@ -87,15 +90,53 @@ open class DavClient(
         read: (Response) -> T,
     ): T {
         try {
-            http.newCall(request).execute().use { r ->
-                if (r.code == 401 || (r.code == 403 && request.method == "PROPFIND")) throw SyncException(SyncProblem.WrongLogin)
-                return read(r)
-            }
+            val (refused, login) =
+                http.newCall(signed(request)).execute().use { r ->
+                    val login = if (r.code == 401) digestFor(request, r) else null
+                    if (login == null) return answer(request, r, read)
+                    r.request.url to login
+                }
+            digest = login
+            // Where a redirect led, if one did: the answer to a Digest challenge names the address.
+            val again = request.newBuilder().url(refused).build()
+            http.newCall(signed(again)).execute().use { return answer(again, it, read) }
         } catch (e: IOException) {
             throw SyncException(SyncProblem.Unreachable, e.message)
         } catch (e: IllegalArgumentException) {
             throw SyncException(SyncProblem.Other, e.message)
         }
+    }
+
+    private fun <T> answer(
+        request: Request,
+        r: Response,
+        read: (Response) -> T,
+    ): T {
+        if (r.code == 401 || (r.code == 403 && request.method == "PROPFIND")) {
+            throw SyncException(SyncProblem.WrongLogin, httpCode = r.code)
+        }
+        return read(r)
+    }
+
+    private fun signed(request: Request): Request {
+        val url = request.url
+        val uri = url.encodedPath + url.encodedQuery?.let { "?$it" }.orEmpty()
+        val login = digest?.header(request.method, uri) ?: Credentials.basic(username, password, Charsets.UTF_8)
+        return request.newBuilder().header("Authorization", login).build()
+    }
+
+    /** What to answer a 401 with: a new Digest login, or null if the password was simply refused. */
+    private fun digestFor(
+        request: Request,
+        refusal: Response,
+    ): DigestLogin? {
+        val from = refusal.request.url
+        // Never to another server a redirect led to.
+        if (from.scheme != request.url.scheme || from.host != request.url.host || from.port != request.url.port) return null
+        val challenges = refusal.challenges().map { c -> c.scheme to c.authParams.mapNotNull { (k, v) -> k?.let { it to v } }.toMap() }
+        // Basic was tried already.
+        if (digest == null && challenges.any { (scheme, _) -> scheme.equals("Basic", ignoreCase = true) }) return null
+        return DigestLogin.of(challenges, username, password, UUID.randomUUID().toString().replace("-", ""))
     }
 
     private fun multistatus(reply: DavReply): Multistatus {
@@ -112,7 +153,8 @@ open class DavClient(
 
     /**
      * The home for [kind] at [address]: its current-user-principal (asked of the address, then of
-     * the well-known address), then that principal's calendar or address book home set.
+     * the well-known address and where servers usually answer), then that principal's calendar or
+     * address book home set.
      */
     fun findHome(
         address: String,
@@ -120,18 +162,23 @@ open class DavClient(
     ): String {
         val base = if (address.endsWith("/")) address else "$address/"
         val problems = mutableListOf<SyncException>()
+        val usual = USUAL_PLACES.map { base + it }
+        val wellKnown = Dav.resolve(base, kind.wellKnown)
+        // In a folder of a website (example.com/nextcloud), the site's own well-known address may be about something else.
+        val places = if (URI(base).path == "/") listOf(wellKnown) + usual else usual + wellKnown
         val principal =
-            listOf(base, Dav.resolve(base, kind.wellKnown)).firstNotNullOfOrNull { url ->
+            (listOf(base) + places).firstNotNullOfOrNull { url ->
                 runCatching { multistatus(send("PROPFIND", url, Dav.principalBody, "0")) }
                     .getOrElse {
-                        if (it !is SyncException || it.problem == SyncProblem.WrongLogin) throw it
+                        // A 403 may be a website that doesn't do PROPFIND there; a 401 is about the password.
+                        if (it !is SyncException || it.httpCode == 401) throw it
                         problems += it
                         null
                     }?.responses
                     ?.firstNotNullOfOrNull { r -> r.principal?.let { Dav.resolve(url, it) } }
             }
                 // A server that can't be reached says so, rather than "not CalDAV".
-                ?: throw problems.firstOrNull { it.problem == SyncProblem.Unreachable } ?: SyncException(SyncProblem.NotCalDav)
+                ?: throw mostTelling(problems)
         val home =
             multistatus(send("PROPFIND", principal, Dav.homeSetBody(kind), "0"))
                 .responses
@@ -262,7 +309,7 @@ open class DavClient(
 
     /** A file's content and ETag; null if it's gone. */
     fun download(href: String): DavFile? =
-        execute(authorized(href).get().build()) { r ->
+        execute(requestTo(href).get().build()) { r ->
             when {
                 r.isSuccessful -> DavFile(r.body.bytes(), r.header("ETag"), justWritten(r))
                 r.code == 404 || r.code == 410 -> null
@@ -284,16 +331,16 @@ open class DavClient(
         etag: String?,
     ): DavReply {
         val request =
-            authorized(href)
+            requestTo(href)
                 .put(content.toRequestBody(type.toMediaType()))
                 .apply { if (etag == null) header("If-None-Match", "*") else header("If-Match", etag) }
                 .build()
         return execute(request) { DavReply(it.code, it.body.string(), it.header("ETag")) }
     }
 
-    private fun authorized(url: String) =
+    private fun requestTo(url: String) =
         try {
-            Request.Builder().url(url).header("Authorization", Credentials.basic(username, password, Charsets.UTF_8))
+            Request.Builder().url(url)
         } catch (e: IllegalArgumentException) {
             throw SyncException(SyncProblem.Other, e.message)
         }
@@ -302,18 +349,25 @@ open class DavClient(
     fun findFiles(address: String): String {
         val base = if (address.endsWith("/")) address else "$address/"
         val user = URLEncoder.encode(username, "UTF-8").replace("+", "%20")
-        val places = listOf("${base}remote.php/dav/files/$user/", "${base}remote.php/webdav/", base)
+        // The address Nextcloud shows for calendars is a folder too, but not one that files can go in.
+        val root = base.removeSuffix("remote.php/dav/")
+        val places = listOf("${root}remote.php/dav/files/$user/", "${root}remote.php/webdav/", root)
         val problems = mutableListOf<SyncException>()
         for (place in places) {
             try {
                 if (multistatus(send("PROPFIND", place, Dav.filesBody, "0")).responses.any { it.isCollection }) return place
             } catch (e: SyncException) {
-                if (e.problem == SyncProblem.WrongLogin) throw e
+                if (e.httpCode == 401) throw e
                 problems += e
             }
         }
-        throw problems.firstOrNull { it.problem == SyncProblem.Unreachable } ?: SyncException(SyncProblem.NotCalDav)
+        throw mostTelling(problems)
     }
+
+    private fun mostTelling(problems: List<SyncException>) =
+        problems.firstOrNull { it.problem == SyncProblem.Unreachable }
+            ?: problems.firstOrNull { it.problem == SyncProblem.WrongLogin }
+            ?: SyncException(SyncProblem.NotCalDav)
 
     /** Makes a calendar holding [component] under [home]; returns its href. */
     fun makeCalendar(
@@ -348,6 +402,9 @@ open class DavClient(
 
     companion object {
         private const val BATCH = 50
+
+        /** Where Nextcloud and Baïkal answer, for when the well-known address isn't set up. */
+        private val USUAL_PLACES = listOf("remote.php/dav/", "dav.php/")
 
         val shared: OkHttpClient by lazy {
             OkHttpClient

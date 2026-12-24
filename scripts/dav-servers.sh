@@ -76,7 +76,7 @@ start_baikal() {
     local zip="${TMPDIR:-/tmp}/baikal-$BAIKAL_VERSION.zip"
     [ -f "$zip" ] || curl -fsSL -o "$zip" "https://github.com/sabre-io/Baikal/releases/download/$BAIKAL_VERSION/baikal-$BAIKAL_VERSION.zip"
     echo "$BAIKAL_SHA256  $zip" | sha256sum -c --quiet
-    docker run -d --name tessera-baikal -p 127.0.0.1:8082:80 -e BAIKAL_AUTH="${BAIKAL_AUTH:-Basic}" \
+    docker run -d --name tessera-baikal -p 127.0.0.1:8082:80 \
         -e BAIKAL_VERSION="$BAIKAL_VERSION" -e USERNAME="$USERNAME" -e PASSWORD="$PASSWORD" "$PHP" > /dev/null
     docker cp "$zip" tessera-baikal:/tmp/baikal.zip
     docker exec -i tessera-baikal bash -euo pipefail > /dev/null << 'SETUP'
@@ -88,7 +88,7 @@ system:
     timezone: UTC
     card_enabled: true
     cal_enabled: true
-    dav_auth_type: $BAIKAL_AUTH
+    dav_auth_type: Digest
     admin_passwordhash: unused
     failed_access_message: 'user %u authentication failure for Baikal'
     auth_realm: BaikalDAV
