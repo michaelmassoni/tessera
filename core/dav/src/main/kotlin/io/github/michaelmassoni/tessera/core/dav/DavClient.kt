@@ -34,6 +34,11 @@ data class DavReply(
 class DavFile(
     val content: ByteArray,
     val etag: String?,
+    /**
+     * Written in the last seconds, as far as the server says. Its ETag may then not tell the next
+     * version apart: Nextcloud makes them from the time in whole seconds.
+     */
+    val justWritten: Boolean = false,
 )
 
 /**
@@ -259,11 +264,17 @@ open class DavClient(
     fun download(href: String): DavFile? =
         execute(authorized(href).get().build()) { r ->
             when {
-                r.isSuccessful -> DavFile(r.body.bytes(), r.header("ETag"))
+                r.isSuccessful -> DavFile(r.body.bytes(), r.header("ETag"), justWritten(r))
                 r.code == 404 || r.code == 410 -> null
                 else -> throw SyncException(SyncProblem.Other, "GET ${r.code}", r.code)
             }
         }
+
+    private fun justWritten(r: Response): Boolean {
+        val written = r.headers.getDate("Last-Modified") ?: return false
+        val now = r.headers.getDate("Date") ?: return false
+        return now.time - written.time < 2_000
+    }
 
     /** Uploads a file; [etag] null means "only if it doesn't exist yet" (412 otherwise). */
     fun upload(

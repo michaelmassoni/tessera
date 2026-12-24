@@ -6,6 +6,7 @@ import io.github.michaelmassoni.tessera.core.dav.SyncProblem
 import io.github.michaelmassoni.tessera.core.dav.SyncProblems
 import io.github.michaelmassoni.tessera.core.dav.isDeleted
 import io.github.michaelmassoni.tessera.core.dav.isSuccess
+import io.github.michaelmassoni.tessera.core.dav.stopsSync
 import io.github.michaelmassoni.tessera.core.settings.DataFile
 import io.github.michaelmassoni.tessera.notes.data.NoteRepository
 import io.github.michaelmassoni.tessera.notes.engine.Note
@@ -61,6 +62,7 @@ class NoteSyncer(
                 throw SyncException(SyncProblem.Other, "Can't read the sync state", cause = e)
             }
         val remote = remoteFiles()
+        for (known in state.notes.filter { it.justWritten && remote[it.file] == it.etag }) lookAgain(known)
         val steps = NoteSync.plan(repository.notes.value, state.notes, remote, repository.complete)
         // Files first: one may turn out to be a note that's here already (after a restore, or signing in again).
         val (uploads, others) = steps.partition { it is SyncStep.Upload }
@@ -84,6 +86,22 @@ class NoteSyncer(
             .filter { !it.isCollection && it.etag != null }
             .associate { name(it.href) to it.etag!! }
             .filterKeys { (it.endsWith(".md", true) || it.endsWith(".txt", true)) && !it.startsWith(".") }
+    }
+
+    /** Whether a file is still the version its ETag was noted for; if not, it's one that changed there. */
+    private fun lookAgain(known: SyncedNote) {
+        val got =
+            try {
+                client.download(href(known.file)) ?: return
+            } catch (e: SyncException) {
+                if (e.stopsSync) throw e
+                null
+            }
+        if (got != null && got.content.decodeToString() == known.text) {
+            remember(known.copy(etag = got.etag ?: known.etag, justWritten = got.justWritten))
+        } else {
+            remember(known.copy(etag = UNKNOWN, justWritten = false))
+        }
     }
 
     private fun run(
@@ -116,12 +134,12 @@ class NoteSyncer(
         if (!reply.isSuccess) return problems.refused("PUT", reply)
         val etag = reply.etag
         if (etag != null) {
-            remember(SyncedNote(name, etag, text, note))
+            remember(SyncedNote(name, etag, text, note, justWritten = true))
         } else {
             // It didn't say: read the file back, and trust the ETag only if it's still what was sent.
             val back = client.download(href(name))
-            val known = back?.etag?.takeIf { back.content.decodeToString() == text } ?: "unknown"
-            remember(SyncedNote(name, known, text, note))
+            val known = back?.etag?.takeIf { back.content.decodeToString() == text } ?: UNKNOWN
+            remember(SyncedNote(name, known, text, note, justWritten = true))
         }
     }
 
@@ -135,7 +153,7 @@ class NoteSyncer(
         val text = got.content.decodeToString()
         if (known != null && text == known.text) {
             // Only its ETag is new (Apache changes a file's a second after it's written): nothing changed there.
-            val same = known.copy(etag = got.etag ?: step.etag)
+            val same = known.copy(etag = got.etag ?: step.etag, justWritten = got.justWritten)
             remember(same)
             step.keep?.let { upload(SyncStep.Upload(it, same), remote) }
             return
@@ -158,7 +176,7 @@ class NoteSyncer(
             copy?.let { repository.delete(it.id) }
             return
         }
-        remember(SyncedNote(step.file, got.etag ?: step.etag, text, read))
+        remember(SyncedNote(step.file, got.etag ?: step.etag, text, read, got.justWritten))
         if (copy != null) upload(SyncStep.Upload(copy, null), remote)
     }
 
@@ -263,6 +281,9 @@ class NoteSyncer(
     companion object {
         private const val IMAGES = "images/"
         private const val MARKDOWN = "text/markdown; charset=utf-8"
+
+        /** No server's ETag: the next sync takes the file as changed there and looks. */
+        private const val UNKNOWN = "unknown"
         private val json = Json { ignoreUnknownKeys = true }
 
         private fun read(file: DataFile): SyncState = file.read { json.decodeFromString(SyncState.serializer(), it) } ?: SyncState()

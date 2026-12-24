@@ -11,6 +11,8 @@ data class SyncedNote(
     /** The file's text, for the front matter to keep. */
     val text: String,
     val note: Note,
+    /** Written just before [etag] was read, so another phone's version may have the same one: the file is read again. */
+    val justWritten: Boolean = false,
 )
 
 /** What one note needs. Files are named as on the server. */
