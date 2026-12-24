@@ -14,6 +14,7 @@ import io.github.michaelmassoni.tessera.core.dav.SyncProblem
 import io.github.michaelmassoni.tessera.core.dav.testing.FakeDav
 import io.github.michaelmassoni.tessera.core.dav.testing.FakeProvider
 import io.github.michaelmassoni.tessera.core.dav.testing.FakeTable
+import io.github.michaelmassoni.tessera.core.dav.testing.RealServer
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -125,6 +126,47 @@ class CalendarSyncTest {
         sync()
         assertEquals(2, server.requests("PUT").size)
     }
+
+    @Test
+    fun `events go both ways with a real server`() =
+        RealServer.each { real ->
+            real.withCalendar("VEVENT") { collection ->
+                val client = real.client
+
+                fun sync() = CalendarSync(context, account, client).syncAll()
+
+                fun texts() = client.fetch(collection, client.etags(collection, component = "VEVENT").map { it.href }).map { it.data!! }
+                provider.db.execSQL("DELETE FROM events")
+                provider.db.execSQL("DELETE FROM calendars")
+                calendar = addCalendar(collection)
+                val lunch =
+                    ics(
+                        "a",
+                        "Lunch",
+                        extra = "DTSTAMP:20260101T000000Z\r\nX-OTHER:kept\r\n",
+                    ).replace("VERSION:2.0", "VERSION:2.0\r\nPRODID:-//Test//EN")
+                assertEquals(201, client.put("${collection}a.ics", lunch, null).code)
+                sync()
+                assertEquals(setOf("Lunch"), titles())
+
+                edit("Lunch", "Long lunch")
+                add("Dinner")
+                sync()
+                assertEquals(2, texts().size)
+                assertTrue(texts().any { "SUMMARY:Long lunch" in it && "X-OTHER:kept" in it })
+                assertTrue(texts().any { "SUMMARY:Dinner" in it })
+                assertTrue(rows("dirty = 1").isEmpty())
+                val before = client.etags(collection, component = "VEVENT").map { it.etag }.toSet()
+                sync()
+                assertEquals("nothing changed", before, client.etags(collection, component = "VEVENT").map { it.etag }.toSet())
+
+                delete("Dinner")
+                client.delete("${collection}a.ics", null)
+                sync()
+                assertTrue(texts().isEmpty())
+                assertTrue(rows().isEmpty())
+            }
+        }
 
     @Test
     fun `a deletion the server can't do now is tried again`() {

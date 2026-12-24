@@ -128,8 +128,17 @@ refused" in Settings.
 iCalendar and vCard parsing and writing (with unknown properties kept), the VEVENT to event-row
 mapping both ways, time zone resolution, `VTIMEZONE` generation, the vCard to contact-row mapping
 both ways, both group methods, discovery and multistatus parsing, sync planning (what to fetch,
-upload, delete) and the interval choices. Sync runs against a real Radicale in a test, as Tasks'
-does.
+upload, delete) and the interval choices.
+
+## Testing with real servers
+
+`scripts/dav-servers.sh start` runs Nextcloud, Radicale (what OpenCloud serves CalDAV and CardDAV with) and
+Baïkal in containers, and `scripts/dav-servers.sh test` runs every test with "real server" in its name against
+them: signing in with only the server's address, what `core:dav` asks of a server, and each app's own sync, both
+ways. `.github/workflows/sync-servers.yml` does the same whenever `core:dav` or an app's sync changes. Without the
+servers those tests are skipped. Only Nextcloud is there for Notes, as the other two don't keep files.
+
+The versions are pinned in the script. Not covered: OpenCloud itself, servers behind a proxy, and two-factor sign-in.
 
 ## Order
 

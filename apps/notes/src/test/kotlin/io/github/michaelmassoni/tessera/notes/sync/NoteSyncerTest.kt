@@ -2,6 +2,7 @@ package io.github.michaelmassoni.tessera.notes.sync
 
 import io.github.michaelmassoni.tessera.core.dav.DavClient
 import io.github.michaelmassoni.tessera.core.dav.SyncException
+import io.github.michaelmassoni.tessera.core.dav.testing.RealServer
 import io.github.michaelmassoni.tessera.notes.data.NoteRepository
 import io.github.michaelmassoni.tessera.notes.engine.Note
 import mockwebserver3.Dispatcher
@@ -144,6 +145,8 @@ class NoteSyncerTest {
 
     private inner class Phone(
         name: String,
+        private val client: DavClient = DavClient("tester", "sesame"),
+        private val folder: () -> String = { server.folder },
     ) {
         val dir = temp.newFolder(name)
         val images = File(dir, "images").apply { mkdirs() }
@@ -154,8 +157,8 @@ class NoteSyncerTest {
         fun sync() =
             NoteSyncer(
                 notes,
-                DavClient("tester", "sesame"),
-                server.folder,
+                client,
+                folder(),
                 File(dir, "sync.json"),
                 images,
                 { editing },
@@ -230,6 +233,41 @@ class NoteSyncerTest {
         syncAll()
         assertEquals(emptyList<String>(), server.writes)
     }
+
+    @Test
+    fun `two phones and a real server`() =
+        RealServer.each(RealServer::hasFiles) { real ->
+            val client = real.client
+            val folder = client.findFiles(real.address) + "Tessera-test-${System.nanoTime()}/"
+            a = Phone("${real.name}-a", client) { folder }
+            b = Phone("${real.name}-b", client) { folder }
+            try {
+                a.add("Plan a trip: Zoë & co")
+                b.add("Milk")
+                syncAll()
+                assertEquals(listOf("Milk", "Plan a trip: Zoë & co"), a.titles())
+                assertEquals(a.notes.notes.value, b.notes.notes.value)
+
+                b.edit("Plan a trip: Zoë & co") { it.copy(body = "by train", labels = setOf("Travel")) }
+                a.edit("Milk") { it.copy(body = "one") }
+                b.edit("Milk") { it.copy(body = "two") }
+                syncAll()
+                assertEquals("by train", a.find("Plan a trip: Zoë & co").body)
+                assertEquals(listOf("Milk", "Milk (phone)", "Plan a trip: Zoë & co"), a.titles())
+                assertEquals(a.titles(), b.titles())
+                assertEquals(3, client.files(folder)!!.size)
+
+                a.notes.delete(a.find("Milk (phone)").id)
+                syncAll()
+                assertEquals(2, client.files(folder)!!.size)
+                assertEquals(listOf("Milk", "Plan a trip: Zoë & co"), b.titles())
+                val before = client.files(folder)!!.map { it.etag }
+                syncAll()
+                assertEquals("nothing changed", before, client.files(folder)!!.map { it.etag })
+            } finally {
+                client.deleteCollection(folder)
+            }
+        }
 
     @Test
     fun `changed on both phones, both versions are kept`() {
