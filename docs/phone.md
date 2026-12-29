@@ -67,7 +67,8 @@ items (rounded groups with small gaps).
       (unit tested). How long a call lasted is in its call history.
     - Tap, or the call button, calls back. Long-press for a sheet of options: View contact (a
       saved number) or Create new contact and Add to a contact (an unsaved one, through the
-      contacts app's insert and insert-or-edit intents), Send message (`smsto:`), Copy number,
+      contacts app's insert and insert-or-edit intents; contacts always open in that app's own
+      task, not inside Phone), Send message (`smsto:`), Copy number,
       Edit number before call (opens the keypad with it), Call history, Block number (or
       Unblock), Report as spam (or Not spam) and Delete from call history.
   - **Call history:** every call with that number (matched with `areSamePhoneNumber`), newest
