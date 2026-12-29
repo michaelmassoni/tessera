@@ -79,9 +79,12 @@ needed.
 
 ### Other apps
 
-- `ACTION_INSERT` and `ACTION_INSERT_OR_EDIT` (`vnd.android.cursor.dir/contact`) with
-  `ContactsContract.Intents.Insert` extras (name, phone, email, company, notes) open the
-  editor pre-filled.
+- `ACTION_INSERT` (`vnd.android.cursor.dir/contact`) with `ContactsContract.Intents.Insert` extras
+  (name, phone, email, company, notes) opens the editor pre-filled.
+- `ACTION_INSERT_OR_EDIT` with the same extras shows the list to choose which contact they're added
+  to, with **Create new contact** on top. The chosen contact's editor opens with the number or email
+  filled in (unless it has it already); nothing is written until Save. Back returns to the other app.
+- If Contacts is already open with unsaved changes, it asks to discard them first.
 - `ACTION_VIEW` on contact URIs opens the detail screen. `ACTION_EDIT` opens the editor.
 - `ACTION_VIEW` on a `text/x-vcard` file offers to import it.
 - `ACTION_PICK` on `Contacts.CONTENT_URI`, `Phone.CONTENT_URI` and `Email.CONTENT_URI` returns
@@ -119,10 +122,13 @@ needed.
 A contact can join raw contacts from several accounts: the person's own (device, CardDAV,
 Google) and copies other apps add for themselves (Signal, WhatsApp, Telegram…), which repeat its
 numbers. The detail screen shows each number and email once (numbers match on their last nine
-digits, emails ignoring case), keeping the own copy's row. The editor edits the person's own copy:
-an account whose contacts sync adapter uploads changes, or the device; a mirroring app's copy
-(adapter that doesn't upload, or a known messaging app) is never edited, since the app would
-overwrite it. Name, company, birthday and note come from that copy too (`RawChoice`, unit tested).
+digits, emails ignoring case), keeping the own copy's row. The editor edits the person's own copies:
+accounts whose contacts sync adapter uploads changes, and the device. It shows the numbers, emails
+and addresses of all of them; one that several copies hold is shown once, and changed or removed in
+each. New ones go to the first copy, and name, company, birthday and note come from the first copy
+that has them. A mirroring app's copy (adapter that doesn't upload, or a known messaging app) is
+never edited, since the app would overwrite it: the editor lists its numbers and emails as added by
+other apps (`RawChoice`, unit tested).
 
 ## Photos, duplicates and addresses (0.5)
 

@@ -108,11 +108,15 @@ object EditDiff {
                     // A cleared value is left out of keptIds, so it is deleted below.
                     old != null && item.value.isNotBlank() -> {
                         keptIds += id
-                        if (labeledValues(old) != labeledValues(item)) ops += RowOp.Update(kind, id, labeledValues(item))
+                        if (labeledValues(old) != labeledValues(item)) {
+                            (listOf(id) + old.twins).forEach { ops += RowOp.Update(kind, it, labeledValues(item)) }
+                        }
                     }
                 }
             }
-            beforeById.keys.filter { it !in keptIds }.forEach { ops += RowOp.Delete(kind, it) }
+            beforeById.filterKeys { it !in keptIds }.forEach { (id, old) ->
+                (listOf(id) + old.twins).forEach { ops += RowOp.Delete(kind, it) }
+            }
         }
         list(RowKind.Phone, original.phones, edited.phones)
         list(RowKind.Email, original.emails, edited.emails)

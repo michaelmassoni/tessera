@@ -231,7 +231,8 @@ mode as everywhere else):
   - The large avatar, the name and the number.
   - For a person: **Call** and **Contact info**, or **Add contact** for a number that isn't a
     contact. Contact info opens the contact found by `PhoneLookup`; Add contact sends
-    `INSERT_OR_EDIT` with the number. For a group: everyone in it, each opening their contact.
+    `INSERT_OR_EDIT` with the number. Both open in the contacts app's own task, not inside
+    Messages. For a group: everyone in it, each opening their contact.
   - The large avatar uses the contact's full-size photo (`PHOTO_URI`); the list keeps thumbnails.
   - **Images and videos:** the newest twelve in a strip (a video shows its first frame, through
     coil-video, with a play mark). The header opens a page with all of them in a grid

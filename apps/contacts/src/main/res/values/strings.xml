@@ -13,6 +13,10 @@
     <string name="favourites">Favourites</string>
     <string name="favourite_contact">%1$s, favourite</string>
     <string name="create_contact">Create contact</string>
+    <!-- Choosing the contact another app's number goes to (docs/contacts.md, Other apps). -->
+    <string name="add_to_contact">Add to a contact</string>
+    <string name="add_value_to_contact">Add %1$s to a contact</string>
+    <string name="create_new_contact">Create new contact</string>
     <string name="empty_contacts">No contacts yet</string>
     <string name="empty_search">No matching contacts</string>
     <plurals name="contact_count">
@@ -70,6 +74,7 @@
     <string name="remove_field">Remove %1$s</string>
     <string name="field_type">Label</string>
     <string name="save_to">Save to</string>
+    <string name="from_other_apps">Added by other apps, and only changed there: %1$s</string>
     <string name="discard_title">Discard changes?</string>
     <string name="discard">Discard</string>
     <string name="keep_editing">Keep editing</string>

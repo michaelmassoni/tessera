@@ -146,7 +146,7 @@ class ContactsRepository(
         val addresses = mutableListOf<Labeled>()
         val events = mutableListOf<Labeled>()
         val websites = mutableListOf<String>()
-        // Single-valued fields, per raw contact: the editor takes the editable raw contact's.
+        // Single-valued fields, per raw contact: the editor takes the first editable raw contact's.
         val names = mutableMapOf<Long, Triple<String, String, Long>>()
         val companies = mutableMapOf<Long, Triple<String, String, Long>>()
         val notes = mutableMapOf<Long, Pair<String, Long>>()
@@ -205,11 +205,13 @@ class ContactsRepository(
                     }
                 }
             }
-        // The editor edits one raw contact: the person's own copy, never one an app such as Signal
-        // mirrors (it would be overwritten). Rows from other raw contacts are shown, not edited.
-        val editRaw = RawChoice.editable(rawAccounts, mirroringAccountTypes) ?: return null
+        // The editor edits the person's own copies, never one an app such as Signal mirrors (it
+        // would be overwritten): those rows are shown, not edited.
+        val editable = RawChoice.editable(rawAccounts, mirroringAccountTypes)
+        val editRaw = editable.firstOrNull() ?: return null
+        val rawOf: (Labeled) -> Long? = { rowRaws[it.id] }
 
-        fun <T> pick(map: Map<Long, T>): T? = map[editRaw]
+        fun <T> pick(map: Map<Long, T>): T? = editable.firstNotNullOfOrNull { map[it] }
         val name = pick(names)
         val org = pick(companies)
         val form =
@@ -217,9 +219,9 @@ class ContactsRepository(
                 givenName = name?.first.orEmpty(),
                 familyName = name?.second.orEmpty(),
                 nameId = name?.third,
-                phones = phones.filter { rowRaws[it.id] == editRaw },
-                emails = emails.filter { rowRaws[it.id] == editRaw },
-                addresses = addresses.filter { rowRaws[it.id] == editRaw },
+                phones = RawChoice.editRows(phones, rawOf, editable, RawChoice::phoneKey),
+                emails = RawChoice.editRows(emails, rawOf, editable, RawChoice::emailKey),
+                addresses = RawChoice.editRows(addresses, rawOf, editable, RawChoice::addressKey),
                 company = org?.first.orEmpty(),
                 companyId = org?.third,
                 birthday = pick(birthdays)?.first.orEmpty(),
@@ -228,7 +230,6 @@ class ContactsRepository(
                 noteId = pick(notes)?.second,
             )
         // Shown: each number and email once (an app's copy repeats them), the own copy's row kept.
-        val rawOf: (Labeled) -> Long? = { rowRaws[it.id] }
         val shownOrg = org ?: companies.values.firstOrNull()
         return ContactDetail(
             id = id,
@@ -238,7 +239,7 @@ class ContactsRepository(
             photoUri = head[3],
             phones = RawChoice.distinct(phones, rawOf, editRaw, RawChoice::phoneKey),
             emails = RawChoice.distinct(emails, rawOf, editRaw, RawChoice::emailKey),
-            addresses = RawChoice.distinct(addresses, rawOf, editRaw) { it.trim().lowercase() },
+            addresses = RawChoice.distinct(addresses, rawOf, editRaw, RawChoice::addressKey),
             events = events.distinctBy { it.type to it.value },
             websites = websites.distinct(),
             company = shownOrg?.first.orEmpty(),

@@ -30,6 +30,7 @@ import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
@@ -54,6 +55,8 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.michaelmassoni.tessera.contacts.ContactsEvent
@@ -91,6 +94,9 @@ interface ListActions {
     fun closeDuplicates() {}
 
     fun merge(group: List<ContactSummary>) {}
+
+    /** Leaves the choice of a contact to add another app's number to. */
+    fun cancelAdding() {}
 }
 
 /** What the editor can do. */
@@ -138,6 +144,8 @@ fun ContactsApp(
     pickMode: Boolean = false,
     // The duplicates page, while open.
     duplicates: List<List<ContactSummary>>? = null,
+    // What another app sent to add to a contact, while the list is there to choose which.
+    adding: ContactForm? = null,
 ) {
     val snackbar = remember { SnackbarHostState() }
     var confirmDiscard by rememberSaveable { mutableStateOf(false) }
@@ -155,6 +163,7 @@ fun ContactsApp(
     ContactEvents(events, snackbar)
     BackHandler(enabled = editor != null) { closeEditor() }
     BackHandler(enabled = editor == null && detail != null) { detailActions.back() }
+    BackHandler(enabled = adding != null && editor == null && detail == null && !keyboardVisible()) { listActions.cancelAdding() }
     // Not while the keyboard is up: Back closes it first, as in every other app.
     BackHandler(enabled = editor == null && detail == null && list.search.isNotEmpty() && !keyboardVisible()) { listActions.setSearch("") }
 
@@ -169,7 +178,7 @@ fun ContactsApp(
         val expanded = maxWidth >= ExpandedWidth
         val listWidth = (maxWidth * 0.38f).coerceIn(360.dp, 440.dp)
         val listPane: @Composable (Modifier) -> Unit = { m ->
-            ListScreen(list, if (expanded) openId else null, snackbar, listActions, pickMode, m)
+            ListScreen(list, if (expanded) openId else null, snackbar, listActions, pickMode, adding, m)
         }
         val editorPane: @Composable (EditorState) -> Unit = { e ->
             ContactEditor(
@@ -294,8 +303,10 @@ private fun ListScreen(
     snackbar: SnackbarHostState,
     actions: ListActions,
     pickMode: Boolean,
+    adding: ContactForm?,
     modifier: Modifier = Modifier,
 ) {
+    val choosing = pickMode || adding != null
     var menu by remember { mutableStateOf(false) }
     var choosingAccount by rememberSaveable { mutableStateOf(false) }
     Scaffold(
@@ -321,7 +332,7 @@ private fun ListScreen(
                                     contentDescription = stringResource(R.string.clear_search),
                                 )
                             }
-                        } else if (!pickMode) {
+                        } else if (!choosing) {
                             Box {
                                 IconButton(onClick = { menu = true }) {
                                     Icon(
@@ -344,7 +355,7 @@ private fun ListScreen(
             }
         },
         floatingActionButton = {
-            if (!pickMode) {
+            if (!choosing) {
                 ExtendedFloatingActionButton(
                     onClick = actions::create,
                     icon = { Icon(painterResource(DesignR.drawable.ic_person_add), contentDescription = null) },
@@ -355,6 +366,7 @@ private fun ListScreen(
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
+            if (adding != null) AddingHeader(adding, actions::create)
             val searching = state.search.isNotBlank()
             when {
                 !state.loaded -> {}
@@ -384,6 +396,35 @@ private fun ListScreen(
             actions.setAccountFilter(it)
             choosingAccount = false
         }, onDismiss = { choosingAccount = false })
+    }
+}
+
+/** Over the list while choosing the contact another app's number goes to: what is added, and a new contact instead. */
+@Composable
+private fun AddingHeader(
+    adding: ContactForm,
+    onCreate: () -> Unit,
+) {
+    val value = (adding.phones + adding.emails).firstOrNull()?.value
+    Column {
+        Text(
+            if (value == null) stringResource(R.string.add_to_contact) else stringResource(R.string.add_value_to_contact, value),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp).semantics { heading() },
+        )
+        ListItem(
+            onClick = onCreate,
+            leadingContent = {
+                Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+                    Icon(
+                        painterResource(DesignR.drawable.ic_person_add),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            },
+            modifier = Modifier.padding(horizontal = 8.dp),
+        ) { Text(stringResource(R.string.create_new_contact)) }
     }
 }
 

@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
@@ -51,6 +52,8 @@ data class EditorState(
     /** The contact's photo now, shown in the editor. */
     val photoUri: String? = null,
     val photo: PhotoEdit = PhotoEdit.Keep,
+    /** Numbers and emails another app keeps on this contact ([ContactDetail.fromApps]). */
+    val fromApps: List<String> = emptyList(),
 ) {
     val changed: Boolean get() = form != original || photo != PhotoEdit.Keep
 
@@ -227,25 +230,70 @@ class ContactsViewModel(
 
     // ------------------------------------------------------------------ editor
 
+    /** What another app sent to add to a contact, while the person chooses which one. */
+    private val _adding = MutableStateFlow<ContactForm?>(null)
+    val adding: StateFlow<ContactForm?> = _adding.asStateFlow()
+
+    /** Shows the list to choose the contact [extra] is added to, or to make a new one with it. */
+    fun chooseContactFor(extra: ContactForm) {
+        close()
+        search.value = ""
+        filter.value = null
+        _adding.value = extra
+    }
+
+    fun cancelAdding() {
+        _adding.value = null
+    }
+
+    /** The contact chosen in [chooseContactFor]: its editor, with the new details filled in. */
+    fun addTo(id: Long) {
+        val extra = _adding.value ?: return
+        if (_editor.value != null) return
+        viewModelScope.launch {
+            val d = withContext(io) { repository.loadDetail(id) } ?: return@launch
+            if (_adding.value == extra && _editor.value == null) edit(d, d.form.adding(extra))
+        }
+    }
+
+    /** Leaves the editor, the choice of a contact and the duplicates page, for what another app asks to show. */
+    fun leaveOpenPages() {
+        cancelEdit()
+        cancelAdding()
+        closeDuplicates()
+    }
+
     fun editOpen() {
         val d = _detail.value ?: return
+        edit(d, d.form)
+    }
+
+    private fun edit(
+        d: ContactDetail,
+        form: ContactForm,
+    ) {
         _editor.value =
             EditorState(
                 contactId = d.id,
                 rawContactId = d.rawContactId,
                 original = d.form,
-                form = d.form,
+                form = form,
                 account = d.accounts.firstOrNull() ?: AccountRef.Device,
                 accounts = emptyList(),
                 photoUri = d.photoUri,
+                fromApps = d.fromApps,
             )
     }
 
     /** Opens the editor for a new contact, optionally pre-filled (from another app's insert intent). */
     fun create(prefill: ContactForm = ContactForm()) {
-        val accts = accounts.value.ifEmpty { listOf(AccountRef.Device) }
-        val account = lastAccount()?.takeIf { it in accts } ?: accts.first()
-        _editor.value = EditorState(null, null, ContactForm(), prefill, account, accts)
+        viewModelScope.launch {
+            // Started by another app, the accounts may still be loading: without them the contact would
+            // go to the device instead of the default account.
+            val accts = accounts.first { it.isNotEmpty() }
+            val account = lastAccount()?.takeIf { it in accts } ?: accts.first()
+            _editor.value = EditorState(null, null, ContactForm(), prefill, account, accts)
+        }
     }
 
     fun updateForm(form: ContactForm) = _editor.update { it?.copy(form = form) }
@@ -271,6 +319,7 @@ class ContactsViewModel(
         if (e.saving) return
         if (!e.changed || (e.form.isEmpty && e.photo == PhotoEdit.Keep)) {
             _editor.value = null
+            _adding.value = null
             return
         }
         _editor.value = e.copy(saving = true)
@@ -298,6 +347,7 @@ class ContactsViewModel(
             _editor.value = null
             id
                 .onSuccess { newId ->
+                    _adding.value = null
                     eventChannel.trySend(ContactsEvent.Saved(newId))
                     refresh()
                     if (newId != null) open(newId)

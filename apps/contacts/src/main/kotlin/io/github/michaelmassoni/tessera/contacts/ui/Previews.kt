@@ -149,6 +149,24 @@ private fun ContactEditorPreview() {
 
 @TesseraPreviews
 @Composable
+private fun AddToContactPreview() {
+    TesseraTheme(dynamicColor = false) {
+        ContactsApp(
+            sampleList,
+            null,
+            null,
+            null,
+            emptyFlow(),
+            NoListActions,
+            NoDetailActions,
+            NoEditActions,
+            adding = ContactForm(phones = listOf(Labeled("+1 202 555 0143", Phone.TYPE_MOBILE))),
+        )
+    }
+}
+
+@TesseraPreviews
+@Composable
 private fun PermissionPreview() {
     TesseraTheme(dynamicColor = false) {
         PermissionScreen(denied = false, onGrant = {}, onSettings = {})
