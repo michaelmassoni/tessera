@@ -1,0 +1,1 @@
+Adding a number from another app now lets you choose the contact it goes to. Editing a contact saved in more than one account shows all of its numbers, emails and addresses.

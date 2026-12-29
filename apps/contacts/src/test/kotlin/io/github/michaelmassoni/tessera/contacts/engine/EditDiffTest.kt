@@ -55,6 +55,32 @@ class EditDiffTest {
         assertTrue(ops.all { it is RowOp.Insert })
     }
 
+    @Test fun `a number in two copies is changed or removed in both`() {
+        val number = Labeled("111", 2, id = 10, twins = listOf(15))
+        val before = original.copy(phones = listOf(number))
+        val changed = EditDiff.diff(before, before.copy(phones = listOf(number.copy(value = "999"))))
+        assertEquals(listOf(10L, 15L), changed.map { (it as RowOp.Update).id })
+        val removed = EditDiff.diff(before, before.copy(phones = emptyList()))
+        assertEquals(listOf(RowOp.Delete(RowKind.Phone, 10), RowOp.Delete(RowKind.Phone, 15)), removed)
+    }
+
+    @Test fun `adding another app's details keeps the contact's own`() {
+        val extra =
+            ContactForm(
+                givenName = "X",
+                phones = listOf(Labeled("333", 2)),
+                emails = listOf(Labeled("A@x.org", 1)),
+                company = "B",
+                note = "n",
+            )
+        val added = original.adding(extra)
+        assertEquals(listOf("111", "222", "333"), added.phones.map { it.value })
+        // Already there, in another case.
+        assertEquals(original.emails, added.emails)
+        assertEquals(listOf("Ada", "AE", "hi"), listOf(added.givenName, added.company, added.note))
+        assertEquals(listOf(RowKind.Phone), EditDiff.diff(original, added).map { it.kind })
+    }
+
     @Test fun `several addresses, each its own row`() {
         val home = Labeled("1 Main St", 1, id = 50)
         val before = original.copy(addresses = listOf(home))

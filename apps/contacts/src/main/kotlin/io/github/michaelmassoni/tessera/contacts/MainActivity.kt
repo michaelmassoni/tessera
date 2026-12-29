@@ -50,6 +50,7 @@ import io.github.michaelmassoni.tessera.contacts.sync.ContactsDavStore
 import io.github.michaelmassoni.tessera.contacts.sync.ContactsSyncWorker
 import io.github.michaelmassoni.tessera.contacts.ui.ContactsApp
 import io.github.michaelmassoni.tessera.contacts.ui.DetailActions
+import io.github.michaelmassoni.tessera.contacts.ui.DiscardDialog
 import io.github.michaelmassoni.tessera.contacts.ui.EditActions
 import io.github.michaelmassoni.tessera.contacts.ui.ListActions
 import io.github.michaelmassoni.tessera.contacts.ui.PermissionScreen
@@ -84,6 +85,9 @@ class MainActivity : ComponentActivity() {
     private var denied by mutableStateOf(false)
     private var pick by mutableStateOf<PickKind?>(null)
     private var pendingIntent: Intent? = null
+
+    /** What another app asked for while an edit isn't saved: done if the person discards the edit. */
+    private var waitingIntent by mutableStateOf<Intent?>(null)
 
     private val observer =
         object : ContentObserver(Handler(Looper.getMainLooper())) {
@@ -129,6 +133,7 @@ class MainActivity : ComponentActivity() {
                     val detail by viewModel.detail.collectAsStateWithLifecycle()
                     val editor by viewModel.editor.collectAsStateWithLifecycle()
                     val duplicates by viewModel.duplicates.collectAsStateWithLifecycle()
+                    val adding by viewModel.adding.collectAsStateWithLifecycle()
                     ContactsApp(
                         list,
                         openId,
@@ -140,7 +145,18 @@ class MainActivity : ComponentActivity() {
                         editActions,
                         pickMode = pick != null,
                         duplicates = duplicates,
+                        adding = adding,
                     )
+                    waitingIntent?.let { waiting ->
+                        DiscardDialog(
+                            onDiscard = {
+                                waitingIntent = null
+                                viewModel.cancelEdit()
+                                handleIntent(waiting)
+                            },
+                            onKeepEditing = { waitingIntent = null },
+                        )
+                    }
                     val picking = pick
                     val d = detail
                     if (picking != null && picking != PickKind.Contact && d != null) PickValueDialog(picking, d)
@@ -168,7 +184,7 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         pick = pickKind(intent)
         if (pick != null) {
-            viewModel.cancelEdit()
+            viewModel.leaveOpenPages()
             viewModel.close()
         }
         if (granted) handleIntent(intent) else pendingIntent = intent
@@ -201,21 +217,48 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun isVCard(
+        intent: Intent,
+        uri: Uri,
+    ): Boolean {
+        val type = intent.type ?: contentResolver.getType(uri)
+        return type == "text/x-vcard" || type == "text/vcard" || uri.scheme == "file" || uri.lastPathSegment?.endsWith(".vcf") == true
+    }
+
     private fun handleIntent(intent: Intent) {
+        val data = intent.data
         when (intent.action) {
-            Intent.ACTION_INSERT, Intent.ACTION_INSERT_OR_EDIT -> {
-                viewModel.create(prefill(intent))
-            }
+            Intent.ACTION_INSERT, Intent.ACTION_INSERT_OR_EDIT -> {}
 
             Intent.ACTION_VIEW, Intent.ACTION_EDIT -> {
-                val data = intent.data ?: return
-                val type = intent.type ?: contentResolver.getType(data)
-                if (type == "text/x-vcard" || type == "text/vcard" || data.scheme == "file" ||
-                    data.lastPathSegment?.endsWith(".vcf") == true
-                ) {
+                if (data == null) return
+                if (isVCard(intent, data)) {
                     importFrom(data)
                     return
                 }
+            }
+
+            else -> {
+                return
+            }
+        }
+        // Contacts may already be open with an edit in progress: ask before replacing it.
+        if (viewModel.editor.value?.changed == true) {
+            waitingIntent = intent
+            return
+        }
+        viewModel.leaveOpenPages()
+        when (intent.action) {
+            Intent.ACTION_INSERT -> {
+                viewModel.create(prefill(intent))
+            }
+
+            Intent.ACTION_INSERT_OR_EDIT -> {
+                viewModel.chooseContactFor(prefill(intent))
+            }
+
+            else -> {
+                if (data == null) return
                 lifecycleScope.launch {
                     val id = withContext(Dispatchers.IO) { ContactsRepository(contentResolver).resolveId(data) } ?: return@launch
                     viewModel.open(id)
@@ -306,14 +349,20 @@ class MainActivity : ComponentActivity() {
         override fun setSearch(text: String) = viewModel.setSearch(text)
 
         override fun open(contact: ContactSummary) {
-            if (pick == PickKind.Contact) {
-                returnResult(Contacts.getLookupUri(contact.id, contact.lookupKey))
-            } else {
-                viewModel.open(contact.id)
+            when {
+                pick == PickKind.Contact -> returnResult(Contacts.getLookupUri(contact.id, contact.lookupKey))
+                viewModel.adding.value != null -> viewModel.addTo(contact.id)
+                else -> viewModel.open(contact.id)
             }
         }
 
-        override fun create() = viewModel.create()
+        override fun create() = viewModel.create(viewModel.adding.value ?: ContactForm())
+
+        override fun cancelAdding() {
+            viewModel.cancelAdding()
+            // Back to the app that sent the number, leaving Contacts open as it was.
+            if (isTaskRoot) moveTaskToBack(true) else finish()
+        }
 
         override fun setAccountFilter(account: AccountRef?) = viewModel.setAccountFilter(account)
 

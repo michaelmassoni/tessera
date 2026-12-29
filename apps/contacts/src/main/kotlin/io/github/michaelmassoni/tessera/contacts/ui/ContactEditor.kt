@@ -167,6 +167,13 @@ fun ContactEditor(
                     multiLine = true,
                     onChange = { onChange(form.copy(addresses = it)) },
                 )
+                if (state.fromApps.isNotEmpty()) {
+                    Text(
+                        stringResource(R.string.from_other_apps, state.fromApps.joinToString()),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 BirthdayField(form.birthday) { onChange(form.copy(birthday = it)) }
                 Field(form.note, { onChange(form.copy(note = it)) }, stringResource(R.string.field_notes), singleLine = false)
             }

@@ -31,6 +31,8 @@ data class Labeled(
     val label: String? = null,
     /** The data row's id, or null for a value added in the editor. */
     val id: Long? = null,
+    /** Rows holding the same value in the person's other copies of the contact: an edit changes them too. */
+    val twins: List<Long> = emptyList(),
 )
 
 /**
@@ -56,6 +58,26 @@ data class ContactForm(
         get() =
             givenName.isBlank() && familyName.isBlank() && company.isBlank() &&
                 phones.all { it.value.isBlank() } && emails.all { it.value.isBlank() }
+
+    /**
+     * This contact with what another app sent to add to it: numbers and emails it doesn't have yet,
+     * and the company and note where it has none. Its name stays.
+     */
+    fun adding(extra: ContactForm): ContactForm {
+        fun List<Labeled>.plusNew(
+            more: List<Labeled>,
+            key: (String) -> String,
+        ): List<Labeled> {
+            val have = map { key(it.value) }.toSet()
+            return this + more.filter { key(it.value) !in have }
+        }
+        return copy(
+            phones = phones.plusNew(extra.phones, RawChoice::phoneKey),
+            emails = emails.plusNew(extra.emails, RawChoice::emailKey),
+            company = company.ifBlank { extra.company },
+            note = note.ifBlank { extra.note },
+        )
+    }
 }
 
 /** Everything the detail screen shows. */
@@ -74,7 +96,16 @@ data class ContactDetail(
     val title: String,
     val note: String,
     val accounts: Set<AccountRef>,
-    /** The raw contact edits go to (the first writable one). */
+    /** The raw contact new rows and the photo go to (the first of the person's own). */
     val rawContactId: Long,
     val form: ContactForm,
-)
+) {
+    /** Numbers and emails shown here but not in [form]: another app's (Signal, WhatsApp), changed only there. */
+    val fromApps: List<String>
+        get() {
+            val phoneKeys = form.phones.map { RawChoice.phoneKey(it.value) }.toSet()
+            val emailKeys = form.emails.map { RawChoice.emailKey(it.value) }.toSet()
+            return phones.map { it.value }.filter { RawChoice.phoneKey(it) !in phoneKeys } +
+                emails.map { it.value }.filter { RawChoice.emailKey(it) !in emailKeys }
+        }
+}
