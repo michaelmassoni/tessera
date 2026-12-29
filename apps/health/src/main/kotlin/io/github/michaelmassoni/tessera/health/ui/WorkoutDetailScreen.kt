@@ -6,15 +6,22 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -83,7 +90,8 @@ interface WorkoutDetailSource {
 /**
  * A finished workout (docs/health.md, Workout page): its map, the time, distance and pace, the climb,
  * calories and heart rate, and each kilometre or mile. [detail] is shown as given (previews and
- * tests); otherwise it is read from [source].
+ * tests); otherwise it is read from [source]. Just after Finish it says the workout was saved, and
+ * [onDone] closes it.
  */
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -96,6 +104,7 @@ internal fun WorkoutDetailScreen(
     modifier: Modifier = Modifier,
     refresh: Int = 0,
     detail: WorkoutDetail? = null,
+    onDone: (() -> Unit)? = null,
 ) {
     var reload by rememberSaveable { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
@@ -124,6 +133,7 @@ internal fun WorkoutDetailScreen(
                 },
             )
         },
+        bottomBar = { if (onDone != null) DoneBar(onDone) },
     ) { padding ->
         when (val l = loaded) {
             Loaded.Loading -> {
@@ -147,6 +157,13 @@ internal fun WorkoutDetailScreen(
                             .padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
+                        if (onDone != null) {
+                            Text(
+                                stringResource(R.string.workout_saved),
+                                style = MaterialTheme.typography.headlineMedium,
+                                modifier = Modifier.semantics { heading() },
+                            )
+                        }
                         WhenAndWhere(w)
                         val segments = w.segments
                         when {
@@ -196,6 +213,21 @@ internal fun WorkoutDetailScreen(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun DoneBar(onDone: () -> Unit) {
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Button(onClick = onDone, modifier = Modifier.widthIn(max = 480.dp).fillMaxWidth().heightIn(min = 56.dp)) {
+            Text(stringResource(R.string.done))
         }
     }
 }

@@ -4,6 +4,16 @@ Newest first. Each entry records the date, the decision, the reason and its stat
 entries wait for the maintainer's sign-off. Agreed changes to the founding decisions are recorded
 here.
 
+## 2026-12-30: Health's timed activities are Live Updates; strength stays quiet (Accepted)
+
+On 2026-12-20 the live workout notification was made quiet and low-importance, like Hevy's, because a Live
+Update's card was too heavy. The maintainer now wants a walk and the like to be a Live Update:
+
+- **Timed activities** (Walk, Run, Cycle, Hike, Swim, Yoga, Other) ask for promotion and have their own channel
+  at default importance, without sound. Android 17's `MetricStyle` shows the time, distance and pace.
+- **Strength workouts stay as they were**: they change with every set and have buttons for it, which is where
+  the large card was in the way.
+
 ## 2026-12-24: Journal counts a streak that forgives a missed day (Accepted)
 
 The maintainer asked for Journal to be easy to keep up and for a streak to feel rewarding, after a check against

@@ -1,0 +1,1 @@
+Walks, runs and other timed activities show as a Live Update, with the time in the status bar and distance and pace on the lock screen. Finishing one now opens its summary: the map, distance, pace and splits.
