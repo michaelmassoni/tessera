@@ -296,6 +296,8 @@ class MainActivity : ComponentActivity() {
             }
             observing = true
         }
+        // Not observed while in the background, where Contacts may have saved the number just sent to it.
+        val contactsMayHaveChanged = !observingContacts
         if (!observingContacts && granted(Manifest.permission.READ_CONTACTS)) {
             contentResolver.registerContentObserver(ContactsContract.Contacts.CONTENT_URI, true, contactsObserver)
             observingContacts = true
@@ -303,6 +305,7 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             val (conversations, contacts) =
                 withContext(Dispatchers.IO) {
+                    if (contactsMayHaveChanged) repository.forgetContacts()
                     val list = runCatching { repository.conversations() }.getOrDefault(emptyList())
                     val addresses = list.flatMap { it.addresses }.distinct()
                     if (granted(Manifest.permission.READ_CONTACTS)) {
@@ -706,7 +709,8 @@ class MainActivity : ComponentActivity() {
                             .setType(ContactsContract.Contacts.CONTENT_ITEM_TYPE)
                             .putExtra(ContactsContract.Intents.Insert.PHONE, address)
                 try {
-                    startActivity(intent)
+                    // In the contacts app's own task: without this its screens stack up inside Messages.
+                    startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 } catch (_: ActivityNotFoundException) {
                     toast(R.string.cant_open)
                 }

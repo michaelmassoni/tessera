@@ -1,0 +1,1 @@
+Contact info and Add contact now open in the Contacts app itself, not inside Messages.
