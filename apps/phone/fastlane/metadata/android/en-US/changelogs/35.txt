@@ -1,0 +1,1 @@
+Viewing, creating or adding to a contact now opens the Contacts app itself, not inside Phone.

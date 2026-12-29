@@ -74,7 +74,7 @@ class MainActivity : ComponentActivity() {
     // Favourites: Add picks a contact and opens it in the contacts app, where it can be starred.
     private val pickFavourite =
         registerForActivityResult(ActivityResultContracts.PickContact()) { uri ->
-            if (uri != null) Actions().open(Intent(Intent.ACTION_VIEW, uri))
+            if (uri != null) Actions().openContacts(Intent(Intent.ACTION_VIEW, uri))
         }
 
     // When Home was last seen: missed calls before it are no longer New.
@@ -307,20 +307,23 @@ class MainActivity : ComponentActivity() {
         override fun message(number: String) = open(Intent(Intent.ACTION_SENDTO, Uri.fromParts("smsto", number, null)))
 
         override fun createContact(number: String) =
-            open(
+            openContacts(
                 Intent(Intent.ACTION_INSERT, ContactsContract.Contacts.CONTENT_URI)
                     .apply { if (number.isNotBlank()) putExtra(ContactsContract.Intents.Insert.PHONE, number) },
             )
 
         override fun addToContact(number: String) =
-            open(
+            openContacts(
                 Intent(Intent.ACTION_INSERT_OR_EDIT)
                     .setType(ContactsContract.Contacts.CONTENT_ITEM_TYPE)
                     .putExtra(ContactsContract.Intents.Insert.PHONE, number),
             )
 
         override fun viewContact(contact: ContactNumber) =
-            open(Intent(Intent.ACTION_VIEW, ContactsContract.Contacts.getLookupUri(contact.contactId, contact.lookupKey)))
+            openContacts(Intent(Intent.ACTION_VIEW, ContactsContract.Contacts.getLookupUri(contact.contactId, contact.lookupKey)))
+
+        /** In the contacts app's own task: without this its screens stack up inside Phone. */
+        fun openContacts(intent: Intent) = open(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 
         fun open(intent: Intent) {
             try {
