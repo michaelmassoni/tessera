@@ -328,14 +328,14 @@ class Connect(
         }
     }
 
-    /** Writes [entry] (replacing Health's own record with the same id). @return false if it couldn't. */
+    /** Writes [entry] (replacing Health's own record with the same id). @return its id in Health Connect, or null if it couldn't. */
     suspend fun save(
         entry: Entry,
         route: List<RoutePoint> = emptyList(),
         metres: Double = 0.0,
-    ): Boolean =
+    ): String? =
         runCatching {
-            val c = client ?: return false
+            val c = client ?: return null
             // A workout's route goes with its session, and its distance as a record of its own,
             // where Health Connect allows them (docs/health.md, Routes).
             // An edited workout keeps how it was recorded, its pauses and its route (the sheet shows
@@ -411,7 +411,7 @@ class Connect(
                     }
 
                     Metric.Sleep -> {
-                        val end = entry.end ?: return false
+                        val end = entry.end ?: return null
                         SleepSessionRecord(
                             startTime = time,
                             startZoneOffset = offset,
@@ -422,7 +422,7 @@ class Connect(
                     }
 
                     Metric.Exercise -> {
-                        val end = entry.end ?: return false
+                        val end = entry.end ?: return null
                         ExerciseSessionRecord(
                             startTime = time,
                             startZoneOffset = offset,
@@ -449,12 +449,14 @@ class Connect(
                     }
 
                     else -> {
-                        return false
+                        return null
                     }
                 }
-            c.insertRecords(listOf(record) + listOfNotNull(distanceRecord(entry, id, metres, granted)))
-            true
-        }.getOrDefault(false)
+            c
+                .insertRecords(listOf(record) + listOfNotNull(distanceRecord(entry, id, metres, granted)))
+                .recordIdsList
+                .first()
+        }.getOrNull()
 
     /** The route inside the session's time, or null without the route permission or any fixes. */
     private fun exerciseRoute(

@@ -51,6 +51,7 @@ import io.github.michaelmassoni.tessera.health.engine.tracksRoute
 import io.github.michaelmassoni.tessera.health.reminders.HabitReminders
 import io.github.michaelmassoni.tessera.health.reminders.WeeklySummary
 import io.github.michaelmassoni.tessera.health.ui.ConnectState
+import io.github.michaelmassoni.tessera.health.ui.Finished
 import io.github.michaelmassoni.tessera.health.ui.HealthActions
 import io.github.michaelmassoni.tessera.health.ui.HealthApp
 import io.github.michaelmassoni.tessera.health.ui.HealthState
@@ -82,6 +83,10 @@ class MainActivity : ComponentActivity() {
     /** A week's summary to open (from Monday's notification), as its Monday's epoch day. */
     private var openRecap by mutableStateOf<Long?>(null)
     private var openWorkout by mutableStateOf(false)
+
+    /** Finish is writing the workout; then what it saved, for its summary (docs/health.md, After Finish). */
+    private var finishing by mutableStateOf(false)
+    private var finished by mutableStateOf<Finished?>(null)
 
     private val askHealthConnect =
         registerForActivityResult(PermissionController.createRequestPermissionResultContract()) { refresh() }
@@ -169,6 +174,7 @@ class MainActivity : ComponentActivity() {
                                     PhoneSteps.hasSensor(this),
                             strength = StrengthState(liftingData, library),
                             route = route,
+                            finishing = finishing,
                         ),
                     actions = actions,
                     strength = strength,
@@ -179,6 +185,8 @@ class MainActivity : ComponentActivity() {
                     onOpenRecapSeen = { openRecap = null },
                     openWorkout = openWorkout,
                     onOpenWorkoutSeen = { openWorkout = false },
+                    finished = finished,
+                    onFinishedSeen = { finished = null },
                 )
             }
         }
@@ -322,7 +330,7 @@ class MainActivity : ComponentActivity() {
 
         override fun save(entry: Entry) {
             lifecycleScope.launch {
-                val ok = withContext(Dispatchers.IO) { connect.save(entry) }
+                val ok = withContext(Dispatchers.IO) { connect.save(entry) } != null
                 if (ok) refresh() else snackbar.showSnackbar(getString(R.string.save_failed_connect))
             }
         }
@@ -420,38 +428,59 @@ class MainActivity : ComponentActivity() {
         }
 
         override fun finishWorkout() {
+            if (finishing) return
+            finishing = true
             val now = System.currentTimeMillis()
             lifecycleScope.launch {
-                val workout = withContext(Dispatchers.IO) { healthStore.current().workout } ?: return@launch
-                val done = workout.finish(now)
-                val route =
-                    if (workout.type.tracksRoute) {
-                        withContext(Dispatchers.IO) { RouteRecorder.load(this@MainActivity, workout.start).points }
-                    } else {
-                        emptyList()
-                    }
-                // Lines only: a lone fix (one left behind by a jump) isn't part of the route.
-                val lines = Routes.segments(route, done.pauses).filter { it.size > 1 }
-                val metres = Routes.distance(lines)
-                val entry =
-                    Entry(
-                        metric = Metric.Exercise,
-                        time = Instant.ofEpochMilli(done.start),
-                        end = Instant.ofEpochMilli(done.end),
-                        workout = done.type,
-                        pauses = done.pauses,
-                        timed = true,
-                    )
-                if (withContext(Dispatchers.IO) { connect.save(entry, lines.flatten(), metres) }) {
-                    change { it.copy(workout = null) }
-                    withContext(Dispatchers.IO) { RouteRecorder.clear(this@MainActivity) }
-                    refresh()
-                    snackbar.showSnackbar(getString(R.string.workout_saved))
-                } else {
-                    // Kept, paused, so it can be saved once Health may write exercise.
-                    change { d -> d.copy(workout = d.workout?.pause(now)) }
-                    snackbar.showSnackbar(getString(R.string.workout_permission))
+                try {
+                    finish(now)
+                } finally {
+                    finishing = false
                 }
+            }
+        }
+
+        private suspend fun finish(now: Long) {
+            val workout = withContext(Dispatchers.IO) { healthStore.current().workout } ?: return
+            val done = workout.finish(now)
+            val route =
+                if (workout.type.tracksRoute) {
+                    withContext(Dispatchers.IO) { RouteRecorder.load(this@MainActivity, workout.start).points }
+                } else {
+                    emptyList()
+                }
+            // Lines only: a lone fix (one left behind by a jump) isn't part of the route.
+            val lines = Routes.segments(route, done.pauses).filter { it.size > 1 }
+            val metres = Routes.distance(lines)
+            val entry =
+                Entry(
+                    metric = Metric.Exercise,
+                    time = Instant.ofEpochMilli(done.start),
+                    end = Instant.ofEpochMilli(done.end),
+                    workout = done.type,
+                    pauses = done.pauses,
+                    timed = true,
+                )
+            val id = withContext(Dispatchers.IO) { connect.save(entry, lines.flatten(), metres) }
+            if (id == null) {
+                // Kept, paused, so it can be saved once Health may write exercise.
+                change { d -> d.copy(workout = d.workout?.pause(now)) }
+                finished = Finished(null)
+                say(R.string.workout_permission)
+                return
+            }
+            // Its summary, if Health may read it back; otherwise Today says it was saved.
+            val readable = withContext(Dispatchers.IO) { Metric.Exercise in connect.readable() }
+            finished = Finished(id.takeIf { readable })
+            val cleared =
+                withContext(Dispatchers.IO) {
+                    healthStore.update { it.copy(workout = null) }.also { RouteRecorder.clear(this@MainActivity) }
+                }
+            refresh()
+            if (!cleared) {
+                say(R.string.save_failed)
+            } else if (!readable) {
+                say(R.string.workout_saved)
             }
         }
 
@@ -588,7 +617,8 @@ class MainActivity : ComponentActivity() {
                         // From the session's id: saving it again after an edit replaces it, not adds one.
                         clientId = "strength-${session.id}",
                     )
-                val written = connect.availability() == Availability.Available && withContext(Dispatchers.IO) { connect.save(entry) }
+                val written =
+                    connect.availability() == Availability.Available && withContext(Dispatchers.IO) { connect.save(entry) } != null
                 if (written) refresh()
                 snackbar.showSnackbar(getString(R.string.workout_saved))
             }

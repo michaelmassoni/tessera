@@ -5,6 +5,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -65,9 +66,16 @@ data class HealthState(
     val strength: StrengthState = StrengthState(),
     /** The walk, run, ride or hike in progress: its route so far (docs/health.md, Routes). */
     val route: RouteView = RouteView(),
+    /** Finish is writing the workout to Health Connect. */
+    val finishing: Boolean = false,
 ) {
     fun series(metric: Metric): Series = series[metric] ?: Series.Empty
 }
+
+/** A workout Finish has dealt with: its id in Health Connect, to show its summary, or null to go back to Today. */
+data class Finished(
+    val id: String?,
+)
 
 /** What the screens ask for. */
 interface HealthActions : WorkoutDetailSource {
@@ -108,7 +116,7 @@ interface HealthActions : WorkoutDetailSource {
 
     fun resumeWorkout()
 
-    /** Writes the workout to Health Connect and clears it (kept if it can't be written). */
+    /** Writes the workout to Health Connect and clears it (kept if it can't be written), then hands over [Finished]. */
     fun finishWorkout()
 
     fun discardWorkout()
@@ -140,7 +148,7 @@ internal fun healthDepth(key: String): Int =
     when {
         key == TODAY -> 0
         key.startsWith(EDIT_HABIT) -> 3
-        key.startsWith(HABIT) || key == NEW_HABIT || key.startsWith(SESSION) -> 2
+        key.startsWith(HABIT) || key == NEW_HABIT || key.startsWith(SESSION) || key.startsWith(FINISHED) -> 2
         else -> 1
     }
 
@@ -153,11 +161,15 @@ internal const val EDIT_HABIT = "edit:"
 internal const val WORKOUT = "workout"
 internal const val STRENGTH = "strength:"
 internal const val SESSION = "session:"
+
+/** A workout just finished: the same page as [SESSION], but leaving it goes to Today. */
+internal const val FINISHED = "finished:"
 internal const val RECAP = "recap:"
 
 /**
  * The app: Today, a metric or measurement over time, the habits, a habit and its editor; and the
- * sheet that adds a record. [openHabit] (from a reminder) opens that habit.
+ * sheet that adds a record. [openHabit] (from a reminder) opens that habit, and [finished] a
+ * workout's summary once Finish has saved it.
  */
 @Composable
 fun HealthApp(
@@ -172,6 +184,8 @@ fun HealthApp(
     onOpenWorkoutSeen: () -> Unit = {},
     openRecap: LocalDate? = null,
     onOpenRecapSeen: () -> Unit = {},
+    finished: Finished? = null,
+    onFinishedSeen: () -> Unit = {},
     initialKey: String = TODAY,
     initialEntry: EntryTarget? = null,
     initialEditing: Boolean = false,
@@ -197,6 +211,12 @@ fun HealthApp(
         openRecap?.let {
             key = RECAP + it.toEpochDay()
             onOpenRecapSeen()
+        }
+    }
+    LaunchedEffect(finished) {
+        finished?.let {
+            key = if (it.id != null) FINISHED + it.id else TODAY
+            onFinishedSeen()
         }
     }
     LaunchedEffect(openWorkout, state.strength.data.active != null) {
@@ -289,9 +309,9 @@ fun HealthApp(
                 )
             }
 
-            current.startsWith(SESSION) -> {
+            current.startsWith(SESSION) || current.startsWith(FINISHED) -> {
                 WorkoutDetailScreen(
-                    id = current.removePrefix(SESSION),
+                    id = current.removePrefix(SESSION).removePrefix(FINISHED),
                     unit = state.units.distance,
                     source = actions,
                     onBack = ::back,
@@ -312,30 +332,33 @@ fun HealthApp(
                             )
                     },
                     refresh = edits,
+                    onDone = if (current.startsWith(FINISHED)) ::back else null,
                 )
             }
 
             current == WORKOUT -> {
-                val workout = state.data.workout
-                if (workout == null) {
+                val running = state.data.workout?.let { it to state.route }
+                // As last shown, so the page keeps its workout and map while it slides away.
+                var last by remember { mutableStateOf(running) }
+                SideEffect { if (running != null) last = running }
+                if (running == null) {
                     // Not saved yet just after Start: wait for it; gone after Finish or Discard.
                     LaunchedEffect(Unit) {
                         kotlinx.coroutines.delay(1500)
                         if (key == WORKOUT) key = TODAY
                     }
-                } else {
+                }
+                (running ?: last)?.let { (workout, route) ->
                     WorkoutScreen(
                         workout = workout,
                         onBack = ::back,
-                        route = state.route,
+                        route = route,
+                        finishing = state.finishing,
                         onAllowLocation = actions::allowLocation,
                         onLocationSettings = actions::locationSettings,
                         onPause = actions::pauseWorkout,
                         onResume = actions::resumeWorkout,
-                        onFinish = {
-                            actions.finishWorkout()
-                            key = TODAY
-                        },
+                        onFinish = actions::finishWorkout,
                         onDiscard = {
                             actions.discardWorkout()
                             key = TODAY
@@ -442,7 +465,7 @@ fun HealthApp(
                 actions.delete(metric, id)
                 entry = null
                 // A deleted workout's page has nothing left to show.
-                if (key.startsWith(SESSION)) back()
+                if (key.startsWith(SESSION) || key.startsWith(FINISHED)) back()
             },
             onDeleteCustom = {
                 actions.deleteCustom(it)

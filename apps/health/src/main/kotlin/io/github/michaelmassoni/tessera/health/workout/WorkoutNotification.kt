@@ -13,13 +13,17 @@ import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Shader
 import android.graphics.drawable.Icon
+import android.os.Build
+import androidx.annotation.RequiresApi
 import androidx.core.graphics.createBitmap
 import io.github.michaelmassoni.tessera.health.MainActivity
 import io.github.michaelmassoni.tessera.health.R
 import io.github.michaelmassoni.tessera.health.engine.ActiveWorkout
+import io.github.michaelmassoni.tessera.health.engine.DistanceUnit
 import io.github.michaelmassoni.tessera.health.engine.Routes
 import io.github.michaelmassoni.tessera.health.engine.Units
 import io.github.michaelmassoni.tessera.health.engine.WeightUnit
+import io.github.michaelmassoni.tessera.health.engine.showsSpeed
 import io.github.michaelmassoni.tessera.health.engine.strength.ActiveSession
 import io.github.michaelmassoni.tessera.health.engine.strength.ExerciseKind
 import io.github.michaelmassoni.tessera.health.engine.strength.Library
@@ -34,9 +38,13 @@ import io.github.michaelmassoni.tessera.health.healthStore
 import io.github.michaelmassoni.tessera.health.strengthStore
 import io.github.michaelmassoni.tessera.health.ui.clock
 import io.github.michaelmassoni.tessera.health.ui.distanceWithUnit
+import io.github.michaelmassoni.tessera.health.ui.number
+import io.github.michaelmassoni.tessera.health.ui.routeDistance
 import io.github.michaelmassoni.tessera.health.ui.strength.loadPhoto
 import io.github.michaelmassoni.tessera.health.ui.workoutIcon
 import io.github.michaelmassoni.tessera.health.ui.workoutName
+import java.time.Duration
+import java.time.Instant
 
 /**
  * The live notification while a workout is in progress (docs/health.md, Live notification): the
@@ -51,6 +59,7 @@ object WorkoutNotification {
     // "workout" was 1.3.0's, at default importance: a channel's importance can't change, so a new one.
     private const val OLD_CHANNEL = "workout"
     private const val CHANNEL = "workout_progress"
+    private const val CHANNEL_TIMED = "timed_activity"
     private const val CHANNEL_REST = "rest_over"
     private const val ALERT_TIMEOUT_MS = 15_000L
 
@@ -59,8 +68,19 @@ object WorkoutNotification {
         manager.deleteNotificationChannel(OLD_CHANNEL)
         manager.createNotificationChannels(
             listOf(
-                // Low importance, as Hevy's: in the Silent section, no sound, still on the lock screen.
+                // Strength: low importance, as Hevy's: in the Silent section, no sound, still on the lock screen.
                 NotificationChannel(CHANNEL, context.getString(R.string.channel_workout), NotificationManager.IMPORTANCE_LOW).apply {
+                    setSound(null, null)
+                    enableVibration(false)
+                    setShowBadge(false)
+                    lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+                },
+                // A walk and the like: default importance, so it isn't among the silent ones, but no sound.
+                NotificationChannel(
+                    CHANNEL_TIMED,
+                    context.getString(R.string.channel_timed),
+                    NotificationManager.IMPORTANCE_DEFAULT,
+                ).apply {
                     setSound(null, null)
                     enableVibration(false)
                     setShowBadge(false)
@@ -95,7 +115,10 @@ object WorkoutNotification {
         return timedNotification(context, timed)
     }
 
-    private fun base(context: Context): Notification.Builder {
+    private fun base(
+        context: Context,
+        channel: String,
+    ): Notification.Builder {
         ensureChannels(context)
         val open =
             PendingIntent.getActivity(
@@ -107,12 +130,12 @@ object WorkoutNotification {
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
         return Notification
-            .Builder(context, CHANNEL)
+            .Builder(context, channel)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setCategory(Notification.CATEGORY_WORKOUT)
             // Its own group, and the rest alert another: else Android bundles the two.
-            .setGroup(CHANNEL)
+            .setGroup(channel)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setContentIntent(open)
             .setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
@@ -142,7 +165,7 @@ object WorkoutNotification {
         history: List<Session>,
         unit: WeightUnit,
     ): Notification {
-        val builder = base(context).setSmallIcon(R.drawable.ic_fitness_center)
+        val builder = base(context, CHANNEL).setSmallIcon(R.drawable.ic_fitness_center)
         val now = System.currentTimeMillis()
         val current = active.current()
         val next = current?.let { (i, j) -> describe(context, active, i, j, library, history, unit) }
@@ -253,56 +276,118 @@ object WorkoutNotification {
         }
     }
 
+    /**
+     * A walk, yoga and the rest: a Live Update (docs/health.md, Live notification), with the time in
+     * the status bar chip. Android 17 lays out the time, distance and pace as metrics.
+     */
     private fun timedNotification(
         context: Context,
         workout: ActiveWorkout,
     ): Notification {
         val now = System.currentTimeMillis()
+        val elapsed = workout.elapsed(now)
+        val covered = covered(context, workout)
+        val distance = covered?.let { (metres, unit) -> distanceWithUnit(context, metres, unit) }
         val builder =
-            base(context)
+            base(context, CHANNEL_TIMED)
                 .setSmallIcon(workoutIcon(workout.type))
                 .setContentTitle(workoutName(context, workout.type))
-        val distance = distanceText(context, workout)
         if (workout.paused) {
-            val paused = context.getString(R.string.notification_paused, clock(workout.elapsed(now)))
+            val paused = context.getString(R.string.notification_paused, clock(elapsed))
             builder
                 .setContentText(
-                    if (distance ==
-                        null
-                    ) {
-                        paused
-                    } else {
-                        context.getString(R.string.notification_paused_distance, paused, distance)
-                    },
+                    if (distance == null) paused else context.getString(R.string.notification_paused_distance, paused, distance),
                 ).setShowWhen(false)
                 .addAction(action(context, R.string.resume, WorkoutReceiver.intent(context, WorkoutReceiver.RESUME)))
         } else {
             builder
-                .setWhen(now - workout.elapsed(now))
+                .setWhen(now - elapsed)
                 .setShowWhen(true)
                 .setUsesChronometer(true)
                 .setContentText(distance)
                 .addAction(action(context, R.string.pause, WorkoutReceiver.intent(context, WorkoutReceiver.PAUSE)))
         }
+        if (Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.BAKLAVA_1) {
+            builder.setRequestPromotedOngoing(true)
+            if (workout.paused) builder.setShortCriticalText(context.getString(R.string.paused))
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN) {
+            // The time is the first metric, in the card and the chip: not beside the title too.
+            builder.setStyle(metrics(context, workout, now, covered)).setShowWhen(false).setUsesChronometer(false)
+        }
         return builder.build()
     }
 
-    /** "1.24 km" so far on a walk, run, ride or hike, or null for other workouts. */
-    private fun distanceText(
+    /** The time, which the system ticks, then the distance and pace (speed on a ride) when outdoors. */
+    @RequiresApi(Build.VERSION_CODES.CINNAMON_BUN)
+    private fun metrics(
         context: Context,
         workout: ActiveWorkout,
-    ): String? {
+        now: Long,
+        covered: Pair<Double, DistanceUnit>?,
+    ): Notification.MetricStyle {
+        val elapsed = workout.elapsed(now)
+        val format = Notification.Metric.TimeDifference.FORMAT_CHRONOMETER
+        val time =
+            if (workout.paused) {
+                Notification.Metric.TimeDifference.forPausedStopwatch(Duration.ofMillis(elapsed), format)
+            } else {
+                Notification.Metric.TimeDifference.forStopwatch(Instant.ofEpochMilli(now - elapsed), format)
+            }
+        val style = Notification.MetricStyle().addMetric(Notification.Metric(time, context.getString(R.string.route_duration)))
+        val (metres, unit) = covered ?: return style
+
+        fun add(
+            value: String?,
+            valueUnit: Int,
+            label: Int,
+        ) {
+            val text =
+                if (value == null) {
+                    Notification.Metric.FixedText(context.getString(R.string.route_no_value))
+                } else {
+                    Notification.Metric.FixedText(value, context.getString(valueUnit))
+                }
+            style.addMetric(Notification.Metric(text, context.getString(label)))
+        }
+        val miles = unit == DistanceUnit.Miles
+        add(
+            routeDistance(metres, unit),
+            if (miles) R.string.notification_unit_mi else R.string.notification_unit_km,
+            R.string.notification_distance,
+        )
+        if (workout.type.showsSpeed) {
+            add(
+                Routes.speed(metres, elapsed, unit)?.let { number(it, 1) },
+                if (miles) R.string.notification_unit_mph else R.string.notification_unit_kmh,
+                R.string.notification_speed,
+            )
+        } else {
+            add(
+                Routes.pace(metres, elapsed, unit)?.let { clock(it * 1000) },
+                if (miles) R.string.notification_unit_per_mi else R.string.notification_unit_per_km,
+                R.string.notification_pace,
+            )
+        }
+        return style
+    }
+
+    /** Metres so far on a walk, run, ride or hike and the user's unit, or null for other workouts. */
+    private fun covered(
+        context: Context,
+        workout: ActiveWorkout,
+    ): Pair<Double, DistanceUnit>? {
         if (!workout.type.tracksRoute) return null
         val route = RouteRecorder.load(context, workout.start)
         val metres = Routes.distance(Routes.segments(route.points, workout.pauses))
+        val country =
+            context.resources.configuration.locales[0]
+                .country
         val units =
             context.healthStore
                 .current()
-                .prefs.units ?: Units.forCountry(
-                context.resources.configuration.locales[0]
-                    .country,
-            )
-        return distanceWithUnit(context, metres, units.distance)
+                .prefs.units ?: Units.forCountry(country)
+        return metres to units.distance
     }
 
     /** The end of a rest: the next set, with the notification sound and vibration. */

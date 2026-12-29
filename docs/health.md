@@ -157,7 +157,7 @@ section lists Walk, Run, Cycle, Hike, Swim, Yoga and Other workout; strength tra
 by set instead. The **timed workout screen** shows the type and the time since it began, large, with Pause
 or Resume, Finish and Discard. The start and the pauses are saved in Health's own file, so the timer
 carries on when the app closes or the phone restarts, with the live notification (below). Walk, Run, Cycle and Hike also map their route (Routes, below). Today shows a card while it runs. **Finish** writes a Health Connect exercise session
-(start, end, type, with its pauses as pause segments). Starting asks for Health Connect's exercise
+(start, end, type, with its pauses as pause segments), then shows it (After Finish, below). Starting asks for Health Connect's exercise
 permission first if it's missing.
 
 **Exercise** is also a metric (named Workouts before 1.5.0): minutes a day from every exercise
@@ -225,6 +225,14 @@ Tapping a workout on the Exercise page opens its own page, whichever app recorde
   quickest; time between segments (pauses, lost signal) isn't counted, and a last part under a
   tenth isn't listed.
 - **Edit** (Health's own workouts) opens the sheet as before; deleting from it closes the page.
+
+### After Finish
+
+Added 2026-12-30 at the maintainer's request. **Finish** on a timed workout opens the workout page of
+what was just saved (its map, figures and splits), headed "Workout saved", with **Done** at the foot.
+Done and back go to Today; Edit works as on the workout page. The buttons are off while it saves.
+If it can't be saved, Today says so and the workout is kept, paused. If Health may write exercise but
+not read it, Today says "Workout saved" instead. Strength workouts keep their own Save workout screen.
 
 ### Weekly summary
 
@@ -361,16 +369,20 @@ exercises. Routines aren't in Hevy's export"). Supersets come through (`superset
 ### Live notification
 
 Added 2026-12-20 at the maintainer's request. While a workout is in progress an ongoing notification
-follows it. It looks like Hevy's (changed 2026-12-20 at the maintainer's request): a quiet,
-low-importance notification in the Silent section, not an Android 16 Live Update, whose large card
-and full-width buttons were too heavy.
+follows it. A strength workout's looks like Hevy's (changed 2026-12-20 at the maintainer's request): a
+quiet, low-importance notification in the Silent section, not an Android 16 Live Update, whose large
+card and full-width buttons were too heavy. A timed activity's is a Live Update (2026-12-30).
 
 - **Strength:** the current exercise (the first unticked set, in the order they're done, supersets in
   rounds) as the title, "Set 2/4 · 50 kg × 12 reps" (the set's values or hints), and the exercise's
   photo, round. **Complete set** ticks that set as the app would, starting the rest. During a rest:
   "Rest" with the countdown, "Next: Bench Press · Set 3/4 · …", **+15 s** and **Skip rest**. When every set is ticked:
   "All sets done".
-- **Timed:** the type and its time, with **Pause** or **Resume**.
+- **Timed:** the type and its time (and distance outdoors), with **Pause** or **Resume**. On Android 16
+  QPR1 and later it asks to be a Live Update: a chip in the status bar with the time (or "Paused"),
+  and a card near the top of the lock screen and shade. Android 17 shows Duration, Distance and Pace
+  (or Speed) side by side in it (`MetricStyle`). Its channel has default importance without sound or
+  vibration, so earlier versions don't put it among the silent notifications either.
 
 Tapping it opens the workout. It's a plain ongoing notification, updated when the workout changes
 (the system draws the ticking time), so nothing runs in the background between sets; the rest's
@@ -472,6 +484,7 @@ them itself (Settings > Data sources > Health Connect).
   turned on.
 - `POST_NOTIFICATIONS`, for habit reminders, the weekly summary, the live workout notification and the rest timer, asked when the first reminder is set or the first
   strength workout starts.
+- `POST_PROMOTED_NOTIFICATIONS`, so a timed activity can be a Live Update (a normal permission, never asked).
 - `FOREGROUND_SERVICE`: the rest timer's short service (type `shortService`, which needs no other
   permission), only during a rest (Strength workouts).
 - `RECEIVE_BOOT_COMPLETED`, to read the step counter after a reboot and reschedule reminders.

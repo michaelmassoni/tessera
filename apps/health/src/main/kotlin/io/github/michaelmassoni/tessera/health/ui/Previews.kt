@@ -440,7 +440,15 @@ private fun EntryWorkoutPreview() {
 // A run recorded with Start: its map, figures, a watch's heart rate and each kilometre.
 @TesseraPreviews
 @Composable
-private fun WorkoutDetailPreview() {
+private fun WorkoutDetailPreview() = SampleRun()
+
+// The same run just after Finish.
+@TesseraPreviews
+@Composable
+private fun WorkoutFinishedPreview() = SampleRun(onDone = {})
+
+@Composable
+private fun SampleRun(onDone: (() -> Unit)? = null) {
     TesseraTheme(dynamicColor = false) {
         val start = millis(today.minusDays(1), 7)
         val route = sampleRoute(start).mapIndexed { i, p -> p.copy(altitude = 20.0 + 12 * kotlin.math.sin(i / 6.0)) }
@@ -451,6 +459,7 @@ private fun WorkoutDetailPreview() {
             source = NoActions,
             onBack = {},
             onEdit = {},
+            onDone = onDone,
             detail =
                 WorkoutDetail(
                     id = "run",

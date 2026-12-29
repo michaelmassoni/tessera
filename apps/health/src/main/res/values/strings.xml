@@ -476,7 +476,8 @@
     <string name="best_weight">BEST WEIGHT</string>
 
     <!-- The live workout notification (docs/health.md, Live notification) -->
-    <string name="channel_workout">Workout in progress</string>
+    <string name="channel_workout">Strength workout in progress</string>
+    <string name="channel_timed">Timed activity in progress</string>
     <string name="channel_rest">Rest timer</string>
     <string name="notification_rest">Rest</string>
     <string name="notification_next">Next: %1$s · %2$s</string>
@@ -490,6 +491,16 @@
         <item quantity="other">%1$s × %2$d reps</item>
     </plurals>
     <string name="notification_set">Set %1$d/%2$d</string>
+    <!-- A Live Update's figures on Android 17: short labels, and the unit beside the value. -->
+    <string name="notification_distance">Distance</string>
+    <string name="notification_pace">Pace</string>
+    <string name="notification_speed">Speed</string>
+    <string name="notification_unit_km">km</string>
+    <string name="notification_unit_mi">mi</string>
+    <string name="notification_unit_per_km">/km</string>
+    <string name="notification_unit_per_mi">/mi</string>
+    <string name="notification_unit_kmh">km/h</string>
+    <string name="notification_unit_mph">mph</string>
     <string name="notification_paused">Paused · %1$s</string>
     <!-- Routes: the map, distance and pace on a walk, run, ride or hike (docs/health.md, Routes). -->
     <string name="route_distance_km">%1$s km</string>

@@ -91,6 +91,7 @@ internal fun WorkoutScreen(
     onDiscard: () -> Unit,
     modifier: Modifier = Modifier,
     route: RouteView = RouteView(),
+    finishing: Boolean = false,
     onAllowLocation: () -> Unit = {},
     onLocationSettings: () -> Unit = {},
     now: () -> Long = System::currentTimeMillis,
@@ -117,7 +118,7 @@ internal fun WorkoutScreen(
         },
     ) { padding ->
         val controls = @Composable {
-            WorkoutControls(workout.paused, onPause, onResume, onFinish, onDiscard = { discarding = true })
+            WorkoutControls(workout.paused, !finishing, onPause, onResume, onFinish, onDiscard = { discarding = true })
         }
         if (workout.type.tracksRoute) {
             RouteBody(workout, route, time, onAllowLocation, onLocationSettings, controls, Modifier.padding(padding))
@@ -361,6 +362,7 @@ private fun PausedLabel(paused: Boolean) {
 @Composable
 private fun WorkoutControls(
     paused: Boolean,
+    enabled: Boolean,
     onPause: () -> Unit,
     onResume: () -> Unit,
     onFinish: () -> Unit,
@@ -373,6 +375,7 @@ private fun WorkoutControls(
         ) {
             FilledTonalButton(
                 onClick = if (paused) onResume else onPause,
+                enabled = enabled,
                 modifier = Modifier.weight(1f).heightIn(min = 64.dp),
             ) {
                 Icon(
@@ -385,12 +388,12 @@ private fun WorkoutControls(
                     Modifier.padding(start = ButtonDefaults.IconSpacing),
                 )
             }
-            Button(onClick = onFinish, modifier = Modifier.weight(1f).heightIn(min = 64.dp)) {
+            Button(onClick = onFinish, enabled = enabled, modifier = Modifier.weight(1f).heightIn(min = 64.dp)) {
                 Icon(painterResource(DesignR.drawable.ic_stop), null, Modifier.size(ButtonDefaults.IconSize))
                 Text(stringResource(R.string.finish), Modifier.padding(start = ButtonDefaults.IconSpacing))
             }
         }
-        TextButton(onClick = onDiscard, modifier = Modifier.padding(top = 8.dp)) {
+        TextButton(onClick = onDiscard, enabled = enabled, modifier = Modifier.padding(top = 8.dp)) {
             Text(stringResource(R.string.discard))
         }
     }
