@@ -186,7 +186,7 @@ object MedicationReminders {
                 left.size < keys.size -> {
                     notify(
                         context,
-                        DoseGroup(left.first().date, left.first().time.minutes, left, critical),
+                        DoseGroup(left.first().date, left.first().time.minutes, left, critical, left.first().time.anyTime),
                         quiet = true,
                     )
                 }
@@ -271,7 +271,12 @@ object MedicationReminders {
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
         val count = group.doses.size
-        val title = context.resources.getQuantityString(R.plurals.dose_reminder, count, timeText(group.time))
+        val title =
+            if (group.anyTime) {
+                context.resources.getQuantityString(R.plurals.dose_reminder_any_time, count)
+            } else {
+                context.resources.getQuantityString(R.plurals.dose_reminder, count, timeText(group.time))
+            }
 
         fun builder(): NotificationCompat.Builder =
             NotificationCompat

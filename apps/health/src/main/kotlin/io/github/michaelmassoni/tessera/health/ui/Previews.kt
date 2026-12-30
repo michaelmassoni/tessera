@@ -28,6 +28,7 @@ import io.github.michaelmassoni.tessera.health.engine.HeartSample
 import io.github.michaelmassoni.tessera.health.engine.Kind
 import io.github.michaelmassoni.tessera.health.engine.Medication
 import io.github.michaelmassoni.tessera.health.engine.MedicationData
+import io.github.michaelmassoni.tessera.health.engine.MedicationKind
 import io.github.michaelmassoni.tessera.health.engine.Metric
 import io.github.michaelmassoni.tessera.health.engine.PlanFrom
 import io.github.michaelmassoni.tessera.health.engine.Prefs
@@ -611,3 +612,21 @@ private fun TodayCriticalPreview() = App(criticalSample)
 @TesseraPreviews
 @Composable
 private fun MedicationCriticalPreview() = App(criticalSample.copy(critical = CriticalProblem.Silenced), MEDICATION + "magnesium")
+
+private val anyTimeSample
+    get() =
+        medicationSample.copy(
+            medications =
+                sampleMedications.save(
+                    medication("creatine", "Creatine", dosesDay.minusDays(3), List(2) { DoseTime("c$it", 20 * 60, 5.0, anyTime = true) })
+                        .copy(kind = MedicationKind.Supplement, form = DoseForm.Gram),
+                ),
+        )
+
+@TesseraPreviews
+@Composable
+private fun MedicationsAnyTimePreview() = App(anyTimeSample, MEDICATIONS)
+
+@TesseraPreviews
+@Composable
+private fun SupplementEditPreview() = App(anyTimeSample, EDIT_MEDICATION + "creatine")

@@ -211,7 +211,12 @@
     <string name="medications">Medications</string>
     <string name="medications_title">Medications &amp; supplements</string>
     <string name="new_medication">New medication or supplement</string>
+    <string name="new_kind_medication">New medication</string>
+    <string name="new_kind_supplement">New supplement</string>
     <string name="edit_medication">Edit medication</string>
+    <string name="edit_supplement">Edit supplement</string>
+    <string name="kind_medication">Medication</string>
+    <string name="kind_supplement">Supplement</string>
     <string name="no_medications">Nothing added yet. Add a medication or supplement to check it off each day and see when you took it.</string>
     <string name="no_doses_today">Nothing to take today</string>
     <string name="see_all">See all</string>
@@ -258,12 +263,18 @@
     <string name="medication_form">Form</string>
     <string name="form_capsule">Capsule</string>
     <string name="form_tablet">Tablet</string>
-    <string name="form_drop">Drop</string>
-    <string name="form_ml">Millilitre</string>
-    <string name="form_puff">Puff</string>
+    <string name="form_softgel">Softgel</string>
+    <string name="form_gummy">Gummy</string>
+    <string name="form_gram">Powder (g)</string>
+    <string name="form_scoop">Powder (scoops)</string>
+    <string name="form_spray">Spray</string>
+    <string name="form_patch">Patch</string>
+    <string name="form_drop">Drops</string>
+    <string name="form_ml">Liquid (ml)</string>
+    <string name="form_puff">Inhaler</string>
     <string name="form_sachet">Sachet</string>
-    <string name="form_unit">Unit</string>
-    <string name="form_dose">Dose</string>
+    <string name="form_unit">Injection (units)</string>
+    <string name="form_dose">Other</string>
     <plurals name="amount_capsule">
         <item quantity="one">%1$s capsule</item>
         <item quantity="other">%1$s capsules</item>
@@ -271,6 +282,30 @@
     <plurals name="amount_tablet">
         <item quantity="one">%1$s tablet</item>
         <item quantity="other">%1$s tablets</item>
+    </plurals>
+    <plurals name="amount_softgel">
+        <item quantity="one">%1$s softgel</item>
+        <item quantity="other">%1$s softgels</item>
+    </plurals>
+    <plurals name="amount_gummy">
+        <item quantity="one">%1$s gummy</item>
+        <item quantity="other">%1$s gummies</item>
+    </plurals>
+    <plurals name="amount_scoop">
+        <item quantity="one">%1$s scoop</item>
+        <item quantity="other">%1$s scoops</item>
+    </plurals>
+    <plurals name="amount_spray">
+        <item quantity="one">%1$s spray</item>
+        <item quantity="other">%1$s sprays</item>
+    </plurals>
+    <plurals name="amount_patch">
+        <item quantity="one">%1$s patch</item>
+        <item quantity="other">%1$s patches</item>
+    </plurals>
+    <plurals name="amount_gram">
+        <item quantity="one">%1$s g</item>
+        <item quantity="other">%1$s g</item>
     </plurals>
     <plurals name="amount_drop">
         <item quantity="one">%1$s drop</item>
@@ -303,6 +338,14 @@
         <item quantity="other">Every %1$d days</item>
     </plurals>
     <string name="dose_times">Times and amounts</string>
+    <string name="set_times">At set times</string>
+    <string name="any_time">Any time</string>
+    <!-- One of several doses of the same medication: "1 of 2" -->
+    <string name="dose_of">%1$d of %2$d</string>
+    <plurals name="any_time_a_day">
+        <item quantity="one">Once a day, any time</item>
+        <item quantity="other">%1$d times a day, any time</item>
+    </plurals>
     <string name="add_time">Add a time</string>
     <string name="change_time_named">%1$s, change time</string>
     <string name="amount">Amount</string>
@@ -316,6 +359,8 @@
     <string name="last_day_order">The last day can\'t be before the first</string>
     <string name="remind_off">Off</string>
     <string name="remind_normal">Remind me at each time</string>
+    <string name="remind_not_taken">Remind me if I haven\'t taken it</string>
+    <string name="remind_by">Remind me at</string>
     <string name="remind_doses_text">Can come up to an hour late, as Android saves battery</string>
     <string name="remind_critical">Critical</string>
     <plurals name="remind_critical_text">
@@ -346,6 +391,10 @@
     <string name="fill_no">Leave blank</string>
     <string name="channel_medications">Medication reminders</string>
     <string name="channel_medications_description">A reminder at each dose\'s time, if it isn\'t answered yet</string>
+    <plurals name="dose_reminder_any_time">
+        <item quantity="one">You have a dose left to take today</item>
+        <item quantity="other">You have doses left to take today</item>
+    </plurals>
     <plurals name="dose_reminder">
         <item quantity="one">Time for your %1$s dose</item>
         <item quantity="other">Time for your %1$s doses</item>

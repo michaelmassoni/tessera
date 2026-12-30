@@ -108,9 +108,9 @@ private fun DoseList(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
         )
     }
-    doses.groupBy { it.due }.forEach { (due, group) ->
-        val time = timeText(due.toLocalTime())
-        val label = if (due.toLocalDate() == state.today) time else stringResource(R.string.yesterday_at, time)
+    doses.groupBy { Triple(it.date, it.time.anyTime, it.time.minutes.takeUnless { _ -> it.time.anyTime }) }.values.forEach { group ->
+        val time = doseTime(group.first())
+        val label = if (group.first().date == state.today) time else stringResource(R.string.yesterday_at, time)
         val left = group.filter { it.log == null }
         Row(
             Modifier.padding(horizontal = 16.dp).heightIn(min = 48.dp),
@@ -122,7 +122,8 @@ private fun DoseList(
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.weight(1f).semantics { heading() },
             )
-            if (left.size > 1) {
+            // Not for one taken several times a day at any time: that would tick off all of them at once.
+            if (left.size > 1 && left.distinctBy { it.medication.id }.size == left.size) {
                 val all = stringResource(R.string.take_all_named, label)
                 TextButton(
                     onClick = { onAnswer(left.map { it.key }, DoseStatus.Taken) },
@@ -130,7 +131,7 @@ private fun DoseList(
                 ) { Text(stringResource(R.string.take_all)) }
             }
         }
-        group.forEach { DoseRow(it, label, onAnswer, onOpen) }
+        group.forEach { DoseRow(it, label, whichOf(it, group), onAnswer, onOpen) }
     }
 }
 
@@ -138,6 +139,7 @@ private fun DoseList(
 private fun DoseRow(
     dose: Dose,
     time: String,
+    which: String?,
     onAnswer: (List<DoseKey>, DoseStatus?) -> Unit,
     onOpen: (String) -> Unit,
 ) {
@@ -161,13 +163,16 @@ private fun DoseRow(
             )
         },
         supportingContent = {
-            val what = doseText(LocalResources.current, dose)
+            val what = listOfNotNull(which, doseText(LocalResources.current, dose)).joinToString(" · ")
             Text(if (dose.log == null) what else "$answer · $what")
         },
         trailingContent = {
             Box {
                 IconButton(onClick = { menu = true }) {
-                    Icon(painterResource(DesignR.drawable.ic_more_vert), stringResource(R.string.dose_options, dose.medication.name, time))
+                    Icon(
+                        painterResource(DesignR.drawable.ic_more_vert),
+                        stringResource(R.string.dose_options, dose.medication.name, listOfNotNull(time, which).joinToString()),
+                    )
                 }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(
@@ -189,6 +194,21 @@ private fun DoseRow(
         },
         modifier = Modifier.semantics { stateDescription = answer },
     ) { Text(dose.medication.name) }
+}
+
+/** "08:00", or "Any time". */
+@Composable
+private fun doseTime(dose: Dose): String = if (dose.time.anyTime) stringResource(R.string.any_time) else timeText(dose.time.time)
+
+/** "1 of 2", when [doses] has several of the same medication for any time. */
+@Composable
+private fun whichOf(
+    dose: Dose,
+    doses: List<Dose>,
+): String? {
+    val same = doses.filter { it.time.anyTime && it.medication.id == dose.medication.id }
+    if (!dose.time.anyTime || same.size < 2) return null
+    return stringResource(R.string.dose_of, same.indexOf(dose) + 1, same.size)
 }
 
 /** "Taken at 08:05", "Skipped" or "Not taken yet". */
@@ -301,7 +321,17 @@ private fun MedicationRow(
 /** "Every day · 08:00, 20:00". */
 @Composable
 private fun planText(medication: Medication): String =
-    repeatText(medication.plan.repeat) + " · " + medication.plan.times.joinToString(", ") { timeText(it.time) }
+    listOfNotNull(
+        repeatText(medication.plan.repeat),
+        medication.plan.times
+            .filterNot { it.anyTime }
+            .joinToString(", ") { timeText(it.time) }
+            .ifEmpty { null },
+        medication.plan.times
+            .count { it.anyTime }
+            .takeIf { it > 0 }
+            ?.let { pluralStringResource(R.plurals.any_time_a_day, it, it) },
+    ).joinToString(" · ")
 
 @Composable
 private fun courseText(
@@ -394,14 +424,19 @@ internal fun MedicationScreen(
                     color = muted,
                 )
                 if (current) {
-                    medication.plan.times.forEach { time ->
-                        val dose = Dose(medication, state.today, time, null)
-                        Text(
-                            timeText(time.time) + " · " + doseText(resources, dose),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = muted,
-                        )
-                    }
+                    val any = medication.plan.times.count { it.anyTime }
+                    medication.plan.times
+                        .distinctBy { if (it.anyTime) "" else it.id }
+                        .forEach { time ->
+                            val dose = Dose(medication, state.today, time, null)
+                            Text(
+                                (if (time.anyTime) pluralStringResource(R.plurals.any_time_a_day, any, any) else timeText(time.time)) +
+                                    " · " +
+                                    doseText(resources, dose),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = muted,
+                            )
+                        }
                 }
             }
             MedicationCalendar(medication, state.medications, state.today, onDay = { day = it.toEpochDay() })
@@ -504,8 +539,9 @@ internal fun DaySheet(
             modifier = Modifier.semantics { heading() },
         )
         val resources = LocalResources.current
-        state.medications.doses(medication, date).forEach { dose ->
-            val time = timeText(dose.time.time)
+        val doses = state.medications.doses(medication, date)
+        doses.forEach { dose ->
+            val time = listOfNotNull(doseTime(dose), whichOf(dose, doses)).joinToString()
             Column {
                 Text(
                     time + " · " + amountText(resources, medication.form, dose.time.amount),

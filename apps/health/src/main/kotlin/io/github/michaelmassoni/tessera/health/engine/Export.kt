@@ -64,9 +64,9 @@ object Export {
     /** One row for each medication; its courses as "first..last", the last one open while it's going. */
     fun medications(data: MedicationData): String =
         buildString {
-            appendLine(row("id", "name", "strength", "form", "note", "schedule", "times", "courses", "reminder"))
+            appendLine(row("id", "name", "kind", "strength", "form", "note", "schedule", "times", "courses", "reminder"))
             data.medications.forEach { m ->
-                val times = m.plan.times.joinToString(" ") { clock(it.minutes) + "x" + it.amount }
+                val times = m.plan.times.joinToString(" ") { (if (it.anyTime) "any" else clock(it.minutes)) + "x" + it.amount }
                 val courses =
                     m.courses.joinToString(" ") { c ->
                         LocalDate.ofEpochDay(c.start).toString() + ".." +
@@ -76,7 +76,20 @@ object Export {
                                 .orEmpty()
                     }
                 val form = m.form.name.lowercase()
-                appendLine(row(m.id, m.name, m.strength, form, m.note, repeat(m.plan.repeat), times, courses, m.reminder.name.lowercase()))
+                appendLine(
+                    row(
+                        m.id,
+                        m.name,
+                        m.kind.name.lowercase(),
+                        m.strength,
+                        form,
+                        m.note,
+                        repeat(m.plan.repeat),
+                        times,
+                        courses,
+                        m.reminder.name.lowercase(),
+                    ),
+                )
             }
         }
 
@@ -87,7 +100,17 @@ object Export {
                 val at = Instant.ofEpochMilli(l.at).atOffset(ZoneOffset.ofTotalSeconds(l.offset))
                 val name = data.medication(l.medicationId)?.name
                 val status = l.status.name.lowercase()
-                appendLine(row(l.medicationId, name, LocalDate.ofEpochDay(l.day), clock(l.minutes), status, at, l.amount))
+                appendLine(
+                    row(
+                        l.medicationId,
+                        name,
+                        LocalDate.ofEpochDay(l.day),
+                        if (l.anyTime) "any" else clock(l.minutes),
+                        status,
+                        at,
+                        l.amount,
+                    ),
+                )
             }
         }
 

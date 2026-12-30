@@ -40,9 +40,11 @@ sealed interface Repeat {
 @Serializable
 data class DoseTime(
     val id: String,
-    /** Minutes after midnight. */
+    /** Minutes after midnight; for an [anyTime] dose, when to remind of it if it isn't taken by then. */
     val minutes: Int,
     val amount: Double = 1.0,
+    /** To take on the day, at no set time. */
+    val anyTime: Boolean = false,
 ) {
     val time: LocalTime get() = LocalTime.of(minutes / 60, minutes % 60)
 }
@@ -70,7 +72,11 @@ data class Course(
 }
 
 @Serializable
-enum class DoseForm { Capsule, Tablet, Drop, Millilitre, Puff, Sachet, Unit, Dose }
+enum class DoseForm { Capsule, Tablet, Softgel, Gummy, Gram, Scoop, Millilitre, Drop, Sachet, Spray, Puff, Patch, Unit, Dose }
+
+/** Which it is: the words for it differ, and only a medication can be Critical. */
+@Serializable
+enum class MedicationKind { Medication, Supplement }
 
 @Serializable
 enum class ReminderLevel { Off, Normal, Critical }
@@ -86,6 +92,7 @@ data class Stock(
 data class Medication(
     val id: String,
     val name: String,
+    val kind: MedicationKind = MedicationKind.Medication,
     /** As on the packet: "500 mg". */
     val strength: String = "",
     val form: DoseForm = DoseForm.Capsule,
@@ -126,7 +133,7 @@ data class Medication(
         times: List<DoseTime>,
         today: LocalDate,
     ): Medication {
-        val sorted = times.sortedBy { it.minutes }
+        val sorted = times.sortedWith(compareBy({ it.anyTime }, { it.minutes }))
         if (repeat == plan.repeat && sorted == plan.times) return this
         val day = today.toEpochDay()
         // Changed again the same day: replace, don't stack.
@@ -167,6 +174,7 @@ data class DoseLog(
     val amount: Double,
     /** The time it was due, in minutes after midnight. */
     val minutes: Int,
+    val anyTime: Boolean = false,
 )
 
 /** A dose on a day, with its answer if it has one. */
@@ -178,6 +186,13 @@ data class Dose(
 ) {
     val key: DoseKey get() = DoseKey(medication.id, date.toEpochDay(), time.id)
     val due: LocalDateTime get() = date.atTime(time.time)
+
+    /** From when it counts as late: its time, or the end of the day for one to take at any time. */
+    private val lateFrom: LocalDateTime get() = if (time.anyTime) date.plusDays(1).atStartOfDay() else due
+
+    /** Late, but still answerable as if on time (docs/health.md, Today). */
+    fun inTime(now: LocalDateTime): Boolean = lateFrom.isAfter(now.minusHours(MedicationData.LATE_HOURS))
+
     val taken: Boolean get() = log?.status == DoseStatus.Taken
     val skipped: Boolean get() = log?.status == DoseStatus.Skipped
 
@@ -185,7 +200,8 @@ data class Dose(
     val unrecorded: Boolean
         get() {
             val day = date.toEpochDay()
-            val before = day < medication.created || (day == medication.created && time.minutes < medication.createdMinutes)
+            val before =
+                day < medication.created || (day == medication.created && !time.anyTime && time.minutes < medication.createdMinutes)
             return log == null && before
         }
 }
@@ -261,13 +277,13 @@ data class MedicationData(
         val doses =
             planned.map { time ->
                 val log = answered[time.id]
-                Dose(medication, date, if (log == null) time else DoseTime(time.id, log.minutes, log.amount), log)
+                Dose(medication, date, if (log == null) time else DoseTime(time.id, log.minutes, log.amount, log.anyTime), log)
             }
         val others =
             (answered - planned.map { it.id }.toSet()).values.map {
-                Dose(medication, date, DoseTime(it.timeId, it.minutes, it.amount), it)
+                Dose(medication, date, DoseTime(it.timeId, it.minutes, it.amount, it.anyTime), it)
             }
-        return (doses + others).sortedBy { it.time.minutes }
+        return (doses + others).sortedWith(compareBy({ it.time.anyTime }, { it.time.minutes }))
     }
 
     fun dose(key: DoseKey): Dose? {
@@ -276,7 +292,7 @@ data class MedicationData(
     }
 
     /**
-     * The doses to tick off at [now], by time: today's, after yesterday's unanswered ones that were
+     * The doses to tick off at [now], by time and then those for any time: today's, after yesterday's unanswered ones that were
      * due in the last [LATE_HOURS] hours, so a 22:00 dose can still be answered after midnight.
      */
     fun checklist(now: LocalDateTime): List<Dose> {
@@ -284,8 +300,16 @@ data class MedicationData(
         val late =
             medications
                 .flatMap { doses(it, today.minusDays(1)) }
-                .filter { it.log == null && !it.unrecorded && it.due.isAfter(now.minusHours(LATE_HOURS)) }
-        return (late + medications.flatMap { doses(it, today) }).sortedBy { it.due }
+                .filter { it.log == null && !it.unrecorded && it.inTime(now) }
+        return (
+            late +
+                medications.flatMap {
+                    doses(
+                        it,
+                        today,
+                    )
+                }
+        ).sortedWith(compareBy({ it.date }, { it.time.anyTime }, { it.time.minutes }))
     }
 
     /**
@@ -304,7 +328,7 @@ data class MedicationData(
             if (dose.log?.status == status) return@fold data
             val rest = data.logs.filterNot { it.medicationId == key.medicationId && it.day == key.day && it.timeId == key.timeId }
             if (status == null) return@fold data.copy(logs = rest)
-            val recent = dose.date == now.toLocalDate() || dose.due.isAfter(now.minusHours(LATE_HOURS))
+            val recent = dose.date == now.toLocalDate() || dose.inTime(now)
             val at = (if (recent) now else dose.due).atZone(zone)
             val log =
                 DoseLog(
@@ -316,6 +340,7 @@ data class MedicationData(
                     offset = at.offset.totalSeconds,
                     amount = dose.time.amount,
                     minutes = dose.time.minutes,
+                    anyTime = dose.time.anyTime,
                 )
             data.copy(logs = rest + log)
         }

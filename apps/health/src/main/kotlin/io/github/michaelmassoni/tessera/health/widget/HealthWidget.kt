@@ -169,7 +169,7 @@ class HealthWidget : GlanceAppWidget() {
         context: Context,
         dose: WidgetDose,
     ) {
-        val label = dose.name + " · " + timeText(dose.time)
+        val label = dose.name + " · " + (dose.time?.let(::timeText) ?: context.getString(R.string.any_time))
         val state = context.getString(if (dose.taken) R.string.dose_taken else R.string.dose_not_taken)
         CheckBox(
             checked = dose.taken,
