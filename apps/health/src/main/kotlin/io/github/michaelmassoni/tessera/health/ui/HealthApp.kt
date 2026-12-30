@@ -18,8 +18,12 @@ import io.github.michaelmassoni.tessera.health.data.Entry
 import io.github.michaelmassoni.tessera.health.engine.CustomEntry
 import io.github.michaelmassoni.tessera.health.engine.CustomType
 import io.github.michaelmassoni.tessera.health.engine.Dashboard
+import io.github.michaelmassoni.tessera.health.engine.DoseKey
+import io.github.michaelmassoni.tessera.health.engine.DoseStatus
 import io.github.michaelmassoni.tessera.health.engine.Habit
 import io.github.michaelmassoni.tessera.health.engine.HealthData
+import io.github.michaelmassoni.tessera.health.engine.Medication
+import io.github.michaelmassoni.tessera.health.engine.MedicationData
 import io.github.michaelmassoni.tessera.health.engine.Metric
 import io.github.michaelmassoni.tessera.health.engine.Prefs
 import io.github.michaelmassoni.tessera.health.engine.Reading
@@ -32,6 +36,7 @@ import io.github.michaelmassoni.tessera.health.ui.strength.StrengthApp
 import io.github.michaelmassoni.tessera.health.ui.strength.StrengthRoute
 import io.github.michaelmassoni.tessera.health.ui.strength.StrengthState
 import java.time.LocalDate
+import java.time.LocalTime
 
 /** Health Connect, as far as Today is concerned. */
 enum class ConnectState {
@@ -68,6 +73,10 @@ data class HealthState(
     val route: RouteView = RouteView(),
     /** Finish is writing the workout to Health Connect. */
     val finishing: Boolean = false,
+    /** Medications and their answered doses. */
+    val medications: MedicationData = MedicationData(),
+    /** The time, for which doses are on the list: kept to the last time Health was opened or the day changed. */
+    val time: LocalTime = LocalTime.NOON,
 ) {
     fun series(metric: Metric): Series = series[metric] ?: Series.Empty
 }
@@ -104,6 +113,22 @@ interface HealthActions : WorkoutDetailSource {
     fun saveHabit(habit: Habit)
 
     fun deleteHabit(id: String)
+
+    /** Saves a medication; with [fillEarlier], marks the doses from before it was added as taken. */
+    fun saveMedication(
+        medication: Medication,
+        fillEarlier: Boolean,
+    )
+
+    fun stopMedication(medication: Medication)
+
+    fun deleteMedication(id: String)
+
+    /** Sets the answer to doses, or clears it with a null [status]. */
+    fun answerDoses(
+        keys: List<DoseKey>,
+        status: DoseStatus?,
+    )
 
     /** Turns counting steps with the phone on or off (asking for physical activity when on). */
     fun countSteps(on: Boolean)
@@ -147,8 +172,9 @@ data class EntryTarget(
 internal fun healthDepth(key: String): Int =
     when {
         key == TODAY -> 0
-        key.startsWith(EDIT_HABIT) -> 3
+        key.startsWith(EDIT_HABIT) || key.startsWith(EDIT_MEDICATION) -> 3
         key.startsWith(HABIT) || key == NEW_HABIT || key.startsWith(SESSION) || key.startsWith(FINISHED) -> 2
+        key.startsWith(MEDICATION) || key == NEW_MEDICATION -> 2
         else -> 1
     }
 
@@ -158,6 +184,10 @@ internal const val NEW_HABIT = "new-habit"
 internal const val SERIES = "series:"
 internal const val HABIT = "habit:"
 internal const val EDIT_HABIT = "edit:"
+internal const val MEDICATIONS = "medications"
+internal const val NEW_MEDICATION = "new-medication"
+internal const val MEDICATION = "medication:"
+internal const val EDIT_MEDICATION = "edit-medication:"
 internal const val WORKOUT = "workout"
 internal const val STRENGTH = "strength:"
 internal const val SESSION = "session:"
@@ -180,6 +210,8 @@ fun HealthApp(
     modifier: Modifier = Modifier,
     openHabit: String? = null,
     onOpenHabitSeen: () -> Unit = {},
+    openMedications: Boolean = false,
+    onOpenMedicationsSeen: () -> Unit = {},
     openWorkout: Boolean = false,
     onOpenWorkoutSeen: () -> Unit = {},
     openRecap: LocalDate? = null,
@@ -198,6 +230,7 @@ fun HealthApp(
     var logging by rememberSaveable { mutableStateOf(false) }
     // A habit just saved, shown until the saved data arrives (the store writes off the main thread).
     var justSaved by remember { mutableStateOf<Habit?>(null) }
+    var justSavedMedication by remember { mutableStateOf<Medication?>(null) }
     // Bumped after an edit, so an open workout page reads its workout again.
     var edits by remember { mutableIntStateOf(0) }
 
@@ -205,6 +238,12 @@ fun HealthApp(
         openHabit?.let {
             key = HABIT + it
             onOpenHabitSeen()
+        }
+    }
+    LaunchedEffect(openMedications) {
+        if (openMedications) {
+            key = MEDICATIONS
+            onOpenMedicationsSeen()
         }
     }
     LaunchedEffect(openRecap) {
@@ -231,6 +270,8 @@ fun HealthApp(
             when {
                 key.startsWith(EDIT_HABIT) -> HABIT + key.removePrefix(EDIT_HABIT)
                 key.startsWith(HABIT) || key == NEW_HABIT -> HABITS
+                key.startsWith(EDIT_MEDICATION) -> MEDICATION + key.removePrefix(EDIT_MEDICATION)
+                key.startsWith(MEDICATION) || key == NEW_MEDICATION -> MEDICATIONS
                 key.startsWith(SESSION) -> SERIES + Metric.Exercise.key
                 else -> TODAY
             }
@@ -243,6 +284,7 @@ fun HealthApp(
             is AddTarget.Series -> entry = EntryTarget(target.key)
             AddTarget.More -> choosing = true
             AddTarget.Habit -> key = NEW_HABIT
+            AddTarget.Medication -> key = NEW_MEDICATION
         }
 
     TesseraPageTransition(
@@ -259,6 +301,9 @@ fun HealthApp(
                     snackbar = snackbar,
                     onOpen = { key = if (it == Dashboard.HABITS) HABITS else SERIES + it },
                     onHabits = { key = HABITS },
+                    onMedications = { key = MEDICATIONS },
+                    onMedication = { key = MEDICATION + it },
+                    onAnswer = actions::answerDoses,
                     editing = editing,
                     onEditing = { editing = it },
                     onPrefs = actions::updatePrefs,
@@ -365,6 +410,52 @@ fun HealthApp(
                         },
                     )
                 }
+            }
+
+            current == MEDICATIONS -> {
+                MedicationsScreen(
+                    state = state,
+                    onBack = ::back,
+                    onOpen = { key = MEDICATION + it },
+                    onNew = { key = NEW_MEDICATION },
+                    onAnswer = actions::answerDoses,
+                )
+            }
+
+            current.startsWith(MEDICATION) -> {
+                val id = current.removePrefix(MEDICATION)
+                val medication = state.medications.medication(id) ?: justSavedMedication?.takeIf { it.id == id }
+                if (medication == null) {
+                    LaunchedEffect(Unit) { key = MEDICATIONS }
+                } else {
+                    MedicationScreen(
+                        medication = medication,
+                        state = state,
+                        onBack = ::back,
+                        onEdit = { key = EDIT_MEDICATION + id },
+                        onAnswer = actions::answerDoses,
+                        onStop = { actions.stopMedication(medication) },
+                        onRestart = { actions.saveMedication(medication.restart(state.today), false) },
+                        onDelete = {
+                            justSavedMedication = null
+                            actions.deleteMedication(id)
+                            key = MEDICATIONS
+                        },
+                    )
+                }
+            }
+
+            current == NEW_MEDICATION || current.startsWith(EDIT_MEDICATION) -> {
+                MedicationEditScreen(
+                    medication = state.medications.medication(current.removePrefix(EDIT_MEDICATION)),
+                    state = state,
+                    onBack = ::back,
+                    onSave = { medication, fillEarlier ->
+                        actions.saveMedication(medication, fillEarlier)
+                        justSavedMedication = medication
+                        key = MEDICATION + medication.id
+                    },
+                )
             }
 
             current == HABITS -> {
@@ -486,6 +577,8 @@ sealed interface AddTarget {
     data object More : AddTarget
 
     data object Habit : AddTarget
+
+    data object Medication : AddTarget
 }
 
 /** The series key's metric, or null for a custom measurement. */

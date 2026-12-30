@@ -346,7 +346,7 @@ class SettingsActivity : TesseraSettingsActivity() {
                     val ok =
                         withContext(Dispatchers.IO) {
                             runCatching {
-                                val bytes = Export.zip(healthStore.current())
+                                val bytes = Export.zip(healthStore.current(), medicationStore.current())
                                 contentResolver.openOutputStream(uri, "wt")?.use { it.write(bytes) } ?: error("No output")
                             }.isSuccess
                         }

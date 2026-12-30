@@ -54,6 +54,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.michaelmassoni.tessera.health.R
 import io.github.michaelmassoni.tessera.health.engine.Dashboard
+import io.github.michaelmassoni.tessera.health.engine.DoseKey
+import io.github.michaelmassoni.tessera.health.engine.DoseStatus
 import io.github.michaelmassoni.tessera.health.engine.HabitProgress
 import io.github.michaelmassoni.tessera.health.engine.Metric
 import io.github.michaelmassoni.tessera.health.engine.Prefs
@@ -70,6 +72,9 @@ internal fun TodayScreen(
     snackbar: SnackbarHostState,
     onOpen: (String) -> Unit,
     onHabits: () -> Unit,
+    onMedications: () -> Unit,
+    onMedication: (String) -> Unit,
+    onAnswer: (List<DoseKey>, DoseStatus?) -> Unit,
     editing: Boolean,
     onEditing: (Boolean) -> Unit,
     onPrefs: ((Prefs) -> Prefs) -> Unit,
@@ -173,6 +178,22 @@ internal fun TodayScreen(
                             FilledTonalButton(onClick = onStart, modifier = Modifier.weight(1f).heightIn(min = 56.dp)) {
                                 Icon(painterResource(R.drawable.ic_directions_run), null, Modifier.size(ButtonDefaults.IconSize))
                                 Text(stringResource(R.string.start), Modifier.padding(start = ButtonDefaults.IconSpacing))
+                            }
+                        }
+                    }
+                    if (state.medications.medications.isNotEmpty()) {
+                        item(span = full) {
+                            Card(
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                                shape = MaterialTheme.shapes.extraLarge,
+                            ) {
+                                MedicationsToday(
+                                    state,
+                                    onAll = onMedications,
+                                    onAnswer = onAnswer,
+                                    onOpen = onMedication,
+                                    modifier = Modifier.padding(vertical = 8.dp),
+                                )
                             }
                         }
                     }
@@ -283,6 +304,11 @@ internal fun LogList(
             leadingContent = { Icon(painterResource(DesignR.drawable.ic_check_circle), null) },
             colors = colors,
         ) { Text(stringResource(R.string.new_habit)) }
+        ListItem(
+            onClick = { onAdd(AddTarget.Medication) },
+            leadingContent = { Icon(painterResource(R.drawable.ic_pill), null) },
+            colors = colors,
+        ) { Text(stringResource(R.string.new_medication)) }
     }
 }
 

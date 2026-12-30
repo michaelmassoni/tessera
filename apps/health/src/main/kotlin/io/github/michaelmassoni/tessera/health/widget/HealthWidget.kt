@@ -42,16 +42,23 @@ import androidx.glance.text.TextStyle
 import io.github.michaelmassoni.tessera.health.MainActivity
 import io.github.michaelmassoni.tessera.health.R
 import io.github.michaelmassoni.tessera.health.data.Connect
+import io.github.michaelmassoni.tessera.health.engine.DoseKey
+import io.github.michaelmassoni.tessera.health.engine.DoseStatus
 import io.github.michaelmassoni.tessera.health.engine.StepsSeen
 import io.github.michaelmassoni.tessera.health.engine.Widget
+import io.github.michaelmassoni.tessera.health.engine.WidgetDose
 import io.github.michaelmassoni.tessera.health.engine.WidgetHabit
 import io.github.michaelmassoni.tessera.health.engine.WidgetModel
 import io.github.michaelmassoni.tessera.health.engine.WidgetSteps
 import io.github.michaelmassoni.tessera.health.healthStore
+import io.github.michaelmassoni.tessera.health.medicationStore
+import io.github.michaelmassoni.tessera.health.ui.timeText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.text.NumberFormat
 import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.ZoneId
 
 /** Today's steps against the goal and today's habits to tick off (docs/health.md, Widget). */
 class HealthWidget : GlanceAppWidget() {
@@ -61,16 +68,24 @@ class HealthWidget : GlanceAppWidget() {
     ) {
         val store = context.healthStore
         // Glance calls this on the main thread: the files and Health Connect are read off it.
-        val (data, seen) =
+        val (data, seen, medications) =
             withContext(Dispatchers.IO) {
                 readSteps(context)
-                store.current() to store.stepsSeen()
+                Triple(store.current(), store.stepsSeen(), context.medicationStore.current())
             }
         // The session outlives this call: habits and steps are collected so that each change redraws it.
         provideContent {
             val habits by store.data.collectAsState()
             val steps by store.seen.collectAsState()
-            val model = Widget.model(habits ?: data, LocalDate.now(), null, steps ?: seen)
+            val taking by context.medicationStore.data.collectAsState()
+            val model =
+                Widget
+                    .model(
+                        habits ?: data,
+                        LocalDate.now(),
+                        null,
+                        steps ?: seen,
+                    ).copy(doses = Widget.doses(taking ?: medications, LocalDateTime.now()))
             GlanceTheme { Content(context, model) }
         }
     }
@@ -95,7 +110,7 @@ class HealthWidget : GlanceAppWidget() {
                 modifier = GlanceModifier.padding(bottom = 4.dp),
             )
             model.steps?.let { Steps(context, it) }
-            if (model.habits.isEmpty()) {
+            if (model.habits.isEmpty() && model.doses.isEmpty()) {
                 Text(
                     context.getString(R.string.no_habits_today),
                     style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 14.sp),
@@ -104,6 +119,7 @@ class HealthWidget : GlanceAppWidget() {
             } else {
                 // Only as tall as its rows, so the space under them is the background (which opens the app).
                 LazyColumn(GlanceModifier.fillMaxWidth().wrapContentHeight()) {
+                    items(model.doses, itemId = { it.key.hashCode().toLong() }) { dose -> DoseRow(context, dose) }
                     items(model.habits, itemId = { it.id.hashCode().toLong() }) { habit -> HabitRow(context, habit) }
                 }
             }
@@ -149,6 +165,23 @@ class HealthWidget : GlanceAppWidget() {
     }
 
     @Composable
+    private fun DoseRow(
+        context: Context,
+        dose: WidgetDose,
+    ) {
+        val label = dose.name + " · " + timeText(dose.time)
+        val state = context.getString(if (dose.taken) R.string.dose_taken else R.string.dose_not_taken)
+        CheckBox(
+            checked = dose.taken,
+            onCheckedChange = actionRunCallback<TickDose>(actionParametersOf(DOSE to dose.key.toString(), TAKEN to !dose.taken)),
+            text = label,
+            style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 14.sp),
+            maxLines = 1,
+            modifier = GlanceModifier.fillMaxWidth().semantics { contentDescription = "$label, $state" },
+        )
+    }
+
+    @Composable
     private fun HabitRow(
         context: Context,
         habit: WidgetHabit,
@@ -174,6 +207,8 @@ class HealthWidget : GlanceAppWidget() {
     companion object {
         val HABIT = ActionParameters.Key<String>("habit")
         val DELTA = ActionParameters.Key<Int>("delta")
+        val DOSE = ActionParameters.Key<String>("dose")
+        val TAKEN = ActionParameters.Key<Boolean>("taken")
 
         private fun open(context: Context) =
             Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
@@ -205,6 +240,22 @@ class TickHabit : ActionCallback {
         val id = parameters[HealthWidget.HABIT] ?: return
         val delta = parameters[HealthWidget.DELTA] ?: return
         withContext(Dispatchers.IO) { context.healthStore.update { it.checkIn(id, LocalDate.now(), delta) } }
+        HealthWidget().update(context, glanceId)
+    }
+}
+
+/** Ticks a dose from the widget, or takes that back. The application brings reminders up to date. */
+class TickDose : ActionCallback {
+    override suspend fun onAction(
+        context: Context,
+        glanceId: GlanceId,
+        parameters: ActionParameters,
+    ) {
+        val key = parameters[HealthWidget.DOSE]?.let(DoseKey::parse) ?: return
+        val status = if (parameters[HealthWidget.TAKEN] == true) DoseStatus.Taken else null
+        withContext(Dispatchers.IO) {
+            context.medicationStore.update { it.answer(listOf(key), status, LocalDateTime.now(), ZoneId.systemDefault()) }
+        }
         HealthWidget().update(context, glanceId)
     }
 }

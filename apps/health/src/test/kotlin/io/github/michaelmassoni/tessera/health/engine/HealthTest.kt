@@ -421,13 +421,13 @@ class ExportTest {
                     ),
             )
         val files = mutableMapOf<String, String>()
-        ZipInputStream(ByteArrayInputStream(Export.zip(data))).use { zip ->
+        ZipInputStream(ByteArrayInputStream(Export.zip(data, MedicationData()))).use { zip ->
             while (true) {
                 val entry = zip.nextEntry ?: break
                 files[entry.name] = zip.readBytes().decodeToString()
             }
         }
-        assertEquals(setOf("habits.csv", "checkins.csv", "measurements.csv"), files.keys)
+        assertEquals(setOf("habits.csv", "checkins.csv", "measurements.csv", "medications.csv", "doses.csv"), files.keys)
         assertTrue(files.getValue("habits.csv").contains("h,\"Stretch, then walk\",weekdays:1 3,1,08:05,false,2026-12-01"))
         assertTrue(files.getValue("checkins.csv").contains("2026-12-01,2,\"felt \"\"good\"\"\""))
         assertTrue(files.getValue("measurements.csv").contains("Mood,1-5,2026-12-01T10:00+10:00,4.0"))

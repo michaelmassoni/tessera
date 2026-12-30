@@ -12,19 +12,28 @@ import io.github.michaelmassoni.tessera.core.design.TesseraTheme
 import io.github.michaelmassoni.tessera.health.data.Entry
 import io.github.michaelmassoni.tessera.health.engine.ActiveWorkout
 import io.github.michaelmassoni.tessera.health.engine.CheckIn
+import io.github.michaelmassoni.tessera.health.engine.Course
 import io.github.michaelmassoni.tessera.health.engine.CustomEntry
 import io.github.michaelmassoni.tessera.health.engine.CustomType
 import io.github.michaelmassoni.tessera.health.engine.Dashboard
 import io.github.michaelmassoni.tessera.health.engine.Day
 import io.github.michaelmassoni.tessera.health.engine.DistanceUnit
+import io.github.michaelmassoni.tessera.health.engine.DoseForm
+import io.github.michaelmassoni.tessera.health.engine.DoseKey
+import io.github.michaelmassoni.tessera.health.engine.DoseStatus
+import io.github.michaelmassoni.tessera.health.engine.DoseTime
 import io.github.michaelmassoni.tessera.health.engine.Habit
 import io.github.michaelmassoni.tessera.health.engine.HealthData
 import io.github.michaelmassoni.tessera.health.engine.HeartSample
 import io.github.michaelmassoni.tessera.health.engine.Kind
+import io.github.michaelmassoni.tessera.health.engine.Medication
+import io.github.michaelmassoni.tessera.health.engine.MedicationData
 import io.github.michaelmassoni.tessera.health.engine.Metric
+import io.github.michaelmassoni.tessera.health.engine.PlanFrom
 import io.github.michaelmassoni.tessera.health.engine.Prefs
 import io.github.michaelmassoni.tessera.health.engine.Reading
 import io.github.michaelmassoni.tessera.health.engine.Recaps
+import io.github.michaelmassoni.tessera.health.engine.Repeat
 import io.github.michaelmassoni.tessera.health.engine.RoutePoint
 import io.github.michaelmassoni.tessera.health.engine.RouteState
 import io.github.michaelmassoni.tessera.health.engine.Schedule
@@ -153,6 +162,20 @@ private object NoActions : HealthActions {
     override fun saveHabit(habit: Habit) = Unit
 
     override fun deleteHabit(id: String) = Unit
+
+    override fun saveMedication(
+        medication: Medication,
+        fillEarlier: Boolean,
+    ) = Unit
+
+    override fun stopMedication(medication: Medication) = Unit
+
+    override fun deleteMedication(id: String) = Unit
+
+    override fun answerDoses(
+        keys: List<DoseKey>,
+        status: DoseStatus?,
+    ) = Unit
 
     override fun countSteps(on: Boolean) = Unit
 
@@ -481,3 +504,85 @@ private fun SampleRun(onDone: (() -> Unit)? = null) {
 @TesseraPreviews
 @Composable
 private fun RecapPreview() = App(key = RECAP + Recaps.lastWeek(today).toEpochDay())
+
+private fun medication(
+    id: String,
+    name: String,
+    start: LocalDate,
+    times: List<DoseTime>,
+    end: LocalDate? = null,
+) = Medication(
+    id = id,
+    name = name,
+    plans = listOf(PlanFrom(start.toEpochDay(), Repeat.Daily, times)),
+    courses = listOf(Course(start.toEpochDay(), end?.toEpochDay())),
+    created = start.toEpochDay(),
+)
+
+/** Mid-December, so the month has every kind of day. */
+private val dosesDay = LocalDate.of(2026, 12, 23)
+
+private val sampleMedications: MedicationData by lazy {
+    val start = dosesDay.minusDays(17)
+    val morning = DoseTime("am", 8 * 60)
+    val data =
+        MedicationData(
+            listOf(
+                medication("magnesium", "Magnesium", start, listOf(morning, DoseTime("pm", 20 * 60, 2.0)))
+                    .copy(strength = "400 mg", note = "With food", created = start.toEpochDay() + 2),
+                medication("d", "Vitamin D", start, listOf(DoseTime("d", 8 * 60))).copy(strength = "1000 IU"),
+                medication("omega", "Omega 3", start, listOf(DoseTime("o", 8 * 60))).copy(form = DoseForm.Millilitre),
+                medication("iron", "Iron", start.minusDays(60), listOf(DoseTime("i", 9 * 60)), end = start.minusDays(30)),
+            ),
+        )
+    (0L..15).fold(data) { filled, back ->
+        val day = dosesDay.minusDays(back)
+
+        fun answer(
+            data: MedicationData,
+            id: String,
+            time: String,
+            status: DoseStatus,
+        ) = data.answer(listOf(DoseKey(id, day.toEpochDay(), time)), status, day.atTime(8, 5), ZoneOffset.ofTotalSeconds(OFFSET))
+        when {
+            back == 0L -> answer(answer(filled, "d", "d", DoseStatus.Taken), "omega", "o", DoseStatus.Skipped)
+            back == 5L -> filled
+            back == 9L -> answer(answer(filled, "magnesium", "am", DoseStatus.Skipped), "magnesium", "pm", DoseStatus.Skipped)
+            back % 4 == 2L -> answer(filled, "magnesium", "am", DoseStatus.Taken)
+            else -> answer(answer(filled, "magnesium", "am", DoseStatus.Taken), "magnesium", "pm", DoseStatus.Taken)
+        }
+    }
+}
+
+private val medicationSample
+    get() = HealthState(dosesDay, HealthData(), Units(), ConnectState.Ready, medications = sampleMedications)
+
+@TesseraPreviews
+@Composable
+private fun TodayMedicationsPreview() = App(medicationSample)
+
+@TesseraPreviews
+@Composable
+private fun MedicationsPreview() = App(medicationSample.copy(medications = sampleMedications.copy(logs = emptyList())), MEDICATIONS)
+
+@TesseraPreviews
+@Composable
+private fun MedicationsEmptyPreview() = App(medicationSample.copy(medications = MedicationData()), MEDICATIONS)
+
+@TesseraPreviews
+@Composable
+private fun MedicationPreview() = App(medicationSample, MEDICATION + "magnesium")
+
+@TesseraPreviews
+@Composable
+private fun MedicationEditPreview() = App(medicationSample, EDIT_MEDICATION + "magnesium")
+
+@TesseraPreviews
+@Composable
+private fun MedicationDayPreview() {
+    TesseraTheme(dynamicColor = false) {
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+            DaySheet(sampleMedications.medications.first(), medicationSample, dosesDay.minusDays(2)) { _, _ -> }
+        }
+    }
+}

@@ -2,6 +2,8 @@ package io.github.michaelmassoni.tessera.health.engine
 
 import kotlinx.serialization.Serializable
 import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
 
 /** Today's step total as Health last read it (docs/health.md, Widget): kept for the widget. */
 @Serializable
@@ -25,6 +27,14 @@ data class WidgetHabit(
     val tickDelta: Int get() = if (done && target == 1 && count > 0) -1 else 1
 }
 
+/** One of today's doses on the widget, under its time. */
+data class WidgetDose(
+    val key: DoseKey,
+    val name: String,
+    val time: LocalTime,
+    val taken: Boolean,
+)
+
 /** The widget's steps row. [steps] is null when the last total read isn't today's ("Open Health to update"). */
 data class WidgetSteps(
     val steps: Long?,
@@ -38,9 +48,20 @@ data class WidgetSteps(
 data class WidgetModel(
     val steps: WidgetSteps?,
     val habits: List<WidgetHabit>,
+    val doses: List<WidgetDose> = emptyList(),
 )
 
 object Widget {
+    /** The doses to tick off at [now], as Today lists them, less the skipped ones. */
+    fun doses(
+        data: MedicationData,
+        now: LocalDateTime,
+    ): List<WidgetDose> =
+        data
+            .checklist(now)
+            .filterNot { it.skipped }
+            .map { WidgetDose(it.key, it.medication.name, it.time.time, it.taken) }
+
     /**
      * The widget for [today]. [live] is today's total read just now (when Health may read in the
      * background); otherwise [seen] is the last total the app read.

@@ -4,6 +4,20 @@ Newest first. Each entry records the date, the decision, the reason and its stat
 entries wait for the maintainer's sign-off. Agreed changes to the founding decisions are recorded
 here.
 
+## 2026-12-30: Health tracks medications and supplements (Accepted)
+
+The maintainer asked to record supplements: when they're on one, a check each day, and which days were missed, with
+stronger reminders for people whose medication is critical. Medications were out of scope for Health 0.1.
+
+- **Their own type, not habits.** A habit has one reminder, no last day, and can't tell skipped from missed.
+- **In a file of their own**, `medications.json`. Health Connect's medical records hold imported health records,
+  not a daily checklist.
+- **"Medication", with "Medications & supplements"** as the page's title.
+- **Critical reminders repeat until answered**, for two hours, without Clock's full-screen alarm. They need
+  `SCHEDULE_EXACT_ALARM`, asked only when a medication is first made Critical. Normal ones stay inexact, like habits'.
+- **Three releases:** tracking (1.9), Critical (1.10), as-needed medications and stock (1.11).
+- Tasks can still remind of medication; it has no history of missed days.
+
 ## 2026-12-30: Health's timed activities are Live Updates; strength stays quiet (Accepted)
 
 On 2026-12-20 the live workout notification was made quiet and low-importance, like Hevy's, because a Live
