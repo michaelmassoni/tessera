@@ -6,17 +6,24 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenu
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -38,12 +45,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -128,6 +137,15 @@ internal fun MedicationEditScreen(
     var strength by rememberSaveable { mutableStateOf(medication?.strength.orEmpty()) }
     var note by rememberSaveable { mutableStateOf(medication?.note.orEmpty()) }
     var form by rememberSaveable { mutableStateOf(medication?.form ?: DoseForm.Capsule) }
+    var unit by rememberSaveable {
+        mutableStateOf(
+            medication
+                ?.plan
+                ?.times
+                ?.firstOrNull()
+                ?.unit ?: form.units.first(),
+        )
+    }
     var choice by rememberSaveable {
         mutableStateOf(
             when (repeat) {
@@ -143,7 +161,6 @@ internal fun MedicationEditScreen(
     val plannedAny = planned.filter { it.anyTime }
     var anyTime by rememberSaveable { mutableStateOf(plannedAny.isNotEmpty()) }
     var anyIds by rememberSaveable { mutableStateOf(plannedAny.map { it.id }.ifEmpty { listOf(MedicationData.newId()) }) }
-    var anyAmount by rememberSaveable { mutableStateOf(plainAmount(plannedAny.firstOrNull()?.amount ?: 1.0)) }
     var anyBy by rememberSaveable { mutableIntStateOf(plannedAny.firstOrNull()?.minutes ?: (20 * 60)) }
     var times by rememberSaveable(stateSaver = TimesSaver) {
         mutableStateOf(
@@ -151,6 +168,10 @@ internal fun MedicationEditScreen(
                 ?: listOf(TimeDraft(MedicationData.newId(), 8 * 60, "1")),
         )
     }
+    var amount by rememberSaveable { mutableStateOf(plainAmount(planned.firstOrNull()?.amount ?: 1.0)) }
+    // Whether each time has an amount of its own.
+    var varied by rememberSaveable { mutableStateOf(planned.map { it.amount }.distinct().size > 1) }
+    val differ = varied && !anyTime && times.size > 1
     var start by rememberSaveable { mutableStateOf(course?.start ?: today.toEpochDay()) }
     var end by rememberSaveable { mutableStateOf(course?.end) }
     var reminder by rememberSaveable { mutableStateOf(medication?.reminder ?: ReminderLevel.Normal) }
@@ -161,7 +182,7 @@ internal fun MedicationEditScreen(
     var filling by rememberSaveable { mutableStateOf(false) }
 
     val ordered = end.let { it == null || it >= start }
-    val amounts = if (anyTime) amountOf(anyAmount) != null else times.all { it.value != null }
+    val amounts = if (differ) times.all { it.value != null } else amountOf(amount) != null
     val valid = name.isNotBlank() && (choice != RepeatChoice.Weekdays || days.isNotEmpty()) && amounts && ordered
 
     fun repeat(): Repeat =
@@ -194,9 +215,11 @@ internal fun MedicationEditScreen(
     fun edited(): Medication {
         val doses =
             if (anyTime) {
-                anyIds.map { DoseTime(it, anyBy, amountOf(anyAmount) ?: 1.0, anyTime = true) }
+                anyIds.map { DoseTime(it, anyBy, amountOf(amount) ?: 1.0, anyTime = true, unit = unit) }
             } else {
-                times.map { DoseTime(it.id, it.minutes, it.value ?: 1.0) }.sortedBy { it.minutes }
+                times
+                    .map { DoseTime(it.id, it.minutes, (if (differ) it.value else amountOf(amount)) ?: 1.0, unit = unit) }
+                    .sortedBy { it.minutes }
             }
         val base =
             medication ?: Medication(
@@ -289,44 +312,65 @@ internal fun MedicationEditScreen(
                 supportingText = if (tried && name.isBlank()) ({ Text(stringResource(R.string.medication_name_needed)) }) else null,
                 modifier = Modifier.fillMaxWidth(),
             )
-            TesseraTextField(
-                value = strength,
-                onValueChange = { strength = it },
-                label = { Text(stringResource(R.string.medication_strength)) },
-                placeholder = { Text(stringResource(R.string.medication_strength_example)) },
-                singleLine = true,
+            Dropdown(
+                label = stringResource(R.string.medication_form),
+                options = DoseForm.entries,
+                selected = form,
+                text = { stringResource(formName(it)) },
+                onSelect = {
+                    form = it
+                    if (unit !in it.units) unit = it.units.first()
+                },
                 modifier = Modifier.fillMaxWidth(),
             )
-            TesseraTextField(
-                value = note,
-                onValueChange = { note = it },
-                label = { Text(stringResource(R.string.medication_note)) },
-                placeholder = { Text(stringResource(R.string.medication_note_example)) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Section(stringResource(R.string.medication_form))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                DoseForm.entries.forEach { f ->
-                    FilterChip(selected = form == f, onClick = { form = f }, label = { Text(stringResource(formName(f))) })
+            val resources = LocalResources.current
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (!differ) {
+                    AmountField(
+                        amount,
+                        onChange = { amount = it },
+                        R.string.amount_each_time,
+                        showError = tried,
+                        modifier = Modifier.weight(1f),
+                    )
                 }
+                Dropdown(
+                    label = stringResource(R.string.amount_unit),
+                    options = form.units,
+                    selected = unit,
+                    text = { unitText(resources, it, if (differ) 2.0 else amountOf(amount) ?: 1.0) },
+                    onSelect = { unit = it },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            // What's in each capsule; an amount in mg says it already.
+            if (unit.piece || strength.isNotBlank()) {
+                TesseraTextField(
+                    value = strength,
+                    onValueChange = { strength = it },
+                    label = {
+                        Text(
+                            stringResource(
+                                R.string.strength_of_each,
+                                unitText(resources, if (unit.piece) unit else form.units.first(), 1.0),
+                            ),
+                        )
+                    },
+                    placeholder = { Text(stringResource(R.string.medication_strength_example)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
 
-            Section(stringResource(R.string.how_often))
-            Column(Modifier.selectableGroup()) {
-                RepeatChoice.entries.forEach { c ->
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .selectable(selected = choice == c, onClick = { choice = c }, role = Role.RadioButton)
-                            .padding(vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(selected = choice == c, onClick = null)
-                        Text(stringResource(c.label), modifier = Modifier.padding(start = 16.dp))
-                    }
-                }
-            }
+            Section(stringResource(R.string.dose_times))
+            Dropdown(
+                label = stringResource(R.string.how_often),
+                options = RepeatChoice.entries,
+                selected = choice,
+                text = { stringResource(it.label) },
+                onSelect = { choice = it },
+                modifier = Modifier.fillMaxWidth(),
+            )
             if (choice == RepeatChoice.Weekdays) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     DayOfWeek.entries.forEach { d ->
@@ -342,7 +386,6 @@ internal fun MedicationEditScreen(
                 Stepper(stringResource(R.string.days_between), every, 2..90) { every = it }
             }
 
-            Section(stringResource(R.string.dose_times))
             Segments(
                 listOf(false, true),
                 anyTime,
@@ -353,17 +396,20 @@ internal fun MedicationEditScreen(
                 Stepper(stringResource(R.string.times_a_day), anyIds.size, 1..MAX_ANY_TIME) { count ->
                     anyIds = if (count > anyIds.size) anyIds + MedicationData.newId() else anyIds.take(count)
                 }
-                AmountField(anyAmount, onChange = { anyAmount = it }, showError = tried, modifier = Modifier.fillMaxWidth())
             }
             if (!anyTime) {
                 times.forEach { draft ->
                     TimeRow(
                         draft = draft,
+                        unit = unitText(resources, unit, draft.value ?: 1.0).takeIf { differ },
                         removable = times.size > 1,
                         showError = tried,
                         onTime = { picking = draft.id },
                         onAmount = { text -> times = times.map { if (it.id == draft.id) it.copy(amount = text) else it } },
-                        onRemove = { times = times.filterNot { it.id == draft.id } },
+                        onRemove = {
+                            times = times.filterNot { it.id == draft.id }
+                            times.singleOrNull()?.takeIf { varied }?.let { amount = it.amount }
+                        },
                     )
                 }
                 TextButton(
@@ -373,6 +419,22 @@ internal fun MedicationEditScreen(
                         times = times + TimeDraft(MedicationData.newId(), (last.minutes + 12 * 60) % (24 * 60), last.amount)
                     },
                 ) { Text(stringResource(R.string.add_time)) }
+                if (times.size > 1) {
+                    Row(
+                        Modifier.fillMaxWidth().toggleable(
+                            value = varied,
+                            role = Role.Switch,
+                            onValueChange = { on ->
+                                varied = on
+                                if (on) times = times.map { it.copy(amount = amount) } else amount = times.first().amount
+                            },
+                        ),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(stringResource(R.string.amounts_differ), Modifier.weight(1f))
+                        Switch(checked = varied, onCheckedChange = null)
+                    }
+                }
             }
 
             Section(stringResource(R.string.dates))
@@ -398,6 +460,7 @@ internal fun MedicationEditScreen(
                         Modifier
                             .fillMaxWidth()
                             .selectable(selected = reminder == level, role = Role.RadioButton, onClick = { reminder = level })
+                            .heightIn(min = 48.dp)
                             .padding(vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -447,6 +510,15 @@ internal fun MedicationEditScreen(
             if (anyTime && reminder != ReminderLevel.Off) {
                 DateRow(stringResource(R.string.remind_by), timeText(timeOf(anyBy)), onClick = { picking = ANY_TIME })
             }
+
+            TesseraTextField(
+                value = note,
+                onValueChange = { note = it },
+                label = { Text(stringResource(R.string.medication_note)) },
+                placeholder = { Text(stringResource(R.string.medication_note_example)) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
     }
 
@@ -491,6 +563,42 @@ internal fun MedicationEditScreen(
     }
 }
 
+/** A field that opens a list to choose from. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun <T> Dropdown(
+    label: String,
+    options: List<T>,
+    selected: T,
+    text: @Composable (T) -> String,
+    onSelect: (T) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var open by remember { mutableStateOf(false) }
+    ExposedDropdownMenuBox(expanded = open, onExpandedChange = { open = it }, modifier = modifier) {
+        TesseraTextField(
+            value = text(selected),
+            onValueChange = {},
+            readOnly = true,
+            singleLine = true,
+            label = { Text(label) },
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = open) },
+            modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
+        )
+        ExposedDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            options.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(text(option)) },
+                    onClick = {
+                        onSelect(option)
+                        open = false
+                    },
+                )
+            }
+        }
+    }
+}
+
 /** One of a few choices, side by side. */
 @Composable
 private fun <T> Segments(
@@ -514,26 +622,30 @@ private fun <T> Segments(
 private fun AmountField(
     amount: String,
     onChange: (String) -> Unit,
+    label: Int,
     showError: Boolean,
     modifier: Modifier = Modifier,
+    suffix: String? = null,
 ) {
     val wrong = showError && amountOf(amount) == null
     TesseraTextField(
         value = amount,
         onValueChange = onChange,
-        label = { Text(stringResource(R.string.amount)) },
+        label = { Text(stringResource(label)) },
         singleLine = true,
         keyboardOptions = decimalKeyboard,
+        suffix = suffix?.let { { Text(it) } },
         isError = wrong,
         supportingText = if (wrong) ({ Text(stringResource(R.string.amount_invalid)) }) else null,
         modifier = modifier,
     )
 }
 
-/** A dose's time and amount. */
+/** A dose's time, with its amount when it has a [unit] to show: when amounts differ. */
 @Composable
 private fun TimeRow(
     draft: TimeDraft,
+    unit: String?,
     removable: Boolean,
     showError: Boolean,
     onTime: () -> Unit,
@@ -544,7 +656,9 @@ private fun TimeRow(
     val change = stringResource(R.string.change_time_named, time)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         OutlinedButton(onClick = onTime, modifier = Modifier.semantics { contentDescription = change }) { Text(time) }
-        AmountField(draft.amount, onAmount, showError, Modifier.weight(1f))
+        if (unit != null) {
+            AmountField(draft.amount, onAmount, R.string.amount, showError, Modifier.weight(1f), suffix = unit)
+        }
         if (removable) {
             IconButton(onClick = onRemove) {
                 Icon(painterResource(DesignR.drawable.ic_close), stringResource(R.string.remove_time, time))

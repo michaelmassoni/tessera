@@ -452,16 +452,19 @@ Tasks' reminders (docs/tasks.md) stay as they are.
 
 - **Medication or supplement** is the first choice when adding one (it starts as the last one added). The words
   follow it, and only a medication can be Critical. It can be switched in Edit.
-- **Each** has a name, a strength as on the packet ("500 mg"), a note ("with food"), a reminder level and a form,
-  which says what its amounts count: capsule, tablet, softgel, gummy, powder in grams or in scoops, liquid (ml),
-  drops, sachet, spray, inhaler (puffs), patch, injection (units) or other (doses).
+- **Each** has a name, a form (capsule, tablet, softgel, gummy, powder, liquid, drops, sachet, spray, inhaler, patch,
+  injection, other), a reminder level and a note ("with food").
+- **The amount each time** has a unit beside it, from those that suit the form: powder in g, mg, mcg or scoops;
+  capsules in capsules, mg, mcg, g or IU. When it counts capsules and the like, there is also an optional
+  **strength of each** ("500 mg"); an amount in mg says that already, so the field isn't shown. With two or more
+  set times, "Different amounts at different times" gives each its own.
 - **Its days**: every day, certain weekdays, every N days, or as needed. **Its doses**: at set times, one
   or more a day, each with an amount (halves allowed); or at **any time**, so many times a day, like creatine once
   a day. A change applies from today; earlier days keep what they had.
 - **Courses**: a first day and, if known, a last one. **Stop** ends the course (today, if a dose was answered
   today; otherwise yesterday) and **Start again** begins another. Days outside a course are never missed.
 - **A dose** is taken, skipped or not answered; one not answered is missed once its day is over. An answer keeps
-  the time and amount it was given with, even when the plan changes. Answers are set, never counted, so a double
+  the time and amount (and its unit) it was given with, even when the plan changes. Answers are set, never counted, so a double
   tap can't record two.
 - **An any-time dose** is on the list all day, under "Any time" after the timed ones, and is missed only once the
   day is over (and, like the others, can be answered for 6 hours more). Several a day are numbered "1 of 2".
@@ -506,7 +509,8 @@ Tasks' reminders (docs/tasks.md) stay as they are.
 **Stock** (to come): what's left, less the doses taken since it was set, so taking an answer back puts it right;
 Refill adds to it, and a notification says when it's running low.
 
-**Data**: `medications.json` in the app's files, apart from `health.json` so ticking a dose rewrites less. The
+**Data**: `medications.json` in the app's files (version 2: each dose and answer has its unit; version 1, from
+1.9 and 1.10, is upgraded when read), apart from `health.json` so ticking a dose rewrites less. The
 suite backup carries it, and Export has `medications.csv` and `doses.csv`.
 
 ## Widget

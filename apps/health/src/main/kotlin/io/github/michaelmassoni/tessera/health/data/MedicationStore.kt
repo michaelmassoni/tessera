@@ -3,12 +3,15 @@ package io.github.michaelmassoni.tessera.health.data
 import android.content.Context
 import io.github.michaelmassoni.tessera.core.settings.DataFile
 import io.github.michaelmassoni.tessera.core.settings.NewerDataException
+import io.github.michaelmassoni.tessera.health.engine.DoseUnitUpgrade
 import io.github.michaelmassoni.tessera.health.engine.MedicationData
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.jsonObject
 import java.io.File
 
 /**
@@ -32,7 +35,10 @@ class MedicationStore(
 
     private fun decode(text: String): MedicationData {
         if (json.decodeFromString<FileVersion>(text).version > VERSION) throw NewerDataException(FILE)
-        return json.decodeFromString<MedicationFile>(text).data
+        val file = json.parseToJsonElement(text).jsonObject
+        val data = file["data"]?.jsonObject ?: return MedicationData()
+        val old = json.decodeFromString<FileVersion>(text).version < UNITS_VERSION
+        return json.decodeFromJsonElement(if (old) DoseUnitUpgrade.upgrade(data) else data)
     }
 
     fun current(): MedicationData {
@@ -58,12 +64,15 @@ class MedicationStore(
 
     @Serializable
     private data class FileVersion(
-        val version: Int = VERSION,
+        val version: Int = 1,
     )
 
     private companion object {
         const val FILE = "medications.json"
-        const val VERSION = 1
+        const val VERSION = 2
+
+        /** From when amounts have units. */
+        const val UNITS_VERSION = 2
         val json =
             Json {
                 ignoreUnknownKeys = true

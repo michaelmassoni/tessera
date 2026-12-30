@@ -66,7 +66,11 @@ object Export {
         buildString {
             appendLine(row("id", "name", "kind", "strength", "form", "note", "schedule", "times", "courses", "reminder"))
             data.medications.forEach { m ->
-                val times = m.plan.times.joinToString(" ") { (if (it.anyTime) "any" else clock(it.minutes)) + "x" + it.amount }
+                val times =
+                    m.plan.times.joinToString("; ") {
+                        (if (it.anyTime) "any" else clock(it.minutes)) + "x" + it.amount + " " +
+                            it.unit.name.lowercase()
+                    }
                 val courses =
                     m.courses.joinToString(" ") { c ->
                         LocalDate.ofEpochDay(c.start).toString() + ".." +
@@ -95,7 +99,7 @@ object Export {
 
     fun doses(data: MedicationData): String =
         buildString {
-            appendLine(row("medication_id", "medication", "date", "due", "status", "answered", "amount"))
+            appendLine(row("medication_id", "medication", "date", "due", "status", "answered", "amount", "unit"))
             data.logs.sortedWith(compareBy({ it.day }, { it.minutes }, { it.medicationId })).forEach { l ->
                 val at = Instant.ofEpochMilli(l.at).atOffset(ZoneOffset.ofTotalSeconds(l.offset))
                 val name = data.medication(l.medicationId)?.name
@@ -109,6 +113,7 @@ object Export {
                         status,
                         at,
                         l.amount,
+                        l.unit.name.lowercase(),
                     ),
                 )
             }

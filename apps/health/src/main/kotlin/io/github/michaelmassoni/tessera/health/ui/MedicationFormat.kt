@@ -10,6 +10,7 @@ import androidx.compose.ui.res.stringResource
 import io.github.michaelmassoni.tessera.health.R
 import io.github.michaelmassoni.tessera.health.engine.Dose
 import io.github.michaelmassoni.tessera.health.engine.DoseForm
+import io.github.michaelmassoni.tessera.health.engine.DoseUnit
 import io.github.michaelmassoni.tessera.health.engine.Repeat
 import java.text.NumberFormat
 import java.time.DayOfWeek
@@ -30,36 +31,45 @@ fun formName(form: DoseForm): Int =
         DoseForm.Tablet -> R.string.form_tablet
         DoseForm.Softgel -> R.string.form_softgel
         DoseForm.Gummy -> R.string.form_gummy
-        DoseForm.Gram -> R.string.form_gram
-        DoseForm.Scoop -> R.string.form_scoop
-        DoseForm.Spray -> R.string.form_spray
-        DoseForm.Patch -> R.string.form_patch
-        DoseForm.Drop -> R.string.form_drop
-        DoseForm.Millilitre -> R.string.form_ml
-        DoseForm.Puff -> R.string.form_puff
+        DoseForm.Powder -> R.string.form_powder
+        DoseForm.Liquid -> R.string.form_liquid
+        DoseForm.Drops -> R.string.form_drops
         DoseForm.Sachet -> R.string.form_sachet
-        DoseForm.Unit -> R.string.form_unit
-        DoseForm.Dose -> R.string.form_dose
+        DoseForm.Spray -> R.string.form_spray
+        DoseForm.Inhaler -> R.string.form_inhaler
+        DoseForm.Patch -> R.string.form_patch
+        DoseForm.Injection -> R.string.form_injection
+        DoseForm.Other -> R.string.form_other
     }
 
 @PluralsRes
-private fun formAmount(form: DoseForm): Int =
-    when (form) {
-        DoseForm.Capsule -> R.plurals.amount_capsule
-        DoseForm.Tablet -> R.plurals.amount_tablet
-        DoseForm.Softgel -> R.plurals.amount_softgel
-        DoseForm.Gummy -> R.plurals.amount_gummy
-        DoseForm.Gram -> R.plurals.amount_gram
-        DoseForm.Scoop -> R.plurals.amount_scoop
-        DoseForm.Spray -> R.plurals.amount_spray
-        DoseForm.Patch -> R.plurals.amount_patch
-        DoseForm.Drop -> R.plurals.amount_drop
-        DoseForm.Millilitre -> R.plurals.amount_ml
-        DoseForm.Puff -> R.plurals.amount_puff
-        DoseForm.Sachet -> R.plurals.amount_sachet
-        DoseForm.Unit -> R.plurals.amount_unit
-        DoseForm.Dose -> R.plurals.amount_dose
+private fun unitPlural(unit: DoseUnit): Int =
+    when (unit) {
+        DoseUnit.Capsule -> R.plurals.unit_capsule
+        DoseUnit.Dose -> R.plurals.unit_dose
+        DoseUnit.Drop -> R.plurals.unit_drop
+        DoseUnit.Gram -> R.plurals.unit_g
+        DoseUnit.Gummy -> R.plurals.unit_gummy
+        DoseUnit.InternationalUnit -> R.plurals.unit_iu
+        DoseUnit.Microgram -> R.plurals.unit_mcg
+        DoseUnit.Milligram -> R.plurals.unit_mg
+        DoseUnit.Millilitre -> R.plurals.unit_ml
+        DoseUnit.Patch -> R.plurals.unit_patch
+        DoseUnit.Puff -> R.plurals.unit_puff
+        DoseUnit.Sachet -> R.plurals.unit_sachet
+        DoseUnit.Scoop -> R.plurals.unit_scoop
+        DoseUnit.Softgel -> R.plurals.unit_softgel
+        DoseUnit.Spray -> R.plurals.unit_spray
+        DoseUnit.Tablet -> R.plurals.unit_tablet
+        DoseUnit.Unit -> R.plurals.unit_unit
     }
+
+/** "capsule" for one, "capsules" for any other [amount]. */
+fun unitText(
+    resources: Resources,
+    unit: DoseUnit,
+    amount: Double,
+): String = resources.getQuantityText(unitPlural(unit), if (amount == 1.0) 1 else 2).toString()
 
 /** An amount without needless decimals: "2", "0.5". */
 fun plainAmount(amount: Double): String =
@@ -71,16 +81,16 @@ fun plainAmount(amount: Double): String =
 /** "2 capsules". */
 fun amountText(
     resources: Resources,
-    form: DoseForm,
+    unit: DoseUnit,
     amount: Double,
-): String = resources.getQuantityString(formAmount(form), if (amount == 1.0) 1 else 2, plainAmount(amount))
+): String = resources.getString(R.string.amount_of, plainAmount(amount), unitText(resources, unit, amount))
 
 /** "2 capsules · 400 mg · With food": what to take, for the list and a reminder. */
 fun doseText(
     resources: Resources,
     dose: Dose,
 ): String =
-    listOf(amountText(resources, dose.medication.form, dose.time.amount), dose.medication.strength, dose.medication.note)
+    listOf(amountText(resources, dose.time.unit, dose.time.amount), dose.medication.strength, dose.medication.note)
         .filter { it.isNotBlank() }
         .joinToString(" · ")
 

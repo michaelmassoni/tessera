@@ -544,7 +544,7 @@ internal fun DaySheet(
             val time = listOfNotNull(doseTime(dose), whichOf(dose, doses)).joinToString()
             Column {
                 Text(
-                    time + " · " + amountText(resources, medication.form, dose.time.amount),
+                    time + " · " + amountText(resources, dose.time.unit, dose.time.amount),
                     style = MaterialTheme.typography.bodyLarge,
                 )
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

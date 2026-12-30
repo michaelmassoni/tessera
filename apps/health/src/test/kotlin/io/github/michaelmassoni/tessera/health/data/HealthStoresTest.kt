@@ -2,7 +2,9 @@ package io.github.michaelmassoni.tessera.health.data
 
 import android.app.Application
 import io.github.michaelmassoni.tessera.health.engine.Course
+import io.github.michaelmassoni.tessera.health.engine.DoseForm
 import io.github.michaelmassoni.tessera.health.engine.DoseTime
+import io.github.michaelmassoni.tessera.health.engine.DoseUnit
 import io.github.michaelmassoni.tessera.health.engine.HealthData
 import io.github.michaelmassoni.tessera.health.engine.Medication
 import io.github.michaelmassoni.tessera.health.engine.PlanFrom
@@ -62,10 +64,23 @@ class HealthStoresTest {
         file.writeText("{cut")
         assertTrue(MedicationStore(app).update { it })
         assertEquals("{cut", aside(file))
-        val newer = """{"version":2,"data":7}"""
+        val newer = """{"version":3,"data":7}"""
         file.writeText(newer)
         assertFalse(MedicationStore(app).update { it })
         assertEquals(newer, file.readText())
+    }
+
+    @Test fun `medications saved before amounts had units are upgraded`() {
+        val file = File(app.filesDir, "medications.json")
+        file.writeText(
+            """{"version":1,"data":{"medications":[{"id":"a","name":"Creatine","form":"Gram",""" +
+                """"plans":[{"from":1,"repeat":{"type":"daily"},""" +
+                """"times":[{"id":"t","minutes":1200,"amount":5.0,"anyTime":true}]}],"courses":[{"start":1}],"created":1}],"logs":[]}}""",
+        )
+        assertTrue(MedicationStore(app).update { it })
+        val creatine = MedicationStore(app).current().medications.single()
+        assertEquals(DoseForm.Powder, creatine.form)
+        assertEquals(DoseTime("t", 1200, 5.0, anyTime = true, unit = DoseUnit.Gram), creatine.plan.times.single())
     }
 
     @Test fun `unreadable workouts are set aside, not written over`() {

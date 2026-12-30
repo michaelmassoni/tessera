@@ -45,6 +45,7 @@ data class DoseTime(
     val amount: Double = 1.0,
     /** To take on the day, at no set time. */
     val anyTime: Boolean = false,
+    val unit: DoseUnit = DoseUnit.Capsule,
 ) {
     val time: LocalTime get() = LocalTime.of(minutes / 60, minutes % 60)
 }
@@ -71,9 +72,6 @@ data class Course(
     fun goingOn(day: Long): Boolean = end == null || end > day || (end == day && !stopped)
 }
 
-@Serializable
-enum class DoseForm { Capsule, Tablet, Softgel, Gummy, Gram, Scoop, Millilitre, Drop, Sachet, Spray, Puff, Patch, Unit, Dose }
-
 /** Which it is: the words for it differ, and only a medication can be Critical. */
 @Serializable
 enum class MedicationKind { Medication, Supplement }
@@ -93,7 +91,7 @@ data class Medication(
     val id: String,
     val name: String,
     val kind: MedicationKind = MedicationKind.Medication,
-    /** As on the packet: "500 mg". */
+    /** Of each capsule, tablet and so on: "500 mg". */
     val strength: String = "",
     val form: DoseForm = DoseForm.Capsule,
     /** "With food". */
@@ -172,6 +170,7 @@ data class DoseLog(
     val at: Long,
     val offset: Int,
     val amount: Double,
+    val unit: DoseUnit = DoseUnit.Capsule,
     /** The time it was due, in minutes after midnight. */
     val minutes: Int,
     val anyTime: Boolean = false,
@@ -277,11 +276,11 @@ data class MedicationData(
         val doses =
             planned.map { time ->
                 val log = answered[time.id]
-                Dose(medication, date, if (log == null) time else DoseTime(time.id, log.minutes, log.amount, log.anyTime), log)
+                Dose(medication, date, if (log == null) time else DoseTime(time.id, log.minutes, log.amount, log.anyTime, log.unit), log)
             }
         val others =
             (answered - planned.map { it.id }.toSet()).values.map {
-                Dose(medication, date, DoseTime(it.timeId, it.minutes, it.amount, it.anyTime), it)
+                Dose(medication, date, DoseTime(it.timeId, it.minutes, it.amount, it.anyTime, it.unit), it)
             }
         return (doses + others).sortedWith(compareBy({ it.time.anyTime }, { it.time.minutes }))
     }
@@ -339,6 +338,7 @@ data class MedicationData(
                     at = at.toInstant().toEpochMilli(),
                     offset = at.offset.totalSeconds,
                     amount = dose.time.amount,
+                    unit = dose.time.unit,
                     minutes = dose.time.minutes,
                     anyTime = dose.time.anyTime,
                 )

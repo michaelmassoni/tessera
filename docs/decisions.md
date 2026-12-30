@@ -25,6 +25,18 @@ CLAUDE.md said both "before every commit" and "once, before the PR". The maintai
 - **Run `scripts/check-changed.sh` once, before opening the PR.** CI runs the same script on every PR. This replaces
   "before a commit or PR" in "Check what a branch changes before a PR" below (2026-12-21).
 
+## 2026-12-30: Medication amounts have a unit, and the page asks less at once (Accepted)
+
+The maintainer found the New page still confusing: too many form chips, Strength and Amount hard to tell apart, Amount
+in the wrong place, and no milligrams for powder.
+
+- **Form and How often are dropdowns.** Material's exposed dropdown menu around `TesseraTextField`.
+- **Amount each time sits under the form, with a unit dropdown.** Powder is one form again; g, mg, mcg and scoops are
+  its units. This replaces "Forms people know, each saying what it counts" below.
+- **Strength is "of each capsule"**, and asked only when the amount counts capsules and the like.
+- **Each dose and answer keeps its unit**, so changing it later doesn't rewrite past days. The file is version 2;
+  Health 1.10 and older won't open it.
+
 ## 2026-12-30: Medication or supplement, more forms, and doses for any time (Accepted)
 
 The maintainer's feedback on Health 1.9: "New medication or supplement" wrapped as a title, the forms were odd (puff,

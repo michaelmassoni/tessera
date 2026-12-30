@@ -256,7 +256,7 @@
     <string name="day_due">To take</string>
     <string name="medication_name">Name</string>
     <string name="medication_name_needed">Give it a name</string>
-    <string name="medication_strength">Strength (optional)</string>
+    <string name="strength_of_each">Strength of each %1$s (optional)</string>
     <string name="medication_strength_example">Such as 500 mg</string>
     <string name="medication_note">Note (optional)</string>
     <string name="medication_note_example">Such as with food</string>
@@ -265,71 +265,84 @@
     <string name="form_tablet">Tablet</string>
     <string name="form_softgel">Softgel</string>
     <string name="form_gummy">Gummy</string>
-    <string name="form_gram">Powder (g)</string>
-    <string name="form_scoop">Powder (scoops)</string>
-    <string name="form_spray">Spray</string>
-    <string name="form_patch">Patch</string>
-    <string name="form_drop">Drops</string>
-    <string name="form_ml">Liquid (ml)</string>
-    <string name="form_puff">Inhaler</string>
+    <string name="form_powder">Powder</string>
+    <string name="form_liquid">Liquid</string>
+    <string name="form_drops">Drops</string>
     <string name="form_sachet">Sachet</string>
-    <string name="form_unit">Injection (units)</string>
-    <string name="form_dose">Other</string>
-    <plurals name="amount_capsule">
-        <item quantity="one">%1$s capsule</item>
-        <item quantity="other">%1$s capsules</item>
+    <string name="form_spray">Spray</string>
+    <string name="form_inhaler">Inhaler</string>
+    <string name="form_patch">Patch</string>
+    <string name="form_injection">Injection</string>
+    <string name="form_other">Other</string>
+    <!-- An amount and its unit: "2 capsules", "5 g" -->
+    <string name="amount_of">%1$s %2$s</string>
+    <plurals name="unit_capsule">
+        <item quantity="one">capsule</item>
+        <item quantity="other">capsules</item>
     </plurals>
-    <plurals name="amount_tablet">
-        <item quantity="one">%1$s tablet</item>
-        <item quantity="other">%1$s tablets</item>
+    <plurals name="unit_tablet">
+        <item quantity="one">tablet</item>
+        <item quantity="other">tablets</item>
     </plurals>
-    <plurals name="amount_softgel">
-        <item quantity="one">%1$s softgel</item>
-        <item quantity="other">%1$s softgels</item>
+    <plurals name="unit_softgel">
+        <item quantity="one">softgel</item>
+        <item quantity="other">softgels</item>
     </plurals>
-    <plurals name="amount_gummy">
-        <item quantity="one">%1$s gummy</item>
-        <item quantity="other">%1$s gummies</item>
+    <plurals name="unit_gummy">
+        <item quantity="one">gummy</item>
+        <item quantity="other">gummies</item>
     </plurals>
-    <plurals name="amount_scoop">
-        <item quantity="one">%1$s scoop</item>
-        <item quantity="other">%1$s scoops</item>
+    <plurals name="unit_g">
+        <item quantity="one">g</item>
+        <item quantity="other">g</item>
     </plurals>
-    <plurals name="amount_spray">
-        <item quantity="one">%1$s spray</item>
-        <item quantity="other">%1$s sprays</item>
+    <plurals name="unit_mg">
+        <item quantity="one">mg</item>
+        <item quantity="other">mg</item>
     </plurals>
-    <plurals name="amount_patch">
-        <item quantity="one">%1$s patch</item>
-        <item quantity="other">%1$s patches</item>
+    <plurals name="unit_mcg">
+        <item quantity="one">mcg</item>
+        <item quantity="other">mcg</item>
     </plurals>
-    <plurals name="amount_gram">
-        <item quantity="one">%1$s g</item>
-        <item quantity="other">%1$s g</item>
+    <plurals name="unit_iu">
+        <item quantity="one">IU</item>
+        <item quantity="other">IU</item>
     </plurals>
-    <plurals name="amount_drop">
-        <item quantity="one">%1$s drop</item>
-        <item quantity="other">%1$s drops</item>
+    <plurals name="unit_scoop">
+        <item quantity="one">scoop</item>
+        <item quantity="other">scoops</item>
     </plurals>
-    <plurals name="amount_ml">
-        <item quantity="one">%1$s ml</item>
-        <item quantity="other">%1$s ml</item>
+    <plurals name="unit_ml">
+        <item quantity="one">ml</item>
+        <item quantity="other">ml</item>
     </plurals>
-    <plurals name="amount_puff">
-        <item quantity="one">%1$s puff</item>
-        <item quantity="other">%1$s puffs</item>
+    <plurals name="unit_drop">
+        <item quantity="one">drop</item>
+        <item quantity="other">drops</item>
     </plurals>
-    <plurals name="amount_sachet">
-        <item quantity="one">%1$s sachet</item>
-        <item quantity="other">%1$s sachets</item>
+    <plurals name="unit_sachet">
+        <item quantity="one">sachet</item>
+        <item quantity="other">sachets</item>
     </plurals>
-    <plurals name="amount_unit">
-        <item quantity="one">%1$s unit</item>
-        <item quantity="other">%1$s units</item>
+    <plurals name="unit_spray">
+        <item quantity="one">spray</item>
+        <item quantity="other">sprays</item>
     </plurals>
-    <plurals name="amount_dose">
-        <item quantity="one">%1$s dose</item>
-        <item quantity="other">%1$s doses</item>
+    <plurals name="unit_puff">
+        <item quantity="one">puff</item>
+        <item quantity="other">puffs</item>
+    </plurals>
+    <plurals name="unit_patch">
+        <item quantity="one">patch</item>
+        <item quantity="other">patches</item>
+    </plurals>
+    <plurals name="unit_unit">
+        <item quantity="one">unit</item>
+        <item quantity="other">units</item>
+    </plurals>
+    <plurals name="unit_dose">
+        <item quantity="one">dose</item>
+        <item quantity="other">doses</item>
     </plurals>
     <string name="repeat_every_days">Every few days</string>
     <string name="days_between">Days from one to the next</string>
@@ -337,7 +350,7 @@
         <item quantity="one">Every day</item>
         <item quantity="other">Every %1$d days</item>
     </plurals>
-    <string name="dose_times">Times and amounts</string>
+    <string name="dose_times">When</string>
     <string name="set_times">At set times</string>
     <string name="any_time">Any time</string>
     <!-- One of several doses of the same medication: "1 of 2" -->
@@ -349,6 +362,9 @@
     <string name="add_time">Add a time</string>
     <string name="change_time_named">%1$s, change time</string>
     <string name="amount">Amount</string>
+    <string name="amount_each_time">Amount each time</string>
+    <string name="amount_unit">Unit</string>
+    <string name="amounts_differ">Different amounts at different times</string>
     <string name="amount_invalid">Enter an amount above 0</string>
     <string name="remove_time">Remove %1$s</string>
     <string name="dates">Dates</string>
