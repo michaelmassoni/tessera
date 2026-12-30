@@ -4,6 +4,20 @@ Newest first. Each entry records the date, the decision, the reason and its stat
 entries wait for the maintainer's sign-off. Agreed changes to the founding decisions are recorded
 here.
 
+## 2026-12-30: How Claude works with the maintainer (Accepted)
+
+CLAUDE.md didn't say what needs asking, and two of its rules disagreed: read all of this log, but don't read whole
+large files. The maintainer chose:
+
+- **Up to an open PR without asking.** One question then covers merging and releasing. This doesn't change when a
+  release is tagged ("Visible changes release at once", 2026-12-21).
+- **Approval before building** for a new feature's or app's design, and for text that is part of an app's content.
+- **Search this log** for what's being changed instead of reading all of it. It could miss a related entry filed
+  under another topic.
+- **Small unrelated fixes** get their own PR unasked. Larger ones are reported and left alone.
+- **The emulator** is for changes that can be seen or used; tests cover the rest.
+- **Several tasks in one session** are fine when the maintainer asks for them.
+
 ## 2026-12-30: Local checks run once per PR, not before every commit (Accepted)
 
 CLAUDE.md said both "before every commit" and "once, before the PR". The maintainer chose once per PR.
