@@ -37,8 +37,10 @@
     <!-- The phone's step counter, asked when Count steps on this phone is turned on. -->
     <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
     <!-- Habit and medication reminders and the live workout notification, asked when the first reminder is set or the
-         first workout starts. Inexact alarms: no exact-alarm permission. -->
+         first workout starts. Habits and Normal medication reminders use inexact alarms. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Critical medication reminders, on time: asked once a medication is Critical (docs/health.md, Medications). -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <!-- A walk or other timed activity as a Live Update (Android 16 QPR1 and later). -->
     <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
     <!-- The rest timer's short foreground service, only during a rest (docs/health.md). -->
@@ -179,6 +181,7 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
                 <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
             </intent-filter>
         </receiver>
 

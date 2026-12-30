@@ -314,8 +314,29 @@
     <string name="no_last_day">No last day</string>
     <string name="clear_last_day">Remove the last day</string>
     <string name="last_day_order">The last day can\'t be before the first</string>
-    <string name="remind_doses">Remind me at each time</string>
+    <string name="remind_off">Off</string>
+    <string name="remind_normal">Remind me at each time</string>
     <string name="remind_doses_text">Can come up to an hour late, as Android saves battery</string>
+    <string name="remind_critical">Critical</string>
+    <plurals name="remind_critical_text">
+        <item quantity="one">On time, even in silent mode, and again every minute for two hours until you answer. Nothing can remind you while the phone is off, or after a restart until you unlock it.</item>
+        <item quantity="other">On time, even in silent mode, and again every %1$d minutes for two hours until you answer. Nothing can remind you while the phone is off, or after a restart until you unlock it.</item>
+    </plurals>
+    <string name="critical_off_title">Critical reminders are off</string>
+    <string name="critical_off_text">Turn on notifications for Health to be reminded of your doses.</string>
+    <string name="critical_silenced_title">Critical reminders make no sound</string>
+    <string name="critical_silenced_text">Their notifications are off or silent. Set them to alert you, so you don\'t miss a dose.</string>
+    <string name="critical_late_title">Critical reminders can come late</string>
+    <string name="critical_late_text">Allow Health to set alarms, so they come on time. Otherwise they can be up to an hour late.</string>
+    <string name="open_settings">Open settings</string>
+    <string name="dose_snooze">Snooze</string>
+    <string name="settings_critical_repeat">Repeat Critical reminders</string>
+    <plurals name="every_minutes">
+        <item quantity="one">Every minute</item>
+        <item quantity="other">Every %1$d minutes</item>
+    </plurals>
+    <string name="channel_critical">Critical medication reminders</string>
+    <string name="channel_critical_description">Repeat until you answer, and sound in silent mode</string>
     <string name="fill_title">Mark earlier days as taken?</string>
     <plurals name="fill_text">
         <item quantity="one">There is %1$d dose between the first day and now. You can also fill in days one by one from its calendar.</item>

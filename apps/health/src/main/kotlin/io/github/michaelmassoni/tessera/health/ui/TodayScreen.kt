@@ -74,6 +74,7 @@ internal fun TodayScreen(
     onHabits: () -> Unit,
     onMedications: () -> Unit,
     onMedication: (String) -> Unit,
+    onFixCritical: () -> Unit,
     onAnswer: (List<DoseKey>, DoseStatus?) -> Unit,
     editing: Boolean,
     onEditing: (Boolean) -> Unit,
@@ -180,6 +181,9 @@ internal fun TodayScreen(
                                 Text(stringResource(R.string.start), Modifier.padding(start = ButtonDefaults.IconSpacing))
                             }
                         }
+                    }
+                    state.critical?.let { problem ->
+                        item(span = full) { CriticalCard(problem, onFixCritical) }
                     }
                     if (state.medications.medications.isNotEmpty()) {
                         item(span = full) {

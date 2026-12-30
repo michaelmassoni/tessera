@@ -251,13 +251,13 @@ class MedicationsTest {
     private fun next(
         data: MedicationData,
         now: LocalDateTime,
-    ) = MedicationReminderPlan.next(data, ms(now), zone)
+    ) = MedicationReminderPlan(data, zone).next(ms(now))
 
     private fun due(
         data: MedicationData,
         checked: LocalDateTime,
         now: LocalDateTime,
-    ) = MedicationReminderPlan.due(data, ms(checked), ms(now), zone)
+    ) = MedicationReminderPlan(data, zone).due(ms(checked), ms(now))
 
     @Test fun `the next reminder is the next unanswered dose`() {
         val data = MedicationData(listOf(medication(times = listOf(morning, evening))))
@@ -293,7 +293,80 @@ class MedicationsTest {
         val before = LocalDate.of(2026, 10, 3).atTime(8, 0)
         assertEquals(23 * 3_600_000L, next(data, before)!! - ms(before))
         val perth = ZoneId.of("Australia/Perth")
-        val at = MedicationReminderPlan.next(data, ms(today.atTime(9, 0)), perth)
+        val at = MedicationReminderPlan(data, perth).next(ms(today.atTime(9, 0)))
         assertEquals(today.atTime(8, 0), MedicationReminderPlan.localTime(at!!, perth))
+    }
+
+    // Critical
+
+    private fun critical(vararg times: DoseTime = arrayOf(morning)) =
+        MedicationData(listOf(medication(times = times.toList()).copy(reminder = ReminderLevel.Critical)))
+
+    /** Every alert from [from] until [to], as the alarms would come. */
+    private fun alerts(
+        data: MedicationData,
+        from: LocalDateTime,
+        to: LocalDateTime,
+        snoozed: Map<DoseKey, Long> = emptyMap(),
+    ): List<LocalDateTime> {
+        val plan = MedicationReminderPlan(data, zone, snoozed)
+        return generateSequence(plan.next(ms(from))) {
+            plan.next(it)
+        }.takeWhile { it <= ms(to) }.map { MedicationReminderPlan.localTime(it, zone) }.toList()
+    }
+
+    @Test fun `a critical dose repeats for two hours, until it is answered`() {
+        val data = critical()
+        val all = alerts(data, today.atTime(7, 0), today.atTime(23, 0))
+        assertEquals((0L..12).map { today.atTime(8, 0).plusMinutes(it * 10) }, all)
+        assertEquals(5, alerts(data.copy(repeatMinutes = 30), today.atTime(7, 0), today.atTime(23, 0)).size)
+        assertEquals(emptyList<LocalDateTime>(), alerts(data.take(key(today)), today.atTime(8, 5), today.atTime(23, 0)))
+        assertEquals(
+            emptyList<LocalDateTime>(),
+            alerts(data.take(key(today), status = DoseStatus.Skipped), today.atTime(8, 5), today.atTime(23, 0)),
+        )
+    }
+
+    @Test fun `a snooze is silent until it ends, then repeats start over`() {
+        val until = today.atTime(8, 13)
+        val snoozed = mapOf(key(today) to ms(until))
+        val all = alerts(critical(), today.atTime(8, 3), today.atTime(23, 0), snoozed)
+        assertEquals(listOf(until, until.plusMinutes(10)), all.take(2))
+        assertEquals(today.atTime(9, 53), all.last())
+        // Snoozed at the very end of the two hours, it still comes back once.
+        val late = mapOf(key(today) to ms(today.atTime(10, 5)))
+        assertEquals(listOf(today.atTime(10, 5)), alerts(critical(), today.atTime(9, 55), today.atTime(23, 0), late))
+        val plan = MedicationReminderPlan(critical(), zone, snoozed)
+        assertEquals(emptyList<DoseGroup>(), plan.due(ms(today.atTime(8, 3)), ms(today.atTime(8, 12))))
+        assertEquals(1, plan.due(ms(today.atTime(8, 12)), ms(until)).size)
+    }
+
+    @Test fun `repeats carry on past midnight, and do not hide the next day's first dose`() {
+        val data = critical(DoseTime("first", 5), DoseTime("late", 23 * 60 + 30))
+        val all = alerts(data, today.atTime(23, 45), today.plusDays(1).atTime(0, 20))
+        assertEquals(listOf("23:50", "00:00", "00:05", "00:10", "00:15", "00:20"), all.map { it.toLocalTime().toString() })
+    }
+
+    @Test fun `critical and normal doses at one time are separate, and missed repeats are one reminder`() {
+        val data = critical().save(medication("iron"))
+        val groups = due(data, today.atTime(7, 0), today.atTime(9, 45))
+        assertEquals(
+            setOf("mag" to true, "iron" to false),
+            groups
+                .map {
+                    it.doses
+                        .single()
+                        .medication.id to it.critical
+                }.toSet(),
+        )
+        assertEquals(2, groups.map { it.id }.toSet().size)
+        assertEquals(listOf(true), due(data, today.atTime(9, 45), today.atTime(9, 50)).map { it.critical })
+        assertEquals(ms(today.atTime(8, 0)), MedicationReminderPlan(data, zone).next(ms(today.atTime(7, 0)), criticalOnly = true))
+        assertNull(MedicationReminderPlan(data.delete("mag"), zone).next(ms(today.atTime(7, 0)), criticalOnly = true))
+    }
+
+    @Test fun `a critical dose from before it was added does not nag`() {
+        val med = medication(created = today, createdMinutes = 9 * 60).copy(reminder = ReminderLevel.Critical)
+        assertEquals(ms(today.plusDays(1).atTime(8, 0)), next(MedicationData(listOf(med)), today.atTime(9, 0)))
     }
 }

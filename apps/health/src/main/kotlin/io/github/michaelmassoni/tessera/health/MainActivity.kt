@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.location.LocationManager
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.SnackbarHostState
@@ -53,7 +54,9 @@ import io.github.michaelmassoni.tessera.health.engine.strength.Routine
 import io.github.michaelmassoni.tessera.health.engine.strength.Session
 import io.github.michaelmassoni.tessera.health.engine.strength.StrengthData
 import io.github.michaelmassoni.tessera.health.engine.tracksRoute
+import io.github.michaelmassoni.tessera.health.reminders.CriticalProblem
 import io.github.michaelmassoni.tessera.health.reminders.HabitReminders
+import io.github.michaelmassoni.tessera.health.reminders.MedicationReminders
 import io.github.michaelmassoni.tessera.health.reminders.WeeklySummary
 import io.github.michaelmassoni.tessera.health.ui.ConnectState
 import io.github.michaelmassoni.tessera.health.ui.Finished
@@ -70,6 +73,7 @@ import io.github.michaelmassoni.tessera.health.workout.TrackService
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.Instant
@@ -88,6 +92,7 @@ class MainActivity : ComponentActivity() {
     private var today by mutableStateOf(LocalDate.now())
     private var openHabit by mutableStateOf<String?>(null)
     private var openMedications by mutableStateOf(false)
+    private var critical by mutableStateOf<CriticalProblem?>(null)
     private var time by mutableStateOf(LocalTime.now())
 
     /** A week's summary to open (from Monday's notification), as its Monday's epoch day. */
@@ -135,6 +140,7 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch(Dispatchers.IO) { healthStore.load() }
         lifecycleScope.launch(Dispatchers.IO) { strengthStore.load() }
         lifecycleScope.launch(Dispatchers.IO) { medicationStore.load() }
+        lifecycleScope.launch { medicationStore.data.filterNotNull().collect { checkCritical() } }
         if (savedInstanceState == null) handle(intent)
         // Monday's summary: set on every start, so a new install or an update has its alarm.
         lifecycleScope.launch(Dispatchers.IO) { WeeklySummary.schedule(this@MainActivity) }
@@ -190,6 +196,7 @@ class MainActivity : ComponentActivity() {
                             finishing = finishing,
                             medications = medications ?: MedicationData(),
                             time = time,
+                            critical = critical,
                         ),
                     actions = actions,
                     strength = strength,
@@ -215,6 +222,7 @@ class MainActivity : ComponentActivity() {
         time = LocalTime.now()
         refresh()
         checkRouteAccess()
+        checkCritical()
         // After the system ended the process mid-walk: carry on recording (it can only start from the foreground).
         TrackService.startIfTracking(this)
         lifecycleScope.launch(Dispatchers.IO) { healthStore.current().workout?.let { RouteRecorder.load(this@MainActivity, it.start) } }
@@ -416,6 +424,26 @@ class MainActivity : ComponentActivity() {
 
         override fun deleteMedication(id: String) = changeMedications { it.delete(id) }
 
+        override fun fixCritical() {
+            val intent =
+                when (critical ?: return) {
+                    CriticalProblem.Notifications -> {
+                        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    }
+
+                    CriticalProblem.Silenced -> {
+                        Intent(
+                            Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS,
+                        ).putExtra(Settings.EXTRA_CHANNEL_ID, MedicationReminders.CRITICAL_CHANNEL)
+                    }
+
+                    CriticalProblem.Late -> {
+                        Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, "package:$packageName".toUri())
+                    }
+                }
+            val _ = runCatching { startActivity(intent.putExtra(Settings.EXTRA_APP_PACKAGE, packageName)) }
+        }
+
         override fun answerDoses(
             keys: List<DoseKey>,
             status: DoseStatus?,
@@ -610,6 +638,11 @@ class MainActivity : ComponentActivity() {
                 !getSystemService(LocationManager::class.java).isProviderEnabled(LocationManager.GPS_PROVIDER) -> RouteAccess.LocationOff
                 else -> RouteAccess.Recording
             }
+    }
+
+    /** Looks again at what Critical reminders need: a medication or a setting may have changed. */
+    private fun checkCritical() {
+        lifecycleScope.launch { critical = withContext(Dispatchers.IO) { MedicationReminders.problem(this@MainActivity) } }
     }
 
     /** Asks for notifications, for the live notification and the rest timer, if not granted yet. */
