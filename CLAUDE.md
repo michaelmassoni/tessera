@@ -1,8 +1,9 @@
 # Tessera: conventions for contributors and AI sessions
 
 Tessera is a suite of free (GPL-3.0) Android apps that replace Google's default apps and should
-be indistinguishable from first-party apps on current Android. Read this file and
-`docs/decisions.md` before changing anything. Decisions here are settled. To change one, raise it
+be indistinguishable from first-party apps on current Android. Before changing anything, read this
+file, search `docs/decisions.md` for what you're changing (the app, the component, the behaviour)
+and read the entries you find in full. Decisions in both files are settled. To change one, raise it
 with the maintainer first, then record the agreed change in `docs/decisions.md` with the date and
 the reason.
 
@@ -144,8 +145,15 @@ docs/decisions.md dated decision log
 
 ## Workflow
 
+- **What needs the maintainer's yes** (docs/decisions.md, 2026-12-30). When they ask for a change, commit,
+  push and open the PR without asking. Then ask once, for merging and (if the change is visible)
+  releasing together. Ask before building, too, for:
+  - a new feature or app: outline its screens and behaviour in a few lines first;
+  - text that is part of an app's content, such as Journal's questions: show the wording first.
+    Ordinary labels and error messages don't need it.
 - One branch and one PR per change, with small, focused commits. A fix unrelated to the change
-  (another app's flaky test, say) gets its own PR, so it shows up in history and changelogs.
+  (another app's flaky test, say) gets its own PR, so it shows up in history and changelogs. Open one
+  unasked for a small, clear fix; tell the maintainer about anything larger and leave it.
 - Several sessions share the main checkout: work in a worktree
   (`git worktree add ../tessera-<branch> -b <branch> origin/main`) and remove it once the PR is
   merged (`git worktree remove --force ../tessera-<branch>`: it holds the whisper.cpp submodule).
@@ -158,15 +166,17 @@ docs/decisions.md dated decision log
   writing app code.
 - Fossify is a checklist of behaviour users expect. Use it for ideas only: never copy its code
   or resources.
-- Run on an emulator where you can, and state plainly what wasn't verified on a device.
+- Try a change you can see or use on the emulator before its PR; unit and screenshot tests are enough
+  for the rest. State plainly what wasn't verified on a device.
 - Never add `Co-Authored-By` trailers for Claude to commits.
 
 ## Working efficiently
 
 Cost is (number of calls) × (conversation size). Keep both small.
 
-- **One task per session.** A feature, a release round or a bug fix, then stop. The next session
-  starts from this file, docs/roadmap.md, the app's spec and memory; don't carry finished work along.
+- **One task at a time.** Finish a feature, a release round or a bug fix, then stop: don't start more
+  work yourself. If the maintainer asks for something else in the same session, just do it. A new
+  session starts from this file, docs/roadmap.md, the app's spec and memory.
 - **Batch.** Put independent commands in one call (chain with `&&`); don't spend a call on a single
   tap, `ls` or `grep` that could ride along with the next step.
 - **Releases:** `scripts/release.sh bump <app> "<what's new>" [minor]` in the PR (rebase on main
