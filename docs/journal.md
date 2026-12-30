@@ -1,6 +1,6 @@
 # Journal: spec
 
-Package `io.github.michaelmassoni.tessera.journal`. Status: v0.2.
+Package `io.github.michaelmassoni.tessera.journal`. Status: v0.3.
 
 ## Goals
 
@@ -17,16 +17,22 @@ One page for each date, never two. Opening today again later goes back to the sa
 
 - **Text:** plain, as long as wanted. It saves itself while typing and when leaving. Undo and redo in the top
   bar, for as long as the page is open.
-- **Mood:** optional, five faces from Awful to Great. Tapping the chosen one again clears it.
 - **Photos:** from the system photo picker (no permission), up to 10 at a time. Each is a copy, at most 2048 px
   on its longer side, so deleting the original doesn't take it out of the journal. Shown in a row above the
   text; tapping one opens it full screen, where swiping moves between the day's photos.
 - **Question:** a page without text offers a question to start from ("What made you smile today?"), from a list
   in the app. **Another question** shows the next; **Answer** puts it at the top of the page and opens the
-  keyboard. Each date starts on its own question. Can be turned off.
+  keyboard. Each date starts on its own question. From 25 to 31 December
+  they're about the year instead. The first and last day of each month, Valentine's Day, 29 February, Easter Sunday
+  (Western), Halloween, Christmas Eve and Day, and New Year's Eve and Day start on one of their own. Holidays whose
+  date depends on the country are left out, and so are the seasons. Can be turned off.
 - **Past days** can be written and changed; days to come can't.
 - **Date:** the title, shortened when Undo and Redo or large text leave less room; TalkBack reads it in full.
-- **Menu:** Share (the text), Delete (with Undo). A page with no text, mood or photos isn't kept.
+- **Menu:** Share (the text), Delete (with Undo). A page with no text or photos isn't kept.
+
+There's no mood tracking: it was removed in 0.3.0 (docs/decisions.md, 2026-12-30). A day from before then with only
+a mood keeps it as its text ("Mood: Good"), so it isn't lost and still counts for the streak. Beside text or photos
+the mood isn't shown, and goes when the page is next saved.
 
 A day is the date on the phone's clock, and keeps its date when the time zone changes.
 
@@ -35,28 +41,26 @@ A day is the date on the phone's clock, and keeps its date when the time zone ch
 For someone who finds it hard to write regularly (reviews/2026-12-24-journal-competitors.md). On top of the
 timeline, hidden while searching:
 
-- **The streak:** how many days have a page, in a run up to today. Anything on the page counts, a mood alone too.
+- **The streak:** how many days have a page, in a run up to today. Anything on the page counts, a photo alone too.
   Today isn't missed until it's over. **One missed day in any seven doesn't end it**, and isn't counted; a second
   one leaves the days written since the first. Two in a row end it.
 - **Only dates matter:** a missed day filled in later repairs the streak, and never makes it shorter.
-- **The last seven days**, each with its mood's face or a tick; tapping one opens its page.
-- **How was today?** The five faces, until today has a page: one tap is a page. After it, **Add a few words**.
+- **The last seven days**, with a tick on those written; tapping one opens its page. When today has only photos, **Add a few words**.
 - **Reward:** when the streak grows, the number goes up with a spring and a vibration, once the timeline is back in
   sight, never while writing. The badge changes shape for the day at 3, 7, 14, 30 and 50 days, every hundred and
   every 365. "Your longest yet" when it is.
 - **No telling-off:** nothing says a streak was lost. After a break it offers a new start, and the longest so far.
-- **Off:** Settings > Writing > Streak. The faces stay until today has a page.
+- **Off:** Settings > Writing > Streak.
 
 ## Screens
 
 - **Timeline (home):** `TesseraSearchTopBar` with Calendar and Settings inside it, then the pages, newest first,
-  under a heading for each month. A page shows its day, up to 4 lines, its mood and its first photo. One
-  with only a mood shows it larger, beside the day. **Write** (the button) opens today.
+  under a heading for each month. A page shows its day, up to 4 lines and its first photo.
+  **Write** (the button) opens today.
 - **On this day:** above the timeline, the pages from this date in earlier years, each headed "1 year ago".
   A page of 29 February also shows on 28 February in years without one.
 - **Search:** every word typed must be in the page's text, ignoring case and accents, as you type.
-- **Calendar:** a month at a time, by swiping, with the arrows, or with **Go to date**. Written days are filled,
-  coloured by mood (three colours: bad, okay, good), with the mood's face, so colour is never the only sign.
+- **Calendar:** a month at a time, by swiping, with the arrows, or with **Go to date**. Written days are filled.
   Tapping a day opens its page. Weeks start on the locale's first day.
 - **Lock:** as in Authenticator.
 
@@ -88,7 +92,7 @@ timeline, hidden while searching:
 - **Automatic backups without a password leave Journal out**, like Authenticator, and say so. With a password it's
   in. (An app from before this, running the automatic backups, doesn't know Journal and would include it: all
   the apps have to be updated with Journal's first release.)
-- **Export:** a zip with a Markdown file for each page (`2026-12-22.md`, the mood in front matter) and a `photos`
+- **Export:** a zip with a Markdown file for each page (`2026-12-22.md`, the date in front matter) and a `photos`
   folder, readable without Tessera. It warns that it isn't encrypted, and asks to unlock if the lock is on.
 - **Import** reads the same zip. A date that already has a page is left as it is, and the message says how many.
 
@@ -97,9 +101,7 @@ timeline, hidden while searching:
 Settings > Notifications: **Daily reminder**, off at first, with a time (default 20:00). It asks for
 `POST_NOTIFICATIONS` when it's turned on. The notification shows the day's question (or "Write in your journal"
 when questions are off) and opens today. With a streak of two days or more the title is "Keep your 12-day streak going".
-Its buttons, Good, Okay and Bad, set the mood of the day it was about without opening the app (Android asks to unlock
-the phone first), and never replace one already chosen; it then shows the streak for 20 seconds. That holds with
-the app's lock on too: it adds to the journal but shows nothing from it. It isn't shown when today already has a page. The alarm is inexact, so
+It isn't shown when today already has a page. The alarm is inexact, so
 it needs no alarm permission and may come a few minutes late; one missed while the phone was off isn't shown.
 
 The timeline offers the reminder once there's a page, until it's answered or set in Settings.
@@ -113,14 +115,14 @@ The timeline offers the reminder once there's a page, until it's answered or set
 - **One damaged page** is set aside by `DataFile`; the others are unaffected, and no photos are tidied away.
 - **A restore** is built beside the old journal and swapped in whole.
 - Photos no page uses are deleted when the app starts, so Undo works until then.
-- Pure and unit tested: `Entry`, `Timeline` (months, on this day, search), `Streak`, `MonthGrid`, `Questions`, `Reminder`,
+- Pure and unit tested: `Entry`, `Timeline` (months, on this day, search), `Streak`, `MonthGrid`, `Questions`, `Occasion`, `Reminder`,
   `Sealer`, `JournalStore`, `MarkdownZip`.
 
 ## Accessibility
 
-- A page in the timeline reads as its full date, text, mood and photos; a calendar day as its full date, whether
-  it's written and its mood.
-- The faces are a group of radio buttons named by mood. Each photo's Remove button names the photo's number.
+- A page in the timeline reads as its full date, text and photos; a calendar day as its full date and whether
+  it's written.
+- Each photo's Remove button names the photo's number.
 - 48 dp targets; layouts reflow at 200% font size.
 
 ## Permissions

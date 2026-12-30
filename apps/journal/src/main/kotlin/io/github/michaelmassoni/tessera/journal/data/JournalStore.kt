@@ -3,7 +3,7 @@ package io.github.michaelmassoni.tessera.journal.data
 import io.github.michaelmassoni.tessera.core.settings.DataFile
 import io.github.michaelmassoni.tessera.core.settings.NewerDataException
 import io.github.michaelmassoni.tessera.journal.engine.Entry
-import io.github.michaelmassoni.tessera.journal.engine.Mood
+import io.github.michaelmassoni.tessera.journal.engine.OldMood
 import io.github.michaelmassoni.tessera.journal.engine.Photos
 import io.github.michaelmassoni.tessera.journal.engine.Sealer
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -281,7 +281,7 @@ class JournalStore(
         }
 
     private fun encode(entry: Entry): String =
-        json.encodeToString(Page(VERSION, entry.text, entry.mood?.value, entry.photos, entry.created, entry.modified))
+        json.encodeToString(Page(VERSION, entry.text, photos = entry.photos, created = entry.created, modified = entry.modified))
 
     private fun parse(
         date: LocalDate,
@@ -289,13 +289,14 @@ class JournalStore(
     ): Entry {
         val page = json.decodeFromString<Page>(text)
         if (page.version > VERSION) throw NewerDataException(date.toString())
-        return Entry(date, page.text, Mood.of(page.mood), page.photos, page.created, page.modified)
+        return OldMood.keep(Entry(date, page.text, page.photos, page.created, page.modified), page.mood)
     }
 
     @Serializable
     private data class Page(
         val version: Int,
         val text: String,
+        /** Only read, from pages before 0.3.0 ([OldMood]). */
         val mood: Int? = null,
         val photos: List<String> = emptyList(),
         val created: Long = 0,

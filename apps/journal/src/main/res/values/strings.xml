@@ -20,7 +20,6 @@
     <string name="empty_title">Your journal is empty</string>
     <string name="empty_text">Write a few lines about today. Only this phone can read them.</string>
     <!-- Today and the streak, on top of the timeline -->
-    <string name="check_in">How was today?</string>
     <string name="add_words">Add a few words</string>
     <plurals name="streak_days">
         <item quantity="one">%d-day streak</item>
@@ -35,9 +34,9 @@
         <item quantity="other">You\'ve made it to %d days. Well done!</item>
     </plurals>
     <string name="streak_none">Start a new streak</string>
-    <string name="streak_start">A line or a mood is enough</string>
+    <string name="streak_start">A line or a photo is enough</string>
     <string name="streak_first">A good start. See you tomorrow.</string>
-    <string name="streak_open">A line or a mood keeps it going</string>
+    <string name="streak_open">A line or a photo keeps it going</string>
     <string name="streak_at_risk">You missed a day, and that\'s fine. Write today to keep it going.</string>
     <string name="streak_record">Your longest yet</string>
     <string name="day_written">%1$s, written</string>
@@ -74,13 +73,6 @@
     <string name="share">Share</string>
     <string name="delete">Delete</string>
     <string name="page_hint">Write about the day</string>
-    <string name="mood">Mood</string>
-    <string name="mood_is">Mood: %1$s</string>
-    <string name="mood_awful">Awful</string>
-    <string name="mood_bad">Bad</string>
-    <string name="mood_okay">Okay</string>
-    <string name="mood_good">Good</string>
-    <string name="mood_great">Great</string>
     <string name="another_question">Another question</string>
     <string name="answer">Answer</string>
     <string name="open_photo">Open photo %1$d</string>
@@ -90,7 +82,7 @@
     <string name="save_failed">Couldn\'t save your page</string>
     <string name="photos_failed">Couldn\'t add some of the photos</string>
 
-    <!-- The questions a page can start from. Keep the number of them from being a multiple of 7. -->
+    <!-- The questions a page can start from. Keep the number in each list from being a multiple of 7. -->
     <string-array name="questions">
         <item>What made you smile today?</item>
         <item>What do you want to remember about today?</item>
@@ -122,6 +114,63 @@
         <item>What do you wish you\'d had more time for?</item>
         <item>What did the weather make you do, or not do?</item>
         <item>What would you like to let go of?</item>
+        <item>What do you hide from other people, and what would change if you stopped?</item>
+        <item>What have you been avoiding?</item>
+        <item>What part of you feels outdated and ready to let go?</item>
+        <item>If this were a movie, what would the audience be shouting at you to do?</item>
+    </string-array>
+
+    <!-- Instead of those, from 25 to 31 December. -->
+    <string-array name="questions_year_end">
+        <item>What were your biggest wins this year?</item>
+        <item>What are you proud of from this year?</item>
+        <item>What was the hardest part of this year?</item>
+        <item>Which habits and routines helped you grow this year?</item>
+        <item>What made you happy this year?</item>
+        <item>Which habits and routines didn\'t help you this year?</item>
+        <item>What drained you this year?</item>
+        <item>What will you leave behind this year?</item>
+    </string-array>
+
+    <!-- First on the 1st of each month, January (New Year's Day) to December. -->
+    <string-array name="questions_month_start">
+        <item>What do you hope this year brings?</item>
+        <item>What would you like to give more time to this February?</item>
+        <item>What do you want to start fresh this March?</item>
+        <item>What would you like to be surprised by this April?</item>
+        <item>What do you want to see grow this May?</item>
+        <item>What do you want to do before the year is half over?</item>
+        <item>What do you want from the second half of the year?</item>
+        <item>What would you like to slow down for this August?</item>
+        <item>What would you like to learn this September?</item>
+        <item>What do you want to change before the year ends?</item>
+        <item>Who would you like to thank this November?</item>
+        <item>What do you want to make time for this December?</item>
+    </string-array>
+
+    <!-- First on the last day of each month, January to December (October's is Halloween, December's New Year's Eve). -->
+    <string-array name="questions_month_end">
+        <item>How has the new year started for you?</item>
+        <item>What did you do for someone you love this month?</item>
+        <item>How have the first three months of the year gone?</item>
+        <item>What made you laugh this month?</item>
+        <item>What grew or changed for you this month?</item>
+        <item>You\'re halfway through the year. How is it going?</item>
+        <item>What was the best day of July?</item>
+        <item>What do you want to remember about this August?</item>
+        <item>What did you get better at this month?</item>
+        <item>What scares you, and what would you do if it didn\'t?</item>
+        <item>What are you most grateful for from this month?</item>
+        <item>How would you sum up this year in a few sentences?</item>
+    </string-array>
+
+    <!-- First on Valentine's Day, 29 February, Easter Sunday, Christmas Eve and Christmas Day. -->
+    <string-array name="questions_occasions">
+        <item>Who do you love, and how do they know it?</item>
+        <item>What will you do with an extra day?</item>
+        <item>What feels new or hopeful right now?</item>
+        <item>What\'s your favorite memory of this time of year?</item>
+        <item>Who did you share today with, and what do you want to remember?</item>
     </string-array>
 
     <!-- Reminder -->
@@ -131,9 +180,6 @@
         <item quantity="one">Keep your %d-day streak going</item>
         <item quantity="other">Keep your %d-day streak going</item>
     </plurals>
-    <string name="reminder_mood">Or just say how today was:</string>
-    <string name="reminder_saved">Mood saved</string>
-    <string name="reminder_add">Tap to add a few words</string>
 
     <!-- Settings -->
     <string name="settings_writing">Writing</string>

@@ -2,7 +2,6 @@ package io.github.michaelmassoni.tessera.journal.ui
 
 import android.text.format.DateFormat
 import androidx.annotation.DrawableRes
-import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -16,7 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -27,7 +25,6 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
@@ -36,47 +33,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.michaelmassoni.tessera.journal.R
-import io.github.michaelmassoni.tessera.journal.engine.Mood
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
 import io.github.michaelmassoni.tessera.core.design.R as DesignR
-
-@get:StringRes
-internal val Mood.label: Int
-    get() =
-        when (this) {
-            Mood.Awful -> R.string.mood_awful
-            Mood.Bad -> R.string.mood_bad
-            Mood.Okay -> R.string.mood_okay
-            Mood.Good -> R.string.mood_good
-            Mood.Great -> R.string.mood_great
-        }
-
-@get:DrawableRes
-internal val Mood.face: Int
-    get() =
-        when (this) {
-            Mood.Awful -> R.drawable.ic_mood_awful
-            Mood.Bad -> R.drawable.ic_mood_bad
-            Mood.Okay -> R.drawable.ic_mood_okay
-            Mood.Good -> R.drawable.ic_mood_good
-            Mood.Great -> R.drawable.ic_mood_great
-        }
-
-/**
- * The container, and what's drawn on it: tertiary for the bad moods, secondary for Okay, primary for
- * the good ones. Always a pair as the theme made it, never a blend of two: in some wallpapers' dark
- * themes one container is light and the other dark, and halfway the face can't be seen.
- */
-internal fun Mood.colors(scheme: ColorScheme): Pair<Color, Color> =
-    when (this) {
-        Mood.Awful, Mood.Bad -> scheme.tertiaryContainer to scheme.onTertiaryContainer
-        Mood.Okay -> scheme.secondaryContainer to scheme.onSecondaryContainer
-        Mood.Good, Mood.Great -> scheme.primaryContainer to scheme.onPrimaryContainer
-    }
 
 @Composable
 internal fun locale(): Locale = LocalConfiguration.current.locales[0]
@@ -136,7 +98,6 @@ internal fun EmptyState(
     title: String,
     modifier: Modifier = Modifier,
     text: String? = null,
-    content: @Composable () -> Unit = {},
 ) {
     Column(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(32.dp),
@@ -158,7 +119,6 @@ internal fun EmptyState(
                 textAlign = TextAlign.Center,
             )
         }
-        content()
     }
 }
 

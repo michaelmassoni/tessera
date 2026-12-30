@@ -13,7 +13,7 @@ import io.github.michaelmassoni.tessera.core.design.TesseraPreviews
 import io.github.michaelmassoni.tessera.core.design.TesseraTheme
 import io.github.michaelmassoni.tessera.journal.data.JournalState
 import io.github.michaelmassoni.tessera.journal.engine.Entry
-import io.github.michaelmassoni.tessera.journal.engine.Mood
+import io.github.michaelmassoni.tessera.journal.engine.Questions
 import kotlinx.coroutines.flow.emptyFlow
 import java.time.LocalDate
 
@@ -25,20 +25,19 @@ private val sampleEntries =
             today,
             "Finished work early and walked home along the river. The first really warm evening of the summer, and half " +
                 "the city seemed to be out in it. Ana had already started dinner.",
-            Mood.Great,
             listOf("river.jpg", "dinner.jpg"),
         ),
-        Entry(today.minusDays(1), "Slept badly. Got through the list anyway.", Mood.Bad),
-        Entry(today.minusDays(2), mood = Mood.Okay),
-        Entry(today.minusDays(3), "Long call with Mum about the garden. The tomatoes are winning.", Mood.Good),
+        Entry(today.minusDays(1), "Slept badly. Got through the list anyway."),
+        Entry(today.minusDays(2), photos = listOf("coast.jpg")),
+        Entry(today.minusDays(3), "Long call with Mum about the garden. The tomatoes are winning."),
         Entry(today.minusDays(6), "Quiet day. Read most of the lighthouse book on the balcony."),
-        Entry(today.minusDays(10), mood = Mood.Good),
-        Entry(today.minusDays(24), "Moved the desk to the window. Should have done it a year ago.", Mood.Great),
-        Entry(today.minusYears(1), "Drove to the coast with everyone in one car. Sand in everything.", Mood.Great, listOf("coast.jpg")),
+        Entry(today.minusDays(10), "Rain all day. Soup for dinner."),
+        Entry(today.minusDays(24), "Moved the desk to the window. Should have done it a year ago."),
+        Entry(today.minusYears(1), "Drove to the coast with everyone in one car. Sand in everything.", listOf("coast.jpg")),
         Entry(today.minusYears(3), "First day in the new flat. Ate noodles on the floor."),
     ).associateBy { it.date }
 
-private val sampleQuestions = listOf("What made you smile today?")
+private val sampleQuestions = Questions(listOf("What made you smile today?"))
 
 private object PreviewActions : JournalActions {
     override fun open(page: Page) = Unit
@@ -54,11 +53,6 @@ private object PreviewActions : JournalActions {
         TextFieldState(sampleEntries[date]?.text.orEmpty()).apply {
             if (date.dayOfMonth == 16) edit { append(" Slept well.") }
         }
-
-    override fun setMood(
-        date: LocalDate,
-        mood: Mood?,
-    ) = Unit
 
     override fun addPhotos(date: LocalDate) = Unit
 
@@ -118,13 +112,13 @@ private fun TimelinePreview() = Shown(Page.Timeline)
 @Composable
 private fun TodayOpenPreview() = Shown(Page.Timeline, state = JournalState.Ready(sampleEntries - today), reminderOffer = "20:00")
 
-/** A week in a row, today with only a mood. */
+/** A week in a row, today with only a photo. */
 @TesseraPreviews
 @Composable
 private fun MilestonePreview() =
     Shown(
         Page.Timeline,
-        state = JournalState.Ready(List(7) { Entry(today.minusDays(it.toLong()), mood = Mood.Good) }.associateBy { it.date }),
+        state = JournalState.Ready(List(7) { Entry(today.minusDays(it.toLong()), photos = listOf("river.jpg")) }.associateBy { it.date }),
     )
 
 /** After some days away: a new start, not a telling-off. */

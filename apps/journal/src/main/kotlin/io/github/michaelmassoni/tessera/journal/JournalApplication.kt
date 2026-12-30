@@ -2,11 +2,13 @@ package io.github.michaelmassoni.tessera.journal
 
 import android.app.Application
 import android.content.Context
+import android.content.res.Resources
 import androidx.core.content.edit
 import io.github.michaelmassoni.tessera.core.settings.PortableBackup
 import io.github.michaelmassoni.tessera.core.settings.SecretBox
 import io.github.michaelmassoni.tessera.journal.data.JournalStore
 import io.github.michaelmassoni.tessera.journal.data.KeySeal
+import io.github.michaelmassoni.tessera.journal.engine.Questions
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -41,6 +43,18 @@ private object KeystoreSeal : KeySeal {
 }
 
 val Context.journal: JournalApplication get() = applicationContext as JournalApplication
+
+/** The questions in strings.xml. */
+fun Resources.questions(): Questions {
+    fun list(id: Int) = getStringArray(id).toList()
+    return Questions(
+        usual = list(R.array.questions),
+        yearEnd = list(R.array.questions_year_end),
+        monthStart = list(R.array.questions_month_start),
+        monthEnd = list(R.array.questions_month_end),
+        occasions = list(R.array.questions_occasions),
+    )
+}
 
 /** The app's own settings (Security has its own, in core:settings). */
 class JournalSettings(
