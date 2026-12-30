@@ -11,6 +11,8 @@ import io.github.michaelmassoni.tessera.health.R
 import io.github.michaelmassoni.tessera.health.engine.Dose
 import io.github.michaelmassoni.tessera.health.engine.DoseForm
 import io.github.michaelmassoni.tessera.health.engine.DoseUnit
+import io.github.michaelmassoni.tessera.health.engine.Medication
+import io.github.michaelmassoni.tessera.health.engine.MedicationKind
 import io.github.michaelmassoni.tessera.health.engine.Repeat
 import java.text.NumberFormat
 import java.time.DayOfWeek
@@ -108,3 +110,13 @@ fun repeatText(repeat: Repeat): String {
         Repeat.AsNeeded -> ""
     }
 }
+
+/** What to call these: "Supplements" or "Medications" when they're all one kind, otherwise both. */
+@StringRes
+internal fun List<Medication>.title(): Int =
+    when {
+        isEmpty() -> R.string.medications_title
+        all { it.kind == MedicationKind.Supplement } -> R.string.supplements
+        all { it.kind == MedicationKind.Medication } -> R.string.medications
+        else -> R.string.medications_title
+    }

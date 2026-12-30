@@ -50,6 +50,8 @@ import io.github.michaelmassoni.tessera.health.engine.WorkoutDetail
 import io.github.michaelmassoni.tessera.health.engine.WorkoutType
 import io.github.michaelmassoni.tessera.health.reminders.CriticalProblem
 import io.github.michaelmassoni.tessera.health.ui.strength.NoStrength
+import io.github.michaelmassoni.tessera.health.widget.HealthWidgetSettings
+import io.github.michaelmassoni.tessera.health.widget.HealthWidgetSettingsScreen
 import java.time.LocalDate
 import java.time.ZoneOffset
 import kotlin.math.sin
@@ -640,3 +642,10 @@ private fun MedicationsAnyTimePreview() = App(anyTimeSample, MEDICATIONS)
 @TesseraPreviews
 @Composable
 private fun SupplementEditPreview() = App(anyTimeSample, EDIT_MEDICATION + "creatine")
+
+@TesseraPreviews
+@Composable
+private fun WidgetSettingsPreview() =
+    TesseraTheme(dynamicColor = false) {
+        HealthWidgetSettingsScreen(HealthWidgetSettings(hideTakenDoses = true), onChange = {}, onDone = {})
+    }

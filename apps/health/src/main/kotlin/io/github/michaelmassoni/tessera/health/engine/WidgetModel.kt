@@ -44,12 +44,37 @@ data class WidgetSteps(
     val fraction: Float get() = if (steps == null || goal <= 0) 0f else (steps.toFloat() / goal).coerceIn(0f, 1f)
 }
 
+/** What a widget lists to tick off. */
+enum class WidgetList { All, Habits, Doses }
+
 /** What the widget shows. [steps] is null when Health can't read steps at all (the row is left out). */
 data class WidgetModel(
     val steps: WidgetSteps?,
     val habits: List<WidgetHabit>,
     val doses: List<WidgetDose> = emptyList(),
-)
+    /** Nothing is left to list because it's all ticked off, not because nothing was due. */
+    val allDone: Boolean = false,
+) {
+    /** Only what one widget's settings show: a done habit or a taken dose can be left out once ticked off. */
+    fun shown(
+        showSteps: Boolean,
+        list: WidgetList,
+        hideDoneHabits: Boolean,
+        hideTakenDoses: Boolean,
+    ): WidgetModel {
+        val listedHabits = if (list == WidgetList.Doses) emptyList() else habits
+        val listedDoses = if (list == WidgetList.Habits) emptyList() else doses
+        val leftHabits = listedHabits.filterNot { hideDoneHabits && it.done }
+        val leftDoses = listedDoses.filterNot { hideTakenDoses && it.taken }
+        val any = listedHabits.isNotEmpty() || listedDoses.isNotEmpty()
+        return copy(
+            steps = steps.takeIf { showSteps },
+            habits = leftHabits,
+            doses = leftDoses,
+            allDone = any && leftHabits.isEmpty() && leftDoses.isEmpty(),
+        )
+    }
+}
 
 object Widget {
     /** The doses to tick off at [now], as Today lists them, less the skipped ones. */
