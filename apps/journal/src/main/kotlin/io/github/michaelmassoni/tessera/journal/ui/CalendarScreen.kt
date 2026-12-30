@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -196,7 +195,6 @@ private fun DayCell(
     val (container, content) =
         when {
             entry == null -> scheme.surface to if (future) scheme.onSurfaceVariant else scheme.onSurface
-            entry.mood != null -> entry.mood.colors(MaterialTheme.colorScheme)
             else -> scheme.secondaryContainer to scheme.onSecondaryContainer
         }
     val description =
@@ -204,7 +202,6 @@ private fun DayCell(
             fullDate(date),
             if (date == today) stringResource(R.string.today) else null,
             if (entry != null) stringResource(R.string.written) else null,
-            entry?.mood?.let { stringResource(R.string.mood_is, stringResource(it.label)) },
         ).joinToString(", ")
     Surface(
         color = container,
@@ -227,7 +224,6 @@ private fun DayCell(
                 style = MaterialTheme.typography.bodyLarge,
                 modifier = Modifier.clearAndSetSemantics {},
             )
-            entry?.mood?.let { Icon(painterResource(it.face), contentDescription = null, modifier = Modifier.size(20.dp)) }
         }
     }
 }

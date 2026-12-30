@@ -1,7 +1,6 @@
 package io.github.michaelmassoni.tessera.journal.data
 
 import io.github.michaelmassoni.tessera.journal.engine.Entry
-import io.github.michaelmassoni.tessera.journal.engine.Mood
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -45,10 +44,10 @@ class JournalStoreTest {
     @Test
     fun `pages survive a reload`() {
         val store = store()
-        assertTrue(store.update(day) { it.copy(text = "Hello", mood = Mood.Good) })
+        assertTrue(store.update(day) { it.copy(text = "Hello") })
         store.write("Before", day.minusDays(1))
         val again = store()
-        assertEquals(Entry(day, "Hello", Mood.Good, created = 5, modified = 5), again.entries()[day])
+        assertEquals(Entry(day, "Hello", created = 5, modified = 5), again.entries()[day])
         assertEquals(2, again.entries().size)
         assertTrue(again.hasPage(day))
     }
@@ -157,6 +156,19 @@ class JournalStoreTest {
         val locked = store(Phone("new"))
         locked.importFrom(copy)
         assertEquals("Hello", locked.entries()[day]!!.text)
+    }
+
+    @Test
+    fun `a day with only a mood, from before they were removed, keeps it as text`() {
+        val old = tmp.newFolder("old")
+        File(old, "journal").writeText("1")
+        val pages = File(old, "entries").apply { mkdirs() }
+        File(pages, "$day").writeText("""{"version":1,"text":"","mood":4,"created":5,"modified":5}""")
+        File(pages, "${day.minusDays(1)}").writeText("""{"version":1,"text":"Hello","mood":1}""")
+        store().importFrom(old)
+        val entries = store().entries()
+        assertEquals(Entry(day, "Mood: Good", created = 5, modified = 5), entries[day])
+        assertEquals("Hello", entries[day.minusDays(1)]!!.text)
     }
 
     @Test
