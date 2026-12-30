@@ -184,10 +184,7 @@
     <string name="channel_rain">Rain alerts</string>
     <string name="channel_warnings">Severe weather warnings</string>
     <string name="rain_soon_title">Rain soon in %1$s</string>
-    <plurals name="rain_soon_text">
-        <item quantity="one">%1$d%% chance of rain in about %2$d minute.</item>
-        <item quantity="other">%1$d%% chance of rain in about %2$d minutes.</item>
-    </plurals>
+    <string name="rain_soon_text">%1$d%% chance of rain at about %2$s.</string>
     <string name="morning_title">Today in %1$s</string>
     <string name="morning_text">%1$s, high %2$d°, low %3$d°.</string>
     <string name="morning_rain">%1$d%% chance of rain.</string>

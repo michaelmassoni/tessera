@@ -101,7 +101,8 @@ Weather needs the network; this spec is the justification CLAUDE.md asks for.
 
 - **Settings → Notifications**, all off by default: a morning forecast at 7:00 (condition, high
   and low, chance of rain, and BOM's text for today), rain alerts (the first hour in the next two
-  with a 60% or higher chance of rain, when it isn't raining already; once per hour), and severe
+  with a 60% or higher chance of rain, when it isn't raining already; once per hour; it gives the
+  time, "at about 1 PM", which stays right however late it's read), and severe
   weather warnings (each new major BOM warning once, Australian places only). Turning one on asks
   for the notification permission on Android 13+.
 - They're for the current location (its last fix: the app has no background location

@@ -5,6 +5,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.text.format.DateFormat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.work.Constraints
@@ -34,8 +35,11 @@ import io.github.michaelmassoni.tessera.weather.ui.label
 import io.github.michaelmassoni.tessera.weather.widget.WeatherWidgets
 import java.io.File
 import java.time.Duration
+import java.time.Instant
 import java.time.LocalTime
 import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import java.util.concurrent.TimeUnit
 
 /**
@@ -150,6 +154,21 @@ object WeatherJobs {
         val _ = runCatching { NotificationManagerCompat.from(context).notify(id, notification) }
     }
 
+    /** "1 PM", "1:30 PM" (zones on the half hour) or "13:00", as the clock is set. */
+    internal fun clockTime(
+        context: Context,
+        time: ZonedDateTime,
+    ): String {
+        val locale = Locale.getDefault()
+        val skeleton =
+            when {
+                DateFormat.is24HourFormat(context) -> "Hmm"
+                time.minute == 0 -> "ha"
+                else -> "hmma"
+            }
+        return DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, skeleton), locale).format(time)
+    }
+
     internal fun morningId() = ID_MORNING
 
     internal fun rainId() = ID_RAIN
@@ -175,17 +194,15 @@ class CheckWorker(
             Alerts.rainSoon(forecast.hours, now)?.let { hour ->
                 if (hour.time != settings.rainNotifiedFor) {
                     settings.rainNotifiedFor = hour.time
-                    val minutes = ((hour.time - now) / 60_000).coerceAtLeast(0)
                     WeatherJobs.notify(
                         context,
                         WeatherJobs.rainId(),
                         WeatherJobs.CHANNEL_RAIN,
                         context.getString(R.string.rain_soon_title, place.name.ifBlank { context.getString(R.string.current_location) }),
-                        context.resources.getQuantityString(
-                            R.plurals.rain_soon_text,
-                            minutes.toInt(),
+                        context.getString(
+                            R.string.rain_soon_text,
                             hour.rainChance ?: 0,
-                            minutes.toInt(),
+                            WeatherJobs.clockTime(context, Instant.ofEpochMilli(hour.time).atZone(forecast.zone)),
                         ),
                     )
                 }
