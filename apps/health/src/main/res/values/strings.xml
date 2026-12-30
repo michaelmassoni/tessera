@@ -320,7 +320,7 @@
     <string name="remind_critical">Critical</string>
     <plurals name="remind_critical_text">
         <item quantity="one">On time, even in silent mode, and again every minute for two hours until you answer. Nothing can remind you while the phone is off, or after a restart until you unlock it.</item>
-        <item quantity="other"></item>
+        <item quantity="other">On time, even in silent mode, and again every %1$d minutes for two hours until you answer. Nothing can remind you while the phone is off, or after a restart until you unlock it.</item>
     </plurals>
     <string name="critical_off_title">Critical reminders are off</string>
     <string name="critical_off_text">Turn on notifications for Health to be reminded of your doses.</string>
