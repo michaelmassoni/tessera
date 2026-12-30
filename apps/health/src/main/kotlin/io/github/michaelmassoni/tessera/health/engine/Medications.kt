@@ -232,6 +232,8 @@ enum class DayState {
 data class MedicationData(
     val medications: List<Medication> = emptyList(),
     val logs: List<DoseLog> = emptyList(),
+    /** Minutes between a Critical reminder and the next (docs/health.md, Medications, Reminders). */
+    val repeatMinutes: Int = 10,
 ) {
     fun medication(id: String): Medication? = medications.firstOrNull { it.id == id }
 

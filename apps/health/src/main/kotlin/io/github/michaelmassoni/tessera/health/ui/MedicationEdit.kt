@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -127,7 +126,7 @@ internal fun MedicationEditScreen(
     }
     var start by rememberSaveable { mutableStateOf(course?.start ?: today.toEpochDay()) }
     var end by rememberSaveable { mutableStateOf(course?.end) }
-    var remind by rememberSaveable { mutableStateOf(medication?.reminder != ReminderLevel.Off) }
+    var reminder by rememberSaveable { mutableStateOf(medication?.reminder ?: ReminderLevel.Normal) }
     var picking by rememberSaveable { mutableStateOf<String?>(null) }
     var pickingStart by rememberSaveable { mutableStateOf(false) }
     var pickingEnd by rememberSaveable { mutableStateOf(false) }
@@ -187,7 +186,7 @@ internal fun MedicationEditScreen(
                 strength = strength.trim(),
                 note = note.trim(),
                 form = form,
-                reminder = if (remind) ReminderLevel.Normal else ReminderLevel.Off,
+                reminder = reminder,
             )
         return if (medication == null) described else described.withPlan(repeat(), doses, today)
     }
@@ -329,19 +328,57 @@ internal fun MedicationEditScreen(
             }
 
             Section(stringResource(R.string.reminder))
-            Row(
-                Modifier.fillMaxWidth().toggleable(value = remind, role = Role.Switch, onValueChange = { remind = it }),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.remind_doses))
-                    Text(
-                        stringResource(R.string.remind_doses_text),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+            Column(Modifier.selectableGroup()) {
+                ReminderLevel.entries.forEach { level ->
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .selectable(selected = reminder == level, role = Role.RadioButton, onClick = { reminder = level })
+                            .padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        RadioButton(selected = reminder == level, onClick = null)
+                        Column {
+                            Text(
+                                stringResource(
+                                    when (level) {
+                                        ReminderLevel.Off -> R.string.remind_off
+                                        ReminderLevel.Normal -> R.string.remind_normal
+                                        ReminderLevel.Critical -> R.string.remind_critical
+                                    },
+                                ),
+                            )
+                            val text =
+                                when (level) {
+                                    ReminderLevel.Off -> {
+                                        null
+                                    }
+
+                                    ReminderLevel.Normal -> {
+                                        stringResource(R.string.remind_doses_text)
+                                    }
+
+                                    ReminderLevel.Critical -> {
+                                        state.medications.repeatMinutes.let {
+                                            pluralStringResource(
+                                                R.plurals.remind_critical_text,
+                                                it,
+                                                it,
+                                            )
+                                        }
+                                    }
+                                }
+                            if (text != null) {
+                                Text(
+                                    text,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
                 }
-                Switch(checked = remind, onCheckedChange = null)
             }
         }
     }

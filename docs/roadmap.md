@@ -46,7 +46,7 @@ receiving. No issues.
 
 ## Next, in this order
 
-- **Health's medications** (docs/health.md, Medications): tracking is 1.9; Critical reminders (1.10), then as-needed
+- **Health's medications** (docs/health.md, Medications): tracking is 1.9 and Critical reminders 1.10; as-needed
   medications and stock (1.11) are still to build.
 0. **Translate**, the next new app: see [New apps](#new-apps-2026-12-22). Nothing is written for it yet.
    **Journal** 0.1.0 is built (docs/journal.md).

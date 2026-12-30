@@ -15,6 +15,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -56,6 +60,8 @@ import io.github.michaelmassoni.tessera.health.engine.DoseKey
 import io.github.michaelmassoni.tessera.health.engine.DoseLog
 import io.github.michaelmassoni.tessera.health.engine.DoseStatus
 import io.github.michaelmassoni.tessera.health.engine.Medication
+import io.github.michaelmassoni.tessera.health.engine.critical
+import io.github.michaelmassoni.tessera.health.reminders.CriticalProblem
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -321,6 +327,7 @@ internal fun MedicationScreen(
     onEdit: () -> Unit,
     onAnswer: (List<DoseKey>, DoseStatus?) -> Unit,
     onStop: () -> Unit,
+    onFixCritical: () -> Unit,
     onRestart: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
@@ -377,6 +384,7 @@ internal fun MedicationScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            if (current && medication.critical) state.critical?.let { CriticalCard(it, onFixCritical) }
             val resources = LocalResources.current
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 val muted = MaterialTheme.colorScheme.onSurfaceVariant
@@ -518,6 +526,51 @@ internal fun DaySheet(
                     }
                 }
             }
+        }
+    }
+}
+
+/** Critical reminders can't do their job, and the setting that fixes it (docs/health.md, Medications, Reminders). */
+@Composable
+internal fun CriticalCard(
+    problem: CriticalProblem,
+    onFix: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                stringResource(
+                    when (problem) {
+                        CriticalProblem.Notifications -> R.string.critical_off_title
+                        CriticalProblem.Silenced -> R.string.critical_silenced_title
+                        CriticalProblem.Late -> R.string.critical_late_title
+                    },
+                ),
+                style = MaterialTheme.typography.titleMedium,
+            )
+            Text(
+                stringResource(
+                    when (problem) {
+                        CriticalProblem.Notifications -> R.string.critical_off_text
+                        CriticalProblem.Silenced -> R.string.critical_silenced_text
+                        CriticalProblem.Late -> R.string.critical_late_text
+                    },
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Button(
+                onClick = onFix,
+                colors =
+                    ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError,
+                    ),
+                modifier = Modifier.align(Alignment.End),
+            ) { Text(stringResource(R.string.open_settings)) }
         }
     }
 }

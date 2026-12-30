@@ -483,9 +483,15 @@ Tasks' reminders (docs/tasks.md) stay as they are.
   the Medications page. It goes, or lists what's left, once doses are answered elsewhere. On a locked phone
   that hides sensitive notifications it doesn't name them.
 - One missed while the phone was off shows after the restart, while the dose is still on the list.
-- **Critical** (1.10): exact, with a sound that silent mode doesn't mute, every 10 minutes (or 15 or 30) for two
-  hours until answered, with **Snooze**. Ten is the least: a phone in Doze allows an app about one exact alarm
-  every 9 minutes. Today warns when a permission it needs is missing.
+- **Critical** (chosen per medication): exact, on a channel of its own at high importance, with its sound played as an
+  alarm so silent mode doesn't mute it. It alerts again every 10 minutes (or 15 or 30: Settings > Notifications)
+  for two hours, until **Taken** or **Skip**. **Snooze** hides it for 10 minutes, then the repeats start over.
+  Swiping it away or opening Health isn't an answer, so it comes back. After the two hours the last one stays,
+  without sound. Ten minutes is the least: a phone in Doze allows an app about one exact alarm every 9 minutes.
+- Critical and Normal doses at the same time have a notification each.
+- **When something is in the way**, Today and the medication's page show a card with a button to the setting:
+  notifications off, the Critical channel off or silent, or exact alarms not allowed. Without exact alarms it
+  falls back to the inexact one, which can be an hour late.
 - Known limit: nothing reminds while the phone is off, or after a restart until it's first unlocked (Health's
   data is encrypted until then).
 
@@ -539,6 +545,8 @@ them itself (Settings > Data sources > Health Connect).
   turned on.
 - `POST_NOTIFICATIONS`, for habit and medication reminders, the weekly summary, the live workout notification and the rest timer, asked when the first reminder is set or the first
   strength workout starts.
+- `SCHEDULE_EXACT_ALARM`, only for Critical medication reminders, which are no use an hour late. Asked from the card
+  shown once a medication is Critical; nothing else in Health uses exact alarms.
 - `POST_PROMOTED_NOTIFICATIONS`, so a timed activity can be a Live Update (a normal permission, never asked).
 - `FOREGROUND_SERVICE`: the rest timer's short service (type `shortService`, which needs no other
   permission), only during a rest (Strength workouts).
@@ -614,7 +622,8 @@ jump filters (and a repeated jump starting a new line), pauses splitting the lin
 their fixes, pace and speed in kilometres and miles, and the route file round trip. Screenshot tests for each screen, including first run and no Health Connect. Health
 Connect itself is tested on the emulator (API 37 has it built in): connecting, writing, reading back
 and deleting a reading. Medications: each day's state, courses, changed plans, days before it was added,
-answering twice, doses after midnight, the next and the missed reminder, clock changes and time zones.
+answering twice, doses after midnight, the next and the missed reminder, clock changes and time zones;
+Critical repeats, their end after two hours, snoozes and repeats past midnight.
 
 ## Roadmap after 0.1
 

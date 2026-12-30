@@ -31,6 +31,7 @@ import io.github.michaelmassoni.tessera.health.engine.Recaps
 import io.github.michaelmassoni.tessera.health.engine.Series
 import io.github.michaelmassoni.tessera.health.engine.Units
 import io.github.michaelmassoni.tessera.health.engine.WorkoutType
+import io.github.michaelmassoni.tessera.health.reminders.CriticalProblem
 import io.github.michaelmassoni.tessera.health.ui.strength.StrengthActions
 import io.github.michaelmassoni.tessera.health.ui.strength.StrengthApp
 import io.github.michaelmassoni.tessera.health.ui.strength.StrengthRoute
@@ -77,6 +78,8 @@ data class HealthState(
     val medications: MedicationData = MedicationData(),
     /** The time, for which doses are on the list: kept to the last time Health was opened or the day changed. */
     val time: LocalTime = LocalTime.NOON,
+    /** What stops Critical reminders from coming loudly and on time, if anything. */
+    val critical: CriticalProblem? = null,
 ) {
     fun series(metric: Metric): Series = series[metric] ?: Series.Empty
 }
@@ -123,6 +126,9 @@ interface HealthActions : WorkoutDetailSource {
     fun stopMedication(medication: Medication)
 
     fun deleteMedication(id: String)
+
+    /** Opens the setting behind [HealthState.critical]. */
+    fun fixCritical()
 
     /** Sets the answer to doses, or clears it with a null [status]. */
     fun answerDoses(
@@ -303,6 +309,7 @@ fun HealthApp(
                     onHabits = { key = HABITS },
                     onMedications = { key = MEDICATIONS },
                     onMedication = { key = MEDICATION + it },
+                    onFixCritical = actions::fixCritical,
                     onAnswer = actions::answerDoses,
                     editing = editing,
                     onEditing = { editing = it },
@@ -435,6 +442,7 @@ fun HealthApp(
                         onEdit = { key = EDIT_MEDICATION + id },
                         onAnswer = actions::answerDoses,
                         onStop = { actions.stopMedication(medication) },
+                        onFixCritical = actions::fixCritical,
                         onRestart = { actions.saveMedication(medication.restart(state.today), false) },
                         onDelete = {
                             justSavedMedication = null

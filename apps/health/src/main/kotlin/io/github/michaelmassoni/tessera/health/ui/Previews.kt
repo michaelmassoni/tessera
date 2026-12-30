@@ -33,6 +33,7 @@ import io.github.michaelmassoni.tessera.health.engine.PlanFrom
 import io.github.michaelmassoni.tessera.health.engine.Prefs
 import io.github.michaelmassoni.tessera.health.engine.Reading
 import io.github.michaelmassoni.tessera.health.engine.Recaps
+import io.github.michaelmassoni.tessera.health.engine.ReminderLevel
 import io.github.michaelmassoni.tessera.health.engine.Repeat
 import io.github.michaelmassoni.tessera.health.engine.RoutePoint
 import io.github.michaelmassoni.tessera.health.engine.RouteState
@@ -45,6 +46,7 @@ import io.github.michaelmassoni.tessera.health.engine.TileSpec
 import io.github.michaelmassoni.tessera.health.engine.Units
 import io.github.michaelmassoni.tessera.health.engine.WorkoutDetail
 import io.github.michaelmassoni.tessera.health.engine.WorkoutType
+import io.github.michaelmassoni.tessera.health.reminders.CriticalProblem
 import io.github.michaelmassoni.tessera.health.ui.strength.NoStrength
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -171,6 +173,8 @@ private object NoActions : HealthActions {
     override fun stopMedication(medication: Medication) = Unit
 
     override fun deleteMedication(id: String) = Unit
+
+    override fun fixCritical() = Unit
 
     override fun answerDoses(
         keys: List<DoseKey>,
@@ -586,3 +590,24 @@ private fun MedicationDayPreview() {
         }
     }
 }
+
+private val criticalSample
+    get() =
+        medicationSample.copy(
+            medications =
+                sampleMedications.copy(
+                    medications =
+                        sampleMedications.medications.map {
+                            if (it.id == "magnesium") it.copy(reminder = ReminderLevel.Critical) else it
+                        },
+                ),
+            critical = CriticalProblem.Late,
+        )
+
+@TesseraPreviews
+@Composable
+private fun TodayCriticalPreview() = App(criticalSample)
+
+@TesseraPreviews
+@Composable
+private fun MedicationCriticalPreview() = App(criticalSample.copy(critical = CriticalProblem.Silenced), MEDICATION + "magnesium")

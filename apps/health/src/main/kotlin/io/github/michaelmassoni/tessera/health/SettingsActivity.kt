@@ -33,6 +33,7 @@ import io.github.michaelmassoni.tessera.health.engine.DistanceUnit
 import io.github.michaelmassoni.tessera.health.engine.Export
 import io.github.michaelmassoni.tessera.health.engine.GlucoseUnit
 import io.github.michaelmassoni.tessera.health.engine.HealthData
+import io.github.michaelmassoni.tessera.health.engine.MedicationReminderPlan
 import io.github.michaelmassoni.tessera.health.engine.Prefs
 import io.github.michaelmassoni.tessera.health.engine.TemperatureUnit
 import io.github.michaelmassoni.tessera.health.engine.Units
@@ -156,6 +157,14 @@ class SettingsActivity : TesseraSettingsActivity() {
                             WeeklySummary.schedule(this@SettingsActivity)
                         }.start()
                     },
+                )
+                val medications by medicationStore.data.collectAsStateWithLifecycle()
+                ChoiceSetting(
+                    title = stringResource(R.string.settings_critical_repeat),
+                    options = MedicationReminderPlan.REPEATS,
+                    selected = (medications ?: remember { medicationStore.current() }).repeatMinutes,
+                    label = { pluralStringResource(R.plurals.every_minutes, it, it) },
+                    onSelect = { minutes -> Thread { medicationStore.update { it.copy(repeatMinutes = minutes) } }.start() },
                 )
             },
             measurementsCategory(loaded),
