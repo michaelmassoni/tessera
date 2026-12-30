@@ -1,0 +1,1 @@
+Rain alerts give the time rain is likely, such as "at about 1 PM", instead of a number of minutes.
