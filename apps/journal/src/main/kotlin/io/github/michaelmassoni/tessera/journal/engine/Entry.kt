@@ -10,9 +10,20 @@ data class Entry(
     val photos: List<String> = emptyList(),
     val created: Long = 0,
     val modified: Long = 0,
+    /** The question the text answers, shown above it on the page only. */
+    val question: String? = null,
+    /** The best of the day in a line, for the year's recap ([Highlights]). */
+    val highlight: String = "",
 ) {
-    /** Nothing on it, so it isn't kept. */
-    val isEmpty: Boolean get() = text.isBlank() && photos.isEmpty()
+    /** Nothing on it, so it isn't kept. A question without an answer is nothing. */
+    val isEmpty: Boolean get() = text.isBlank() && highlight.isBlank() && photos.isEmpty()
+
+    /** Until 0.4.0 a question was the text's first line: moves one of [known] out of it, if there's an answer. */
+    fun splitQuestion(known: Set<String>): Entry {
+        val first = text.substringBefore('\n')
+        val answer = text.substringAfter('\n', "").trimStart('\n')
+        return if (first in known && answer.isNotBlank()) copy(text = answer, question = first) else this
+    }
 }
 
 /**

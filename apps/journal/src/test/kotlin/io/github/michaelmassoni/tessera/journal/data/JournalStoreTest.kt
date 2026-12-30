@@ -44,10 +44,10 @@ class JournalStoreTest {
     @Test
     fun `pages survive a reload`() {
         val store = store()
-        assertTrue(store.update(day) { it.copy(text = "Hello") })
+        assertTrue(store.update(day) { it.copy(text = "Hello", question = "Why?", highlight = "Lunch") })
         store.write("Before", day.minusDays(1))
         val again = store()
-        assertEquals(Entry(day, "Hello", created = 5, modified = 5), again.entries()[day])
+        assertEquals(Entry(day, "Hello", created = 5, modified = 5, question = "Why?", highlight = "Lunch"), again.entries()[day])
         assertEquals(2, again.entries().size)
         assertTrue(again.hasPage(day))
     }
@@ -169,6 +169,31 @@ class JournalStoreTest {
         val entries = store().entries()
         assertEquals(Entry(day, "Mood: Good", created = 5, modified = 5), entries[day])
         assertEquals("Hello", entries[day.minusDays(1)]!!.text)
+    }
+
+    @Test
+    fun `a question in an older page's text moves out of it, one typed since doesn't`() {
+        val old = tmp.newFolder("old")
+        File(old, "journal").writeText("1")
+        val pages = File(old, "entries").apply { mkdirs() }
+        val texts = listOf("Why?\\nBecause.", "Why?\\n", "Who?\\nMe.")
+        texts.forEachIndexed { i, text -> File(pages, "${day.minusDays(i.toLong())}").writeText("""{"version":1,"text":"$text"}""") }
+
+        fun open() = JournalStore(dir, Phone(), now = { 5 }, questions = { setOf("Why?") }).apply { load() }
+        open().importFrom(old)
+        val store = open()
+        assertEquals(Entry(day, "Because.", question = "Why?"), store.entries()[day])
+        assertEquals(Entry(day.minusDays(1), "Why?\n"), store.entries()[day.minusDays(1)])
+        assertEquals(Entry(day.minusDays(2), "Who?\nMe."), store.entries()[day.minusDays(2)])
+        store.write("Why?\nI typed it.", day.minusDays(3))
+        assertEquals("Why?\nI typed it.", open().entries()[day.minusDays(3)]!!.text)
+    }
+
+    @Test
+    fun `an unanswered question isn't a page`() {
+        val store = store()
+        assertTrue(store.update(day) { it.copy(question = "Why?") })
+        assertFalse(store.hasPage(day))
     }
 
     @Test

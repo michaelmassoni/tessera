@@ -17,6 +17,9 @@ data class Questions(
     /** In the order of [Occasion]. */
     val occasions: List<String> = emptyList(),
 ) {
+    /** Every one of them. */
+    val all: Set<String> get() = (usual + yearEnd + monthStart + monthEnd + occasions).toSet()
+
     /** The one for [date], after asking for another [turn] times. */
     fun at(
         date: LocalDate,

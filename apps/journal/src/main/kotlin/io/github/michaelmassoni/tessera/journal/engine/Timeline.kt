@@ -27,14 +27,14 @@ object Timeline {
         return entries.filter { it.date.year < today.year && MonthDay.from(it.date) in days }.sortedByDescending { it.date }
     }
 
-    /** The pages with every word of [query] in their text, ignoring case and accents. */
+    /** The pages with every word of [query] in their text and highlight, ignoring case and accents. */
     fun search(
         entries: Collection<Entry>,
         query: String,
     ): List<Entry> {
         val words = plain(query).split(WHITESPACE).filter { it.isNotEmpty() }
         if (words.isEmpty()) return entries.toList()
-        return entries.filter { entry -> plain(entry.text).let { text -> words.all { it in text } } }
+        return entries.filter { entry -> plain(entry.highlight + "\n" + entry.text).let { text -> words.all { it in text } } }
     }
 
     private fun plain(text: String): String = Normalizer.normalize(text, Normalizer.Form.NFD).replace(MARKS, "").lowercase()

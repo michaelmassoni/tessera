@@ -174,7 +174,7 @@ Current versions on 2026-12-16: every app is 1.0.0.
 | Authenticator | 0.1: codes, imports, app lock, encrypted backup | Time in daily use (tests done 2026-12-19) |
 | Wallet | 0.2: cards, pictures, logos | Google Wallet importer (needs a Takeout sample) |
 | Health | 1.6: dashboard, steps, habits, widget, workouts, maps, weekly summary | The spec's remaining roadmap |
-| Journal | 0.3: a page a day, photos, a streak, On this day, reminder, lock, encrypted | Hand-drawn icon; checks on a real phone; sync undecided |
+| Journal | 0.4: a page a day, photos, a streak, highlights with a yearly recap, On this day, reminder, lock, encrypted | Hand-drawn icon; checks on a real phone; sync undecided |
 
 ## Order
 

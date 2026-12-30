@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -41,6 +42,7 @@ import io.github.michaelmassoni.tessera.core.design.TesseraSearchTopBar
 import io.github.michaelmassoni.tessera.core.design.keyboardVisible
 import io.github.michaelmassoni.tessera.journal.R
 import io.github.michaelmassoni.tessera.journal.engine.Entry
+import io.github.michaelmassoni.tessera.journal.engine.Highlights
 import io.github.michaelmassoni.tessera.journal.engine.Streak
 import io.github.michaelmassoni.tessera.journal.engine.Timeline
 import java.time.LocalDate
@@ -61,6 +63,10 @@ internal fun TimelineScreen(
     val searching = query.isNotBlank()
     val months = remember(entries, query) { Timeline.months(Timeline.search(entries.values, query)) }
     val memories = remember(entries, today, searching) { if (searching) emptyList() else Timeline.onThisDay(entries.values, today) }
+    val recap =
+        remember(entries, today) {
+            Highlights.recap(today)?.let { year -> year to Highlights.months(entries.values, year).sumOf { it.second.size } }
+        }
     BackHandler(enabled = searching && !keyboardVisible()) { actions.search("") }
     Scaffold(
         modifier = modifier,
@@ -104,6 +110,9 @@ internal fun TimelineScreen(
                         if (!searching && streak != null) {
                             item("today") { TodayCard(entries, today, streak, actions) }
                         }
+                        if (!searching && recap != null && recap.second > 0) {
+                            item("recap") { RecapCard(recap.first, recap.second, actions) }
+                        }
                         if (!searching && reminderOffer != null) {
                             item("reminder") { ReminderOffer(reminderOffer, actions) }
                         }
@@ -136,7 +145,7 @@ internal fun WriteButton(actions: JournalActions) {
 }
 
 @Composable
-private fun Heading(text: String) {
+internal fun Heading(text: String) {
     Text(
         text,
         style = MaterialTheme.typography.titleSmall,
@@ -151,31 +160,44 @@ private fun PageRow(
     entry: Entry,
     actions: JournalActions,
 ) {
-    val date = fullDate(entry.date)
+    // With nothing written, what there is sits beside the day, not at the top of an empty space.
+    DayCard(entry.date, actions, if (entry.text.isBlank()) Alignment.CenterVertically else Alignment.Top) {
+        Preview(entry, actions, lines = 4, Modifier.weight(1f))
+    }
+}
+
+/** A card that opens [day]'s page: the day, and [content] beside it. */
+@Composable
+internal fun DayCard(
+    day: LocalDate,
+    actions: JournalActions,
+    alignment: Alignment.Vertical,
+    content: @Composable RowScope.() -> Unit,
+) {
+    val date = fullDate(day)
     Card(
-        onClick = { actions.open(Page.Day(entry.date)) },
+        onClick = { actions.open(Page.Day(day)) },
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
             Modifier.padding(16.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
-            // With nothing written, what there is sits beside the day, not at the top of an empty space.
-            verticalAlignment = if (entry.text.isBlank()) Alignment.CenterVertically else Alignment.Top,
+            verticalAlignment = alignment,
         ) {
             Column(
                 // Read as the whole date, not "22 Tue".
                 Modifier.widthIn(min = 40.dp).clearAndSetSemantics { contentDescription = date },
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Text(formatDate(entry.date, "d"), style = MaterialTheme.typography.headlineSmall)
+                Text(formatDate(day, "d"), style = MaterialTheme.typography.headlineSmall)
                 Text(
-                    formatDate(entry.date, "EEE"),
+                    formatDate(day, "EEE"),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Preview(entry, actions, lines = 4, Modifier.weight(1f))
+            content()
         }
     }
 }
@@ -213,24 +235,44 @@ private fun Preview(
         verticalAlignment = if (blank) Alignment.CenterVertically else Alignment.Top,
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (entry.highlight.isNotBlank()) {
+                val highlight = entry.highlight.trim()
+                val description = stringResource(R.string.highlight_is, highlight)
+                Row(
+                    Modifier.clearAndSetSemantics { contentDescription = description },
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(painterResource(DesignR.drawable.ic_star_filled), contentDescription = null, modifier = Modifier.size(18.dp))
+                    Text(highlight, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+            }
             if (!blank) {
                 Text(entry.text.trim(), style = MaterialTheme.typography.bodyLarge, maxLines = lines, overflow = TextOverflow.Ellipsis)
             }
         }
-        entry.photos.firstOrNull()?.let { name ->
-            val count = entry.photos.size
-            JournalPhoto(
-                name,
-                actions,
-                description = null,
-                modifier =
-                    Modifier
-                        .size(72.dp)
-                        .clip(MaterialTheme.shapes.medium)
-                        .semanticsLabel(pluralStringResource(R.plurals.photos, count, count)),
-            )
-        }
+        PagePhoto(entry, actions)
     }
+}
+
+/** The page's first photo, small, if it has any. */
+@Composable
+internal fun PagePhoto(
+    entry: Entry,
+    actions: JournalActions,
+) {
+    val name = entry.photos.firstOrNull() ?: return
+    val count = entry.photos.size
+    JournalPhoto(
+        name,
+        actions,
+        description = null,
+        modifier =
+            Modifier
+                .size(72.dp)
+                .clip(MaterialTheme.shapes.medium)
+                .semanticsLabel(pluralStringResource(R.plurals.photos, count, count)),
+    )
 }
 
 private fun Modifier.semanticsLabel(label: String) = semantics { contentDescription = label }

@@ -8,7 +8,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
-import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -27,6 +26,7 @@ import io.github.michaelmassoni.tessera.journal.reminders.DailyReminder
 import io.github.michaelmassoni.tessera.journal.ui.JournalActions
 import io.github.michaelmassoni.tessera.journal.ui.JournalApp
 import io.github.michaelmassoni.tessera.journal.ui.Page
+import io.github.michaelmassoni.tessera.journal.ui.PageDraft
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -135,7 +135,7 @@ class MainActivity : ComponentActivity() {
             model.query = query
         }
 
-        override fun draft(date: LocalDate): TextFieldState = model.draft(date)
+        override fun draft(date: LocalDate): PageDraft = model.draft(date)
 
         override fun addPhotos(date: LocalDate) {
             picking = date

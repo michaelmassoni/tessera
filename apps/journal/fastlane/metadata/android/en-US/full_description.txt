@@ -4,6 +4,7 @@ A diary with one page for each day, that only you can read.
 * Photos for each day
 * A timeline and a calendar of the days you've written
 * A streak that forgives a missed day
+* A highlight for each day, and all of them to look back on at the end of the year
 * On this day: what you wrote on this date in earlier years
 * A question to start from when the page is empty, and a daily reminder
 * Search everything you've written

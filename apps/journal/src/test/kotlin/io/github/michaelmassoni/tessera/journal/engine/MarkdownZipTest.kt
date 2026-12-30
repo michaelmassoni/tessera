@@ -28,12 +28,20 @@ class MarkdownZipTest {
     }
 
     @Test
+    fun `the question is beside the text, not in it`() {
+        val page = MarkdownZip.page(Entry(day, "The sun.", question = "What made you smile today?"))
+        assertEquals("---\ndate: 2026-12-22\nquestion: What made you smile today?\n---\nThe sun.\n", page)
+    }
+
+    @Test
     fun `pages come back as they were, with their photos under their new names`() {
         val pages =
             arrayOf(
                 Entry(day, "One\n\ntwo", listOf("a.jpg", "b.png")),
                 Entry(day.plusDays(1), "Only text"),
+                Entry(day.plusDays(2), "My answer", question = "What: why?", highlight = "Best: lunch"),
                 Entry(day.plusDays(3), photos = listOf("c.jpg")),
+                Entry(day.plusDays(4), highlight = "Only a highlight"),
             )
         assertEquals(pages.map { p -> p.copy(photos = p.photos.map { "new-$it" }) }, roundTrip(*pages))
     }

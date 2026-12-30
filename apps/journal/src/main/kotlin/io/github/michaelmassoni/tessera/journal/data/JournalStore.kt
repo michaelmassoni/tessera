@@ -50,11 +50,14 @@ class JournalStore(
     private val dir: File,
     private val phone: KeySeal,
     private val now: () -> Long = System::currentTimeMillis,
+    /** The app's questions, to find them in the text of pages from before 0.4.0. */
+    private val questions: () -> Set<String> = { emptySet() },
 ) {
     private val _state = MutableStateFlow<JournalState>(JournalState.Loading)
     val state: StateFlow<JournalState> = _state.asStateFlow()
 
     private var sealer: Sealer? = null
+    private val known by lazy { questions() }
     private val files = mutableMapOf<LocalDate, DataFile>()
 
     private val keyFile get() = File(dir, "key")
@@ -281,7 +284,17 @@ class JournalStore(
         }
 
     private fun encode(entry: Entry): String =
-        json.encodeToString(Page(VERSION, entry.text, photos = entry.photos, created = entry.created, modified = entry.modified))
+        json.encodeToString(
+            Page(
+                VERSION,
+                entry.text,
+                photos = entry.photos,
+                created = entry.created,
+                modified = entry.modified,
+                question = entry.question,
+                highlight = entry.highlight,
+            ),
+        )
 
     private fun parse(
         date: LocalDate,
@@ -289,7 +302,8 @@ class JournalStore(
     ): Entry {
         val page = json.decodeFromString<Page>(text)
         if (page.version > VERSION) throw NewerDataException(date.toString())
-        return OldMood.keep(Entry(date, page.text, page.photos, page.created, page.modified), page.mood)
+        val entry = OldMood.keep(Entry(date, page.text, page.photos, page.created, page.modified, highlight = page.highlight), page.mood)
+        return if (page.question == IN_TEXT) entry.splitQuestion(known) else entry.copy(question = page.question)
     }
 
     @Serializable
@@ -301,10 +315,14 @@ class JournalStore(
         val photos: List<String> = emptyList(),
         val created: Long = 0,
         val modified: Long = 0,
+        /** Missing in pages from before 0.4.0, which have it in the text. */
+        val question: String? = IN_TEXT,
+        val highlight: String = "",
     )
 
     private companion object {
         const val VERSION = 1
+        const val IN_TEXT = ""
         const val MARKER = "journal"
         const val TEMP = ".tmp"
         const val DATE_LENGTH = 10

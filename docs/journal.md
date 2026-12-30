@@ -1,6 +1,6 @@
 # Journal: spec
 
-Package `io.github.michaelmassoni.tessera.journal`. Status: v0.3.
+Package `io.github.michaelmassoni.tessera.journal`. Status: v0.4.
 
 ## Goals
 
@@ -20,15 +20,19 @@ One page for each date, never two. Opening today again later goes back to the sa
 - **Photos:** from the system photo picker (no permission), up to 10 at a time. Each is a copy, at most 2048 px
   on its longer side, so deleting the original doesn't take it out of the journal. Shown in a row above the
   text; tapping one opens it full screen, where swiping moves between the day's photos.
+- **Highlight:** a line of its own for the best of the day, apart from the question and the text. Optional; one alone is
+  a page. The timeline shows it with a star.
 - **Question:** a page without text offers a question to start from ("What made you smile today?"), from a list
-  in the app. **Another question** shows the next; **Answer** puts it at the top of the page and opens the
-  keyboard. Each date starts on its own question. From 25 to 31 December
+  in the app. **Another question** shows the next; **Answer** keeps it in a card above
+  the text and opens the keyboard; the card's cross removes it. The question isn't part of the text: the timeline and
+  search leave it out, Share and the export include it, and without an answer or photos the page isn't kept. Pages
+  from before 0.4.0 have it in the text; it's moved out when they're read. Each date starts on its own question. From 25 to 31 December
   they're about the year instead. The first and last day of each month, Valentine's Day, 29 February, Easter Sunday
   (Western), Halloween, Christmas Eve and Day, and New Year's Eve and Day start on one of their own. Holidays whose
   date depends on the country are left out, and so are the seasons. Can be turned off.
 - **Past days** can be written and changed; days to come can't.
 - **Date:** the title, shortened when Undo and Redo or large text leave less room; TalkBack reads it in full.
-- **Menu:** Share (the text), Delete (with Undo). A page with no text or photos isn't kept.
+- **Menu:** Share (the text), Delete (with Undo). A page with no text, highlight or photos isn't kept.
 
 There's no mood tracking: it was removed in 0.3.0 (docs/decisions.md, 2026-12-30). A day from before then with only
 a mood keeps it as its text ("Mood: Good"), so it isn't lost and still counts for the streak. Beside text or photos
@@ -59,9 +63,12 @@ timeline, hidden while searching:
   **Write** (the button) opens today.
 - **On this day:** above the timeline, the pages from this date in earlier years, each headed "1 year ago".
   A page of 29 February also shows on 28 February in years without one.
-- **Search:** every word typed must be in the page's text, ignoring case and accents, as you type.
+- **Search:** every word typed must be in the page's text or highlight, ignoring case and accents, as you type.
 - **Calendar:** a month at a time, by swiping, with the arrows, or with **Go to date**. Written days are filled.
   Tapping a day opens its page. Weeks start on the locale's first day.
+- **Highlights:** a year's highlights, from January, under their months; tapping one opens its page, and arrows go to
+  other years. The star in the calendar opens it at any time. From 25 December to 14 January a card on the timeline
+  offers it: this year's until the 31st, then last year's. Not without any highlights.
 - **Lock:** as in Authenticator.
 
 | Window | Layout |
@@ -92,7 +99,7 @@ timeline, hidden while searching:
 - **Automatic backups without a password leave Journal out**, like Authenticator, and say so. With a password it's
   in. (An app from before this, running the automatic backups, doesn't know Journal and would include it: all
   the apps have to be updated with Journal's first release.)
-- **Export:** a zip with a Markdown file for each page (`2026-12-22.md`, the date in front matter) and a `photos`
+- **Export:** a zip with a Markdown file for each page (`2026-12-22.md`, the date, highlight and question in front matter) and a `photos`
   folder, readable without Tessera. It warns that it isn't encrypted, and asks to unlock if the lock is on.
 - **Import** reads the same zip. A date that already has a page is left as it is, and the message says how many.
 
@@ -115,7 +122,7 @@ The timeline offers the reminder once there's a page, until it's answered or set
 - **One damaged page** is set aside by `DataFile`; the others are unaffected, and no photos are tidied away.
 - **A restore** is built beside the old journal and swapped in whole.
 - Photos no page uses are deleted when the app starts, so Undo works until then.
-- Pure and unit tested: `Entry`, `Timeline` (months, on this day, search), `Streak`, `MonthGrid`, `Questions`, `Occasion`, `Reminder`,
+- Pure and unit tested: `Entry`, `Timeline` (months, on this day, search), `Streak`, `MonthGrid`, `Questions`, `Occasion`, `Highlights`, `Reminder`,
   `Sealer`, `JournalStore`, `MarkdownZip`.
 
 ## Accessibility

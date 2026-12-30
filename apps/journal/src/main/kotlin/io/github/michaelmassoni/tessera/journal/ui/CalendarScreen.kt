@@ -84,6 +84,9 @@ internal fun CalendarScreen(
                     }
                 },
                 actions = {
+                    IconButton(onClick = { actions.open(Page.Highlights(MonthGrid.month(pager.currentPage).year)) }) {
+                        Icon(painterResource(DesignR.drawable.ic_star), stringResource(R.string.highlights))
+                    }
                     IconButton(onClick = { choosing = true }) {
                         Icon(painterResource(DesignR.drawable.ic_event), stringResource(R.string.go_to_date))
                     }
