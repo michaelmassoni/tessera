@@ -22,6 +22,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
@@ -59,11 +60,16 @@ import io.github.michaelmassoni.tessera.health.engine.Dose
 import io.github.michaelmassoni.tessera.health.engine.DoseKey
 import io.github.michaelmassoni.tessera.health.engine.DoseLog
 import io.github.michaelmassoni.tessera.health.engine.DoseStatus
+import io.github.michaelmassoni.tessera.health.engine.DoseUnit
 import io.github.michaelmassoni.tessera.health.engine.Medication
+import io.github.michaelmassoni.tessera.health.engine.Repeat
 import io.github.michaelmassoni.tessera.health.engine.critical
+import io.github.michaelmassoni.tessera.health.engine.lastTaken
+import io.github.michaelmassoni.tessera.health.engine.supply
 import io.github.michaelmassoni.tessera.health.reminders.CriticalProblem
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
@@ -76,6 +82,7 @@ internal fun MedicationsToday(
     state: HealthState,
     onAll: () -> Unit,
     onAnswer: (List<DoseKey>, DoseStatus?) -> Unit,
+    onTake: (String) -> Unit,
     onOpen: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -92,7 +99,7 @@ internal fun MedicationsToday(
             )
             TextButton(onClick = onAll) { Text(stringResource(R.string.see_all)) }
         }
-        DoseList(state, onAnswer, onOpen)
+        DoseList(state, onAnswer, onTake, onOpen)
     }
 }
 
@@ -101,10 +108,12 @@ internal fun MedicationsToday(
 private fun DoseList(
     state: HealthState,
     onAnswer: (List<DoseKey>, DoseStatus?) -> Unit,
+    onTake: (String) -> Unit,
     onOpen: (String) -> Unit,
 ) {
     val doses = state.medications.checklist(state.today.atTime(state.time))
-    if (doses.isEmpty()) {
+    val needed = state.medications.medications.filter { m -> m.asNeeded && m.courses.any { state.today.toEpochDay() in it } }
+    if (doses.isEmpty() && needed.isEmpty()) {
         Text(
             stringResource(R.string.no_doses_today),
             style = MaterialTheme.typography.bodyMedium,
@@ -136,6 +145,15 @@ private fun DoseList(
             }
         }
         group.forEach { DoseRow(it, label, whichOf(it, group), onAnswer, onOpen) }
+    }
+    if (needed.isNotEmpty()) {
+        Text(
+            stringResource(R.string.as_needed),
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp).semantics { heading() },
+        )
+        needed.forEach { NeededRow(it, state, onAnswer, onTake, onOpen) }
     }
 }
 
@@ -200,6 +218,75 @@ private fun DoseRow(
     ) { Text(dose.medication.name) }
 }
 
+/** An as-needed medication: when it was last taken, and a button for taking it now. */
+@Composable
+private fun NeededRow(
+    medication: Medication,
+    state: HealthState,
+    onAnswer: (List<DoseKey>, DoseStatus?) -> Unit,
+    onTake: (String) -> Unit,
+    onOpen: (String) -> Unit,
+) {
+    var menu by remember { mutableStateOf(false) }
+    val last = state.medications.lastTaken(medication)
+    ListItem(
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        leadingContent = { Icon(painterResource(R.drawable.ic_pill), null) },
+        supportingContent = {
+            Column {
+                Text(neededText(LocalResources.current, medication))
+                Text(lastText(last, state.today))
+            }
+        },
+        trailingContent = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                val named = stringResource(R.string.take_named, medication.name)
+                FilledTonalButton(onClick = { onTake(medication.id) }, modifier = Modifier.semantics { contentDescription = named }) {
+                    Text(stringResource(R.string.take))
+                }
+                Box {
+                    IconButton(onClick = { menu = true }) {
+                        Icon(
+                            painterResource(DesignR.drawable.ic_more_vert),
+                            stringResource(R.string.dose_options, medication.name, stringResource(R.string.as_needed)),
+                        )
+                    }
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        if (last != null && last.asNeeded && last.day == state.today.toEpochDay()) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.take_back)) },
+                                onClick = {
+                                    menu = false
+                                    onAnswer(listOf(DoseKey(medication.id, last.day, last.timeId)), null)
+                                },
+                            )
+                        }
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.history)) },
+                            onClick = {
+                                menu = false
+                                onOpen(medication.id)
+                            },
+                        )
+                    }
+                }
+            }
+        },
+    ) { Text(medication.name) }
+}
+
+/** "Last taken 14:20", with the date when it wasn't today. */
+@Composable
+private fun lastText(
+    last: DoseLog?,
+    today: LocalDate,
+): String {
+    if (last == null) return stringResource(R.string.dose_not_taken)
+    val time = timeText(last.time())
+    if (last.day == today.toEpochDay()) return stringResource(R.string.last_taken, time)
+    return stringResource(R.string.last_taken_on, dateText(LocalDate.ofEpochDay(last.day)), time)
+}
+
 /** "08:00", or "Any time". */
 @Composable
 private fun doseTime(dose: Dose): String = if (dose.time.anyTime) stringResource(R.string.any_time) else timeText(dose.time.time)
@@ -237,6 +324,7 @@ internal fun MedicationsScreen(
     onOpen: (String) -> Unit,
     onNew: () -> Unit,
     onAnswer: (List<DoseKey>, DoseStatus?) -> Unit,
+    onTake: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val (current, stopped) = state.medications.medications.partition { it.current(state.today) }
@@ -274,7 +362,7 @@ internal fun MedicationsScreen(
             } else {
                 item {
                     ListHeading(stringResource(R.string.today))
-                    DoseList(state, onAnswer, onOpen)
+                    DoseList(state, onAnswer, onTake, onOpen)
                 }
             }
             if (current.isNotEmpty()) {
@@ -282,14 +370,14 @@ internal fun MedicationsScreen(
                     HorizontalDivider(Modifier.padding(top = 8.dp))
                     ListHeading(stringResource(current.title()))
                 }
-                items(current, key = { it.id }) { MedicationRow(it, state.today, onOpen) }
+                items(current, key = { it.id }) { MedicationRow(it, state, onOpen) }
             }
             if (stopped.isNotEmpty()) {
                 item {
                     HorizontalDivider(Modifier.padding(top = 8.dp))
                     ListHeading(stringResource(R.string.stopped))
                 }
-                items(stopped, key = { it.id }) { MedicationRow(it, state.today, onOpen) }
+                items(stopped, key = { it.id }) { MedicationRow(it, state, onOpen) }
             }
         }
     }
@@ -303,7 +391,7 @@ private fun ListHeading(text: String) {
 @Composable
 private fun MedicationRow(
     medication: Medication,
-    today: LocalDate,
+    state: HealthState,
     onOpen: (String) -> Unit,
 ) {
     ListItem(
@@ -311,21 +399,27 @@ private fun MedicationRow(
         leadingContent = { Icon(painterResource(R.drawable.ic_pill), null) },
         supportingContent = {
             val course = medication.courses.lastOrNull()
-            Text(
-                if (medication.current(today) || course == null) {
-                    planText(medication)
-                } else {
-                    courseText(course, today)
-                },
-            )
+            if (medication.current(state.today) || course == null) {
+                val low = state.medications.supply(medication, state.today)?.takeIf { it.low(state.medications.lowDays) }
+                Column {
+                    Text(planText(medication))
+                    if (low != null) {
+                        val text = listOfNotNull(stringResource(R.string.running_low), coversText(LocalResources.current, low))
+                        Text(text.joinToString(" · "), color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            } else {
+                Text(courseText(course, state.today))
+            }
         },
     ) { Text(listOf(medication.name, medication.strength).filter { it.isNotBlank() }.joinToString(" · ")) }
 }
 
 /** "Every day · 08:00, 20:00". */
 @Composable
-private fun planText(medication: Medication): String =
-    listOfNotNull(
+private fun planText(medication: Medication): String {
+    if (medication.asNeeded) return stringResource(R.string.as_needed)
+    return listOfNotNull(
         repeatText(medication.plan.repeat),
         medication.plan.times
             .filterNot { it.anyTime }
@@ -336,6 +430,7 @@ private fun planText(medication: Medication): String =
             .takeIf { it > 0 }
             ?.let { pluralStringResource(R.plurals.any_time_a_day, it, it) },
     ).joinToString(" · ")
+}
 
 @Composable
 private fun courseText(
@@ -360,6 +455,9 @@ internal fun MedicationScreen(
     onBack: () -> Unit,
     onEdit: () -> Unit,
     onAnswer: (List<DoseKey>, DoseStatus?) -> Unit,
+    onTake: (LocalDateTime) -> Unit,
+    onStock: (Double?, DoseUnit) -> Unit,
+    onRefill: (Double) -> Unit,
     onStop: () -> Unit,
     onFixCritical: () -> Unit,
     onRestart: () -> Unit,
@@ -427,7 +525,12 @@ internal fun MedicationScreen(
                     style = MaterialTheme.typography.bodyLarge,
                     color = muted,
                 )
-                if (current) {
+                if (current && medication.asNeeded) {
+                    val last = state.medications.lastTaken(medication)
+                    listOf(neededText(resources, medication), lastText(last, state.today)).forEach {
+                        Text(it, style = MaterialTheme.typography.bodyLarge, color = muted)
+                    }
+                } else if (current) {
                     val any = medication.plan.times.count { it.anyTime }
                     medication.plan.times
                         .distinctBy { if (it.anyTime) "" else it.id }
@@ -443,18 +546,16 @@ internal fun MedicationScreen(
                         }
                 }
             }
+            StockBlock(medication, state, onStock, onRefill)
             MedicationCalendar(medication, state.medications, state.today, onDay = { day = it.toEpochDay() })
             val (taken, total) = state.medications.adherence(medication, state.today)
+            val needed = state.medications.takenAsNeeded(medication, state.today)
             InfoBlock(
                 stringResource(R.string.last_30_days),
-                listOf(
-                    if (total ==
-                        0
-                    ) {
-                        stringResource(R.string.no_doses_yet)
-                    } else {
-                        pluralStringResource(R.plurals.doses_taken_of, total, taken, total)
-                    },
+                listOfNotNull(
+                    pluralStringResource(R.plurals.doses_taken_of, total, taken, total).takeIf { total > 0 },
+                    pluralStringResource(R.plurals.doses_as_needed, needed, needed).takeIf { needed > 0 },
+                    stringResource(R.string.no_doses_yet).takeIf { total == 0 && needed == 0 },
                 ),
             )
             if (medication.courses.isNotEmpty()) {
@@ -464,7 +565,7 @@ internal fun MedicationScreen(
     }
     day?.let { epochDay ->
         ModalBottomSheet(onDismissRequest = { day = null }) {
-            DaySheet(medication, state, LocalDate.ofEpochDay(epochDay), onAnswer)
+            DaySheet(medication, state, LocalDate.ofEpochDay(epochDay), onAnswer, onTake)
         }
     }
     if (stopping) {
@@ -528,6 +629,7 @@ internal fun DaySheet(
     state: HealthState,
     date: LocalDate,
     onAnswer: (List<DoseKey>, DoseStatus?) -> Unit,
+    onTake: (LocalDateTime) -> Unit,
 ) {
     Column(
         Modifier
@@ -544,7 +646,8 @@ internal fun DaySheet(
         )
         val resources = LocalResources.current
         val doses = state.medications.doses(medication, date)
-        doses.forEach { dose ->
+        doses.filter { it.asNeeded }.forEach { NeededDose(it) { onAnswer(listOf(it.key), null) } }
+        doses.filterNot { it.asNeeded }.forEach { dose ->
             val time = listOfNotNull(doseTime(dose), whichOf(dose, doses)).joinToString()
             Column {
                 Text(
@@ -566,6 +669,37 @@ internal fun DaySheet(
                     }
                 }
             }
+        }
+        val day = date.toEpochDay()
+        if (medication.planOn(day).repeat == Repeat.AsNeeded && medication.courses.any { day in it }) {
+            var adding by rememberSaveable { mutableStateOf(false) }
+            TextButton(onClick = { adding = true }) { Text(stringResource(R.string.add_dose)) }
+            if (adding) {
+                TimeDialog(
+                    if (date == state.today) state.time else LocalTime.NOON,
+                    onPick = { onTake(date.atTime(it)) },
+                    onDismiss = { adding = false },
+                )
+            }
+        }
+    }
+}
+
+/** A dose taken as needed, with a button to take it out again. */
+@Composable
+private fun NeededDose(
+    dose: Dose,
+    onRemove: () -> Unit,
+) {
+    val time = timeText(dose.time.time)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            time + " · " + amountText(LocalResources.current, dose.time.unit, dose.time.amount),
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.weight(1f),
+        )
+        IconButton(onClick = onRemove) {
+            Icon(painterResource(DesignR.drawable.ic_close), stringResource(R.string.remove_dose, time))
         }
     }
 }

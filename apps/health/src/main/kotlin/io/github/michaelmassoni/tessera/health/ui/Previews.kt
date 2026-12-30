@@ -42,17 +42,20 @@ import io.github.michaelmassoni.tessera.health.engine.RouteState
 import io.github.michaelmassoni.tessera.health.engine.Schedule
 import io.github.michaelmassoni.tessera.health.engine.Series
 import io.github.michaelmassoni.tessera.health.engine.Span
+import io.github.michaelmassoni.tessera.health.engine.Stock
 import io.github.michaelmassoni.tessera.health.engine.Summaries
 import io.github.michaelmassoni.tessera.health.engine.TileSize
 import io.github.michaelmassoni.tessera.health.engine.TileSpec
 import io.github.michaelmassoni.tessera.health.engine.Units
 import io.github.michaelmassoni.tessera.health.engine.WorkoutDetail
 import io.github.michaelmassoni.tessera.health.engine.WorkoutType
+import io.github.michaelmassoni.tessera.health.engine.take
 import io.github.michaelmassoni.tessera.health.reminders.CriticalProblem
 import io.github.michaelmassoni.tessera.health.ui.strength.NoStrength
 import io.github.michaelmassoni.tessera.health.widget.HealthWidgetSettings
 import io.github.michaelmassoni.tessera.health.widget.HealthWidgetSettingsScreen
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.ZoneOffset
 import kotlin.math.sin
 
@@ -183,6 +186,22 @@ private object NoActions : HealthActions {
     override fun answerDoses(
         keys: List<DoseKey>,
         status: DoseStatus?,
+    ) = Unit
+
+    override fun takeNeeded(
+        id: String,
+        at: LocalDateTime?,
+    ) = Unit
+
+    override fun setStock(
+        id: String,
+        amount: Double?,
+        unit: DoseUnit,
+    ) = Unit
+
+    override fun refill(
+        id: String,
+        amount: Double,
     ) = Unit
 
     override fun countSteps(on: Boolean) = Unit
@@ -595,7 +614,7 @@ private fun MedicationEditPreview() = App(medicationSample, EDIT_MEDICATION + "m
 private fun MedicationDayPreview() {
     TesseraTheme(dynamicColor = false) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surfaceContainerLow) {
-            DaySheet(sampleMedications.medications.first(), medicationSample, dosesDay.minusDays(2)) { _, _ -> }
+            DaySheet(sampleMedications.medications.first(), medicationSample, dosesDay.minusDays(2), { _, _ -> }, {})
         }
     }
 }
@@ -642,6 +661,55 @@ private fun MedicationsAnyTimePreview() = App(anyTimeSample, MEDICATIONS)
 @TesseraPreviews
 @Composable
 private fun SupplementEditPreview() = App(anyTimeSample, EDIT_MEDICATION + "creatine")
+
+/** A painkiller taken as needed, and magnesium with a few days left. */
+private val neededSample
+    get(): HealthState {
+        val zone = ZoneOffset.ofTotalSeconds(OFFSET)
+        val needed =
+            medication("ibuprofen", "Ibuprofen", dosesDay.minusDays(20), listOf(DoseTime("n", 480, 2.0, unit = DoseUnit.Tablet)))
+        val asNeeded =
+            needed.copy(
+                strength = "200 mg",
+                form = DoseForm.Tablet,
+                plans = listOf(needed.plan.copy(repeat = Repeat.AsNeeded)),
+                stock = Stock(48.0, 0, DoseUnit.Tablet),
+            )
+        val data =
+            sampleMedications
+                .copy(medications = sampleMedications.medications.map { if (it.id == "magnesium") it.copy(stock = Stock(50.0, 0)) else it })
+                .save(asNeeded)
+                .take("ibuprofen", dosesDay.minusDays(6).atTime(21, 10), zone)
+                .take("ibuprofen", dosesDay.atTime(6, 40), zone)
+                .take("ibuprofen", dosesDay.atTime(11, 15), zone)
+        return medicationSample.copy(medications = data)
+    }
+
+@TesseraPreviews
+@Composable
+private fun MedicationsNeededPreview() = App(neededSample, MEDICATIONS)
+
+@TesseraPreviews
+@Composable
+private fun MedicationNeededPreview() = App(neededSample, MEDICATION + "ibuprofen")
+
+@TesseraPreviews
+@Composable
+private fun MedicationLowPreview() = App(neededSample, MEDICATION + "magnesium")
+
+@TesseraPreviews
+@Composable
+private fun MedicationNeededEditPreview() = App(neededSample, EDIT_MEDICATION + "ibuprofen")
+
+@TesseraPreviews
+@Composable
+private fun MedicationNeededDayPreview() {
+    TesseraTheme(dynamicColor = false) {
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+            DaySheet(neededSample.medications.medications.last(), neededSample, dosesDay, { _, _ -> }, {})
+        }
+    }
+}
 
 @TesseraPreviews
 @Composable

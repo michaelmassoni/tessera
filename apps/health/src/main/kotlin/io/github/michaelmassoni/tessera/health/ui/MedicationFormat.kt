@@ -73,12 +73,21 @@ fun unitText(
     amount: Double,
 ): String = resources.getQuantityText(unitPlural(unit), if (amount == 1.0) 1 else 2).toString()
 
-/** An amount without needless decimals: "2", "0.5". */
+/** An amount without needless decimals: "2", "0.5", "5,000". Some doses are as small as 0.0125 mg. */
 fun plainAmount(amount: Double): String =
     NumberFormat
         .getNumberInstance()
-        .apply { maximumFractionDigits = 2 }
+        .apply { maximumFractionDigits = 4 }
         .format(amount)
+
+/** The same to edit, exact and without separators for thousands: "5000". */
+fun editableAmount(amount: Double): String =
+    NumberFormat
+        .getNumberInstance()
+        .apply {
+            isGroupingUsed = false
+            maximumFractionDigits = 9
+        }.format(amount)
 
 /** "2 capsules". */
 fun amountText(
@@ -101,13 +110,9 @@ fun repeatText(repeat: Repeat): String {
     val locale = LocalConfiguration.current.locales[0]
     return when (repeat) {
         Repeat.Daily -> stringResource(R.string.schedule_daily)
-
         is Repeat.Weekdays -> repeat.days.sorted().joinToString(", ") { DayOfWeek.of(it).getDisplayName(TextStyle.SHORT, locale) }
-
         is Repeat.EveryDays -> pluralStringResource(R.plurals.every_days, repeat.every, repeat.every)
-
-        // Not offered yet (docs/health.md, Medications).
-        Repeat.AsNeeded -> ""
+        Repeat.AsNeeded -> stringResource(R.string.as_needed)
     }
 }
 

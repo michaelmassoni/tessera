@@ -62,13 +62,26 @@ object Export {
     private fun clock(minutes: Int): String = "%02d:%02d".format(java.util.Locale.ROOT, minutes / 60, minutes % 60)
 
     /** One row for each medication; its courses as "first..last", the last one open while it's going. */
-    fun medications(data: MedicationData): String =
+    fun medications(
+        data: MedicationData,
+        today: LocalDate = LocalDate.now(),
+    ): String =
         buildString {
-            appendLine(row("id", "name", "kind", "strength", "form", "note", "schedule", "times", "courses", "reminder"))
+            appendLine(
+                row("id", "name", "kind", "strength", "form", "note", "schedule", "times", "courses", "reminder", "stock", "stock_unit"),
+            )
             data.medications.forEach { m ->
                 val times =
                     m.plan.times.joinToString("; ") {
-                        (if (it.anyTime) "any" else clock(it.minutes)) + "x" + it.amount + " " +
+                        (
+                            if (m.asNeeded) {
+                                ""
+                            } else if (it.anyTime) {
+                                "anyx"
+                            } else {
+                                clock(it.minutes) + "x"
+                            }
+                        ) + it.amount + " " +
                             it.unit.name.lowercase()
                     }
                 val courses =
@@ -80,6 +93,7 @@ object Export {
                                 .orEmpty()
                     }
                 val form = m.form.name.lowercase()
+                val supply = data.supply(m, today)
                 appendLine(
                     row(
                         m.id,
@@ -92,6 +106,8 @@ object Export {
                         times,
                         courses,
                         m.reminder.name.lowercase(),
+                        supply?.left,
+                        supply?.unit?.name?.lowercase(),
                     ),
                 )
             }

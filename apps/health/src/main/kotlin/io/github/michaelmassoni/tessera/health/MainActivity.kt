@@ -35,6 +35,7 @@ import io.github.michaelmassoni.tessera.health.engine.CustomEntry
 import io.github.michaelmassoni.tessera.health.engine.CustomType
 import io.github.michaelmassoni.tessera.health.engine.DoseKey
 import io.github.michaelmassoni.tessera.health.engine.DoseStatus
+import io.github.michaelmassoni.tessera.health.engine.DoseUnit
 import io.github.michaelmassoni.tessera.health.engine.Habit
 import io.github.michaelmassoni.tessera.health.engine.HealthData
 import io.github.michaelmassoni.tessera.health.engine.Medication
@@ -46,13 +47,16 @@ import io.github.michaelmassoni.tessera.health.engine.RoutePoint
 import io.github.michaelmassoni.tessera.health.engine.Routes
 import io.github.michaelmassoni.tessera.health.engine.Series
 import io.github.michaelmassoni.tessera.health.engine.StepsSeen
+import io.github.michaelmassoni.tessera.health.engine.Stock
 import io.github.michaelmassoni.tessera.health.engine.Units
 import io.github.michaelmassoni.tessera.health.engine.WorkoutDetail
 import io.github.michaelmassoni.tessera.health.engine.WorkoutType
+import io.github.michaelmassoni.tessera.health.engine.refill
 import io.github.michaelmassoni.tessera.health.engine.strength.ActiveSession
 import io.github.michaelmassoni.tessera.health.engine.strength.Routine
 import io.github.michaelmassoni.tessera.health.engine.strength.Session
 import io.github.michaelmassoni.tessera.health.engine.strength.StrengthData
+import io.github.michaelmassoni.tessera.health.engine.take
 import io.github.michaelmassoni.tessera.health.engine.tracksRoute
 import io.github.michaelmassoni.tessera.health.reminders.CriticalProblem
 import io.github.michaelmassoni.tessera.health.reminders.HabitReminders
@@ -448,6 +452,29 @@ class MainActivity : ComponentActivity() {
             keys: List<DoseKey>,
             status: DoseStatus?,
         ) = changeMedications { it.answer(keys, status, LocalDateTime.now(), ZoneId.systemDefault()) }
+
+        override fun takeNeeded(
+            id: String,
+            at: LocalDateTime?,
+        ) {
+            val now = LocalDateTime.now()
+            changeMedications { it.take(id, minOf(at ?: now, now), ZoneId.systemDefault()) }
+        }
+
+        override fun setStock(
+            id: String,
+            amount: Double?,
+            unit: DoseUnit,
+        ) {
+            val stock = amount?.let { Stock(it, System.currentTimeMillis(), unit) }
+            changeMedications { data -> data.medication(id)?.let { data.save(it.copy(stock = stock)) } ?: data }
+            if (stock != null) askNotificationsIfNeeded()
+        }
+
+        override fun refill(
+            id: String,
+            amount: Double,
+        ) = changeMedications { it.refill(id, amount, System.currentTimeMillis(), LocalDate.now()) }
 
         override fun countSteps(on: Boolean) {
             when {

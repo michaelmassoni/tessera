@@ -76,6 +76,7 @@ internal fun TodayScreen(
     onMedication: (String) -> Unit,
     onFixCritical: () -> Unit,
     onAnswer: (List<DoseKey>, DoseStatus?) -> Unit,
+    onTake: (String) -> Unit,
     editing: Boolean,
     onEditing: (Boolean) -> Unit,
     onPrefs: ((Prefs) -> Prefs) -> Unit,
@@ -195,6 +196,7 @@ internal fun TodayScreen(
                                     state,
                                     onAll = onMedications,
                                     onAnswer = onAnswer,
+                                    onTake = onTake,
                                     onOpen = onMedication,
                                     modifier = Modifier.padding(vertical = 8.dp),
                                 )

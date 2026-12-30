@@ -1,0 +1,1 @@
+As-needed medications: tap Take when you take one, and see when the last was. Track what's left of anything you take, with a notification when it's running low. Fixed: editing an amount of 1,000 or more changed it (5,000 mg became 5 mg), and small amounts like 0.125 mg were rounded.
