@@ -443,22 +443,28 @@ in 0.1: Weather's charts (temperature curves, rain bars by hour) share no code w
 ## Medications
 
 Added 2026-12-30 at the maintainer's request (docs/decisions.md): medications and supplements, checked off
-each day, with reminders and a history of the days they were and weren't taken. Built in three steps: tracking
-(1.9), Critical reminders (1.10), then as-needed medications and stock (1.11). The page is titled
+each day, with reminders and a history of the days they were and weren't taken. Tracking came first (1.9), then
+Critical reminders (1.10); as-needed medications and stock are still to come. The page is titled
 **Medications & supplements**; reminders speak of a "dose", which suits both.
 
 Health records and reminds. It gives no dosing advice, checks no interactions and has no list of drugs.
 Tasks' reminders (docs/tasks.md) stay as they are.
 
-- **A medication** has a name, a strength as on the packet ("500 mg"), a form (capsule, tablet, drop, ml, puff,
-  sachet, unit, dose), a note ("with food") and a reminder level.
-- **Its days**: every day, certain weekdays, every N days, or as needed. **Its doses**: one or more times a
-  day, each with an amount (halves allowed). A change applies from today; earlier days keep what they had.
+- **Medication or supplement** is the first choice when adding one (it starts as the last one added). The words
+  follow it, and only a medication can be Critical. It can be switched in Edit.
+- **Each** has a name, a strength as on the packet ("500 mg"), a note ("with food"), a reminder level and a form,
+  which says what its amounts count: capsule, tablet, softgel, gummy, powder in grams or in scoops, liquid (ml),
+  drops, sachet, spray, inhaler (puffs), patch, injection (units) or other (doses).
+- **Its days**: every day, certain weekdays, every N days, or as needed. **Its doses**: at set times, one
+  or more a day, each with an amount (halves allowed); or at **any time**, so many times a day, like creatine once
+  a day. A change applies from today; earlier days keep what they had.
 - **Courses**: a first day and, if known, a last one. **Stop** ends the course (today, if a dose was answered
   today; otherwise yesterday) and **Start again** begins another. Days outside a course are never missed.
 - **A dose** is taken, skipped or not answered; one not answered is missed once its day is over. An answer keeps
   the time and amount it was given with, even when the plan changes. Answers are set, never counted, so a double
   tap can't record two.
+- **An any-time dose** is on the list all day, under "Any time" after the timed ones, and is missed only once the
+  day is over (and, like the others, can be answered for 6 hours more). Several a day are numbered "1 of 2".
 - **Days before it was added** have "No record" rather than being missed. When the first day is in the past,
   saving offers to mark the earlier days as taken; they can also be filled in one by one.
 
@@ -467,7 +473,7 @@ Tasks' reminders (docs/tasks.md) stay as they are.
 - **Today**: a Medications card above Habits, once there is a medication: today's doses under their times. A tap
   ticks one off or takes it back; its ⋮ menu has **Skip** and **History**. A time with two or more to take has
   **Take all**. Last night's unanswered doses stay for 6 hours after their time, so a 22:00 dose can be answered
-  after midnight (it still belongs to the day before). Log > **New medication or supplement** adds one.
+  after midnight (it still belongs to the day before). Log > **New medication or supplement** adds one, titled "New medication" or "New supplement".
 - **Medications & supplements** (the card's See all): the same list for today, then every medication, those
   stopped under a heading of their own.
 - **A medication**: a calendar month with previous and next, each day marked taken, partly taken, skipped,
@@ -482,6 +488,8 @@ Tasks' reminders (docs/tasks.md) stay as they are.
   share one notification, "Time for your 08:00 dose", with **Taken** and **Skip** for all it lists. It opens
   the Medications page. It goes, or lists what's left, once doses are answered elsewhere. On a locked phone
   that hides sensitive notifications it doesn't name them.
+- **Any-time doses** remind once, at a time chosen for them (20:00 to start with), if they aren't taken by then:
+  "You have a dose left to take today".
 - One missed while the phone was off shows after the restart, while the dose is still on the list.
 - **Critical** (chosen per medication): exact, on a channel of its own at high importance, with its sound played as an
   alarm so silent mode doesn't mute it. It alerts again every 10 minutes (or 15 or 30: Settings > Notifications)
@@ -495,7 +503,7 @@ Tasks' reminders (docs/tasks.md) stay as they are.
 - Known limit: nothing reminds while the phone is off, or after a restart until it's first unlocked (Health's
   data is encrypted until then).
 
-**Stock** (1.11): what's left, less the doses taken since it was set, so taking an answer back puts it right;
+**Stock** (to come): what's left, less the doses taken since it was set, so taking an answer back puts it right;
 Refill adds to it, and a notification says when it's running low.
 
 **Data**: `medications.json` in the app's files, apart from `health.json` so ticking a dose rewrites less. The

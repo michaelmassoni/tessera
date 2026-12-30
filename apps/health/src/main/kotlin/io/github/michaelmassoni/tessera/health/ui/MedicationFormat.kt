@@ -28,6 +28,12 @@ fun formName(form: DoseForm): Int =
     when (form) {
         DoseForm.Capsule -> R.string.form_capsule
         DoseForm.Tablet -> R.string.form_tablet
+        DoseForm.Softgel -> R.string.form_softgel
+        DoseForm.Gummy -> R.string.form_gummy
+        DoseForm.Gram -> R.string.form_gram
+        DoseForm.Scoop -> R.string.form_scoop
+        DoseForm.Spray -> R.string.form_spray
+        DoseForm.Patch -> R.string.form_patch
         DoseForm.Drop -> R.string.form_drop
         DoseForm.Millilitre -> R.string.form_ml
         DoseForm.Puff -> R.string.form_puff
@@ -41,6 +47,12 @@ private fun formAmount(form: DoseForm): Int =
     when (form) {
         DoseForm.Capsule -> R.plurals.amount_capsule
         DoseForm.Tablet -> R.plurals.amount_tablet
+        DoseForm.Softgel -> R.plurals.amount_softgel
+        DoseForm.Gummy -> R.plurals.amount_gummy
+        DoseForm.Gram -> R.plurals.amount_gram
+        DoseForm.Scoop -> R.plurals.amount_scoop
+        DoseForm.Spray -> R.plurals.amount_spray
+        DoseForm.Patch -> R.plurals.amount_patch
         DoseForm.Drop -> R.plurals.amount_drop
         DoseForm.Millilitre -> R.plurals.amount_ml
         DoseForm.Puff -> R.plurals.amount_puff

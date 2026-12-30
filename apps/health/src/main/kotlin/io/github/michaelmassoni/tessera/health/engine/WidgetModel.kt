@@ -31,7 +31,7 @@ data class WidgetHabit(
 data class WidgetDose(
     val key: DoseKey,
     val name: String,
-    val time: LocalTime,
+    val time: LocalTime?,
     val taken: Boolean,
 )
 
@@ -60,7 +60,7 @@ object Widget {
         data
             .checklist(now)
             .filterNot { it.skipped }
-            .map { WidgetDose(it.key, it.medication.name, it.time.time, it.taken) }
+            .map { WidgetDose(it.key, it.medication.name, it.time.time.takeUnless { _ -> it.time.anyTime }, it.taken) }
 
     /**
      * The widget for [today]. [live] is today's total read just now (when Health may read in the

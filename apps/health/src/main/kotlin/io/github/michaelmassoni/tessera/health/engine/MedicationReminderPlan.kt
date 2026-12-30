@@ -11,9 +11,11 @@ data class DoseGroup(
     val minutes: Int,
     val doses: List<Dose>,
     val critical: Boolean = false,
+    /** Doses with no set time, not taken by the time to remind of them. */
+    val anyTime: Boolean = false,
 ) {
     /** The same for the same day, time and level, so a notification is replaced rather than added. */
-    val id: String get() = "${date.toEpochDay()}@$minutes" + if (critical) "!" else ""
+    val id: String get() = "${date.toEpochDay()}@$minutes" + (if (critical) "!" else "") + if (anyTime) "~" else ""
     val time: LocalTime get() = LocalTime.of(minutes / 60, minutes % 60)
 }
 
@@ -90,9 +92,9 @@ class MedicationReminderPlan(
         data
             .checklist(localTime(now, zone))
             .filter(::reminds)
-            .groupBy { Triple(it.date, it.time.minutes, it.medication.critical) }
+            .groupBy { DoseGroup(it.date, it.time.minutes, emptyList(), it.medication.critical, it.time.anyTime) }
             .filterValues { doses -> doses.any { dose -> alerts(dose).any { it in (checked + 1)..now } } }
-            .map { (at, doses) -> DoseGroup(at.first, at.second, doses, at.third) }
+            .map { (group, doses) -> group.copy(doses = doses) }
 
     companion object {
         /** The shortest repeat: in Doze, Android gives an app about one exact alarm every 9 minutes. */

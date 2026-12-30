@@ -234,8 +234,8 @@ class MedicationsTest {
         val med = medication(name = "Magnesium, citrate", end = today, times = listOf(morning, evening))
         val data = MedicationData(listOf(med)).take(key(today))
         val (header, row) = Export.medications(data).trim().lines()
-        assertEquals("id,name,strength,form,note,schedule,times,courses,reminder", header)
-        assertEquals("mag,\"Magnesium, citrate\",,capsule,,daily,08:00x1.0 20:00x2.0,2026-12-06..2026-12-16,normal", row)
+        assertEquals("id,name,kind,strength,form,note,schedule,times,courses,reminder", header)
+        assertEquals("mag,\"Magnesium, citrate\",medication,,capsule,,daily,08:00x1.0 20:00x2.0,2026-12-06..2026-12-16,normal", row)
         assertEquals(
             "mag,\"Magnesium, citrate\",2026-12-16,08:00,taken,2026-12-16T09:00+11:00,1.0",
             Export
@@ -368,5 +368,48 @@ class MedicationsTest {
     @Test fun `a critical dose from before it was added does not nag`() {
         val med = medication(created = today, createdMinutes = 9 * 60).copy(reminder = ReminderLevel.Critical)
         assertEquals(ms(today.plusDays(1).atTime(8, 0)), next(MedicationData(listOf(med)), today.atTime(9, 0)))
+    }
+
+    // Any time
+
+    private fun anyTime(count: Int = 1) = medication(times = List(count) { DoseTime("any$it", 20 * 60, 5.0, anyTime = true) })
+
+    @Test fun `an any-time dose is due all day, after the timed ones, and missed only once the day is over`() {
+        val data = MedicationData(listOf(anyTime())).save(medication("late", times = listOf(DoseTime("late", 23 * 60))))
+        assertEquals(listOf("late", "any0"), data.checklist(today.atTime(23, 50)).filter { it.date == today }.map { it.time.id })
+        val next = today.plusDays(1)
+        assertEquals(
+            setOf("late", "any0"),
+            data
+                .checklist(next.atTime(4, 0))
+                .filter { it.date == today }
+                .map { it.time.id }
+                .toSet(),
+        )
+        assertEquals(emptyList<Dose>(), data.checklist(next.atTime(6, 1)).filter { it.date == today })
+    }
+
+    @Test fun `one added in the evening can still be taken that day`() {
+        val med = anyTime().copy(created = today.toEpochDay(), createdMinutes = 22 * 60)
+        assertEquals(false, MedicationData(listOf(med)).doses(med, today).single().unrecorded)
+    }
+
+    @Test fun `an any-time dose reminds once, at the time chosen, of what is left`() {
+        val data = MedicationData(listOf(anyTime(2)))
+        assertEquals(ms(today.atTime(20, 0)), next(data, today.atTime(9, 0)))
+        val one = data.answer(listOf(DoseKey("mag", today.toEpochDay(), "any0")), DoseStatus.Taken, today.atTime(9, 0), zone)
+        val group = due(one, today.atTime(9, 0), today.atTime(20, 0)).single()
+        assertEquals(true, group.anyTime)
+        assertEquals(listOf("any1"), group.doses.map { it.time.id })
+    }
+
+    @Test fun `an answer stays an any-time one when the plan gets set times`() {
+        val med = anyTime()
+        val data =
+            MedicationData(
+                listOf(med),
+            ).answer(listOf(DoseKey("mag", today.toEpochDay(), "any0")), DoseStatus.Taken, today.atTime(9, 0), zone)
+        val changed = med.withPlan(Repeat.Daily, listOf(morning), today)
+        assertEquals(listOf(false, true), data.save(changed).doses(changed, today).map { it.time.anyTime })
     }
 }

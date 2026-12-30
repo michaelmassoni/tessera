@@ -47,7 +47,7 @@ receiving. No issues.
 ## Next, in this order
 
 - **Health's medications** (docs/health.md, Medications): tracking is 1.9 and Critical reminders 1.10; as-needed
-  medications and stock (1.11) are still to build.
+  medications and stock are still to build.
 0. **Translate**, the next new app: see [New apps](#new-apps-2026-12-22). Nothing is written for it yet.
    **Journal** 0.1.0 is built (docs/journal.md).
 1. **`androidx.pdf` for Files:** Files 1.0 ships on `1.0.0-beta01` (accepted 2026-12-16). Move to

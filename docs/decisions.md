@@ -25,6 +25,17 @@ CLAUDE.md said both "before every commit" and "once, before the PR". The maintai
 - **Run `scripts/check-changed.sh` once, before opening the PR.** CI runs the same script on every PR. This replaces
   "before a commit or PR" in "Check what a branch changes before a PR" below (2026-12-21).
 
+## 2026-12-30: Medication or supplement, more forms, and doses for any time (Accepted)
+
+The maintainer's feedback on Health 1.9: "New medication or supplement" wrapped as a title, the forms were odd (puff,
+unit, dose; no powder or gummy), and creatine is taken once a day at no set time.
+
+- **Medication or supplement is the first choice** on the page, and the title and wording follow it.
+- **Forms people know**, each saying what it counts. Those saved by 1.9 keep their meaning: puff is Inhaler, unit is
+  Injection, dose is Other.
+- **Any time** is a choice for the whole medication, not each dose, which keeps the page simple. It reminds only if
+  a dose is left at a time the user picks. As-needed medications and stock move to the release after.
+
 ## 2026-12-30: Health tracks medications and supplements (Accepted)
 
 The maintainer asked to record supplements: when they're on one, a check each day, and which days were missed, with
@@ -36,7 +47,7 @@ stronger reminders for people whose medication is critical. Medications were out
 - **"Medication", with "Medications & supplements"** as the page's title.
 - **Critical reminders repeat until answered**, for two hours, without Clock's full-screen alarm. They need
   `SCHEDULE_EXACT_ALARM`, asked only when a medication is first made Critical. Normal ones stay inexact, like habits'.
-- **Three releases:** tracking (1.9), Critical (1.10), as-needed medications and stock (1.11).
+- **In steps:** tracking (1.9), Critical (1.10), then as-needed medications and stock.
 - Tasks can still remind of medication; it has no history of missed days.
 
 ## 2026-12-30: Journal has no mood tracking (Accepted)
