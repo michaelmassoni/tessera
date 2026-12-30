@@ -166,6 +166,13 @@ class SettingsActivity : TesseraSettingsActivity() {
                     label = { pluralStringResource(R.plurals.every_minutes, it, it) },
                     onSelect = { minutes -> Thread { medicationStore.update { it.copy(repeatMinutes = minutes) } }.start() },
                 )
+                ChoiceSetting(
+                    title = stringResource(R.string.settings_low_stock),
+                    options = listOf(3, 7, 14, 30),
+                    selected = (medications ?: remember { medicationStore.current() }).lowDays,
+                    label = { pluralStringResource(R.plurals.low_stock_days, it, it) },
+                    onSelect = { days -> Thread { medicationStore.update { it.copy(lowDays = days) } }.start() },
+                )
             },
             measurementsCategory(loaded),
         )

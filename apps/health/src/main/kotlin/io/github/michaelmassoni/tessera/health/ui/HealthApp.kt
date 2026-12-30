@@ -20,6 +20,7 @@ import io.github.michaelmassoni.tessera.health.engine.CustomType
 import io.github.michaelmassoni.tessera.health.engine.Dashboard
 import io.github.michaelmassoni.tessera.health.engine.DoseKey
 import io.github.michaelmassoni.tessera.health.engine.DoseStatus
+import io.github.michaelmassoni.tessera.health.engine.DoseUnit
 import io.github.michaelmassoni.tessera.health.engine.Habit
 import io.github.michaelmassoni.tessera.health.engine.HealthData
 import io.github.michaelmassoni.tessera.health.engine.Medication
@@ -37,6 +38,7 @@ import io.github.michaelmassoni.tessera.health.ui.strength.StrengthApp
 import io.github.michaelmassoni.tessera.health.ui.strength.StrengthRoute
 import io.github.michaelmassoni.tessera.health.ui.strength.StrengthState
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
 
 /** Health Connect, as far as Today is concerned. */
@@ -134,6 +136,24 @@ interface HealthActions : WorkoutDetailSource {
     fun answerDoses(
         keys: List<DoseKey>,
         status: DoseStatus?,
+    )
+
+    /** Records a dose of an as-needed medication: now, or at an earlier [at]. */
+    fun takeNeeded(
+        id: String,
+        at: LocalDateTime? = null,
+    )
+
+    /** Sets what's left of a medication, or with null stops keeping track. */
+    fun setStock(
+        id: String,
+        amount: Double?,
+        unit: DoseUnit,
+    )
+
+    fun refill(
+        id: String,
+        amount: Double,
     )
 
     /** Turns counting steps with the phone on or off (asking for physical activity when on). */
@@ -311,6 +331,7 @@ fun HealthApp(
                     onMedication = { key = MEDICATION + it },
                     onFixCritical = actions::fixCritical,
                     onAnswer = actions::answerDoses,
+                    onTake = { actions.takeNeeded(it) },
                     editing = editing,
                     onEditing = { editing = it },
                     onPrefs = actions::updatePrefs,
@@ -426,6 +447,7 @@ fun HealthApp(
                     onOpen = { key = MEDICATION + it },
                     onNew = { key = NEW_MEDICATION },
                     onAnswer = actions::answerDoses,
+                    onTake = { actions.takeNeeded(it) },
                 )
             }
 
@@ -441,6 +463,9 @@ fun HealthApp(
                         onBack = ::back,
                         onEdit = { key = EDIT_MEDICATION + id },
                         onAnswer = actions::answerDoses,
+                        onTake = { actions.takeNeeded(id, it) },
+                        onStock = { amount, unit -> actions.setStock(id, amount, unit) },
+                        onRefill = { actions.refill(id, it) },
                         onStop = { actions.stopMedication(medication) },
                         onFixCritical = actions::fixCritical,
                         onRestart = { actions.saveMedication(medication.restart(state.today), false) },

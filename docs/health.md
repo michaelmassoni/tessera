@@ -444,7 +444,7 @@ in 0.1: Weather's charts (temperature curves, rain bars by hour) share no code w
 
 Added 2026-12-30 at the maintainer's request (docs/decisions.md): medications and supplements, checked off
 each day, with reminders and a history of the days they were and weren't taken. Tracking came first (1.9), then
-Critical reminders (1.10); as-needed medications and stock are still to come. The page is titled
+Critical reminders (1.10), then as-needed medications and stock (1.13). The page is titled
 **Medications & supplements**; reminders speak of a "dose", which suits both.
 
 Health records and reminds. It gives no dosing advice, checks no interactions and has no list of drugs.
@@ -468,6 +468,9 @@ Tasks' reminders (docs/tasks.md) stay as they are.
   tap can't record two.
 - **An any-time dose** is on the list all day, under "Any time" after the timed ones, and is missed only once the
   day is over (and, like the others, can be answered for 6 hours more). Several a day are numbered "1 of 2".
+- **As needed** (a painkiller): no days, times or reminders, and never missed. It has a **Take** button instead of a
+  tick, which records a dose now; two taps within a minute are one dose. It says when it was last taken. Doses taken
+  at other times are added, or taken out, on their day in the calendar.
 - **Days before it was added** have "No record" rather than being missed. When the first day is in the past,
   saving offers to mark the earlier days as taken; they can also be filled in one by one.
 
@@ -475,7 +478,8 @@ Tasks' reminders (docs/tasks.md) stay as they are.
 
 - **Today**: a Medications card above Habits, once there is a medication: today's doses under their times. A tap
   ticks one off or takes it back; its ⋮ menu has **Skip** and **History**. A time with two or more to take has
-  **Take all**. Last night's unanswered doses stay for 6 hours after their time, so a 22:00 dose can be answered
+  **Take all**. Those
+  taken as needed come last, each with **Take**; ⋮ has **Take back the last dose** if that was today. Last night's unanswered doses stay for 6 hours after their time, so a 22:00 dose can be answered
   after midnight (it still belongs to the day before). Log > **New medication or supplement** adds one, titled "New medication" or "New supplement".
 - **Medications & supplements** (the card's See all): the same list for today, then every medication, those
   stopped under a heading of their own.
@@ -483,7 +487,7 @@ Tasks' reminders (docs/tasks.md) stay as they are.
   missed, no record or still to take, by symbol as well as colour, with a key below. Tapping a day up to today
   opens its doses, to correct them. Then the doses taken in the last 30 days, and its courses. Edit; ⋮ has Stop
   or Start again, and Delete (which removes its history, and says so).
-- **Widget**: today's doses, above the habits, each a checkbox; skipped ones aren't listed.
+- **Widget**: today's doses, above the habits, each a checkbox; skipped ones and as-needed medications aren't listed.
 
 **Reminders**
 
@@ -506,8 +510,19 @@ Tasks' reminders (docs/tasks.md) stay as they are.
 - Known limit: nothing reminds while the phone is off, or after a restart until it's first unlocked (Health's
   data is encrypted until then).
 
-**Stock** (to come): what's left, less the doses taken since it was set, so taking an answer back puts it right;
-Refill adds to it, and a notification says when it's running low.
+**Stock** (optional, on a medication's own page, so the page for adding one stays short)
+
+- **Track stock** asks how much is left. Doses taken from then on come off it, and one taken back returns; doses filled
+  in for earlier days don't count. **Refill** adds to it, **Change** sets it again or stops tracking.
+- It counts in the dose's unit, or for weights any of g, mg and mcg: a 500 g tub covers doses in mg. If the dose's
+  unit is later changed to one it can't count, it says so instead of guessing.
+- The page says what's left and about how many days that covers, from the doses planned; for one taken as needed,
+  how many doses. Nothing about days when it outlasts the course, or a year.
+- **Running low**: one notification when 7 days are left (or 3, 14 or 30: Settings > Notifications), or that many doses
+  for one taken as needed. It comes again only after a refill has run down. It's independent of the reminder level,
+  has its own channel, and doesn't name the medication on a locked phone that hides sensitive notifications. The list
+  of medications says "Running low" too.
+- Export: `medications.csv` has `stock` and `stock_unit`, what's left on the day.
 
 **Data**: `medications.json` in the app's files (version 2: each dose and answer has its unit; version 1, from
 1.9 and 1.10, is upgraded when read), apart from `health.json` so ticking a dose rewrites less. The

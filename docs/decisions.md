@@ -4,6 +4,19 @@ Newest first. Each entry records the date, the decision, the reason and its stat
 entries wait for the maintainer's sign-off. Agreed changes to the founding decisions are recorded
 here.
 
+## 2026-12-30: As-needed medications and stock in Health (Accepted)
+
+The last part of the medications plan the maintainer approved.
+
+- **As needed is a choice of How often**, without times or reminders. It's taken with a **Take** button, not a tick, as
+  it can be taken again. The button isn't called Log, since Today has a Log button for everything else.
+- **Two taps within a minute are one dose**, so a double tap can't record two.
+- **Not on the widget**, which lists what's due.
+- **Stock is on the medication's page**, not the New/Edit page, which was cut down for asking too much at once.
+- **What's left is worked out**, never stored: the amount last set, less the doses taken since. Correcting a dose can't
+  make it drift.
+- **One notification when it runs low**, on its own channel: 7 days' worth, or 7 doses for one taken as needed.
+
 ## 2026-12-30: How Claude works with the maintainer (Accepted)
 
 CLAUDE.md didn't say what needs asking, and two of its rules disagreed: read all of this log, but don't read whole

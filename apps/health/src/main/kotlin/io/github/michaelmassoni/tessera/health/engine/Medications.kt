@@ -79,13 +79,6 @@ enum class MedicationKind { Medication, Supplement }
 @Serializable
 enum class ReminderLevel { Off, Normal, Critical }
 
-/** What was left at [since] (epoch ms): doses taken from then on come off it (docs/health.md, Stock). */
-@Serializable
-data class Stock(
-    val amount: Double,
-    val since: Long,
-)
-
 @Serializable
 data class Medication(
     val id: String,
@@ -107,6 +100,9 @@ data class Medication(
     val createdMinutes: Int = 0,
 ) {
     val plan: PlanFrom get() = plans.last()
+
+    /** Taken when it's needed: no days, no reminders, and never missed. */
+    val asNeeded: Boolean get() = plan.repeat == Repeat.AsNeeded
 
     fun planOn(day: Long): PlanFrom = plans.lastOrNull { it.from <= day } ?: plans.first()
 
@@ -171,10 +167,17 @@ data class DoseLog(
     val offset: Int,
     val amount: Double,
     val unit: DoseUnit = DoseUnit.Capsule,
-    /** The time it was due, in minutes after midnight. */
+    /** The time it was due, in minutes after midnight; for an as-needed dose, when it was taken. */
     val minutes: Int,
     val anyTime: Boolean = false,
-)
+) {
+    val asNeeded: Boolean get() = timeId.startsWith(AS_NEEDED)
+
+    companion object {
+        /** Begins the [timeId] of an as-needed dose. */
+        const val AS_NEEDED = "needed-"
+    }
+}
 
 /** A dose on a day, with its answer if it has one. */
 data class Dose(
@@ -194,6 +197,7 @@ data class Dose(
 
     val taken: Boolean get() = log?.status == DoseStatus.Taken
     val skipped: Boolean get() = log?.status == DoseStatus.Skipped
+    val asNeeded: Boolean get() = log?.asNeeded == true
 
     /** Due before the medication was added, and not filled in since. */
     val unrecorded: Boolean
@@ -249,6 +253,8 @@ data class MedicationData(
     val logs: List<DoseLog> = emptyList(),
     /** Minutes between a Critical reminder and the next (docs/health.md, Medications, Reminders). */
     val repeatMinutes: Int = 10,
+    /** Under how many days' stock to say it's running low (docs/health.md, Stock). */
+    val lowDays: Int = 7,
 ) {
     fun medication(id: String): Medication? = medications.firstOrNull { it.id == id }
 
@@ -292,7 +298,7 @@ data class MedicationData(
 
     /**
      * The doses to tick off at [now], by time and then those for any time: today's, after yesterday's unanswered ones that were
-     * due in the last [LATE_HOURS] hours, so a 22:00 dose can still be answered after midnight.
+     * due in the last [LATE_HOURS] hours, so a 22:00 dose can still be answered after midnight. As-needed ones aren't on it.
      */
     fun checklist(now: LocalDateTime): List<Dose> {
         val today = now.toLocalDate()
@@ -300,15 +306,8 @@ data class MedicationData(
             medications
                 .flatMap { doses(it, today.minusDays(1)) }
                 .filter { it.log == null && !it.unrecorded && it.inTime(now) }
-        return (
-            late +
-                medications.flatMap {
-                    doses(
-                        it,
-                        today,
-                    )
-                }
-        ).sortedWith(compareBy({ it.date }, { it.time.anyTime }, { it.time.minutes }))
+        val due = medications.flatMap { doses(it, today) }.filterNot { it.asNeeded }
+        return (late + due).sortedWith(compareBy({ it.date }, { it.time.anyTime }, { it.time.minutes }))
     }
 
     /**
@@ -374,7 +373,9 @@ data class MedicationData(
         date: LocalDate,
         today: LocalDate,
     ): DayState {
-        val doses = doses(medication, date)
+        val all = doses(medication, date)
+        // On the day it changed to as needed, the doses that were due decide.
+        val doses = all.filterNot { it.asNeeded }.ifEmpty { all }
         if (doses.isEmpty()) return DayState.Off
         val counted = doses.filterNot { it.unrecorded }
         if (counted.isEmpty()) return if (date == today) DayState.Due else DayState.NoRecord
@@ -388,7 +389,7 @@ data class MedicationData(
         }
     }
 
-    /** Doses taken, and doses there were, in the [days] to [today]. Doses still to answer today and ones with no record don't count. */
+    /** Doses taken, and doses there were, in the [days] to [today], less those taken as needed. Doses still to answer today and ones with no record don't count. */
     fun adherence(
         medication: Medication,
         today: LocalDate,
@@ -397,8 +398,18 @@ data class MedicationData(
         val counted =
             (0L until days)
                 .flatMap { doses(medication, today.minusDays(it)) }
-                .filterNot { it.unrecorded || (it.log == null && it.date == today) }
+                .filterNot { it.asNeeded || it.unrecorded || (it.log == null && it.date == today) }
         return counted.count { it.taken } to counted.size
+    }
+
+    /** The as-needed doses taken in the [days] to [today]. */
+    fun takenAsNeeded(
+        medication: Medication,
+        today: LocalDate,
+        days: Int = 30,
+    ): Int {
+        val last = today.toEpochDay()
+        return logs.count { it.medicationId == medication.id && it.asNeeded && it.day in (last - days + 1)..last }
     }
 
     companion object {

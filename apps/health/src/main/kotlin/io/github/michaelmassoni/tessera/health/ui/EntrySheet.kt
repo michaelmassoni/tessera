@@ -54,6 +54,7 @@ import io.github.michaelmassoni.tessera.health.engine.CustomType
 import io.github.michaelmassoni.tessera.health.engine.Kind
 import io.github.michaelmassoni.tessera.health.engine.Metric
 import io.github.michaelmassoni.tessera.health.engine.WorkoutType
+import java.text.DecimalFormatSymbols
 import java.text.NumberFormat
 import java.text.ParsePosition
 import java.time.Instant
@@ -69,10 +70,17 @@ import java.util.UUID
 internal val numberKeyboard = KeyboardOptions(keyboardType = KeyboardType.Number)
 internal val decimalKeyboard = KeyboardOptions(keyboardType = KeyboardType.Decimal)
 
-/** A number typed in this locale ("72,4" or "72.4"); null if it isn't one. */
+/**
+ * A number typed in this locale ("72,4" or "72.4"); null if it isn't one. Thousands are read as such where the
+ * locale writes them that way: "5,000" is five thousand in English, not five.
+ */
 fun parseNumber(text: String): Double? {
     val trimmed = text.trim()
     if (trimmed.isEmpty()) return null
+    val group = DecimalFormatSymbols.getInstance().groupingSeparator
+    if (Regex("[1-9][0-9]{0,2}(" + Regex.escape(group.toString()) + "[0-9]{3})+").matches(trimmed)) {
+        return trimmed.filter { it != group }.toDouble()
+    }
     trimmed.replace(',', '.').toDoubleOrNull()?.let { return it }
     val pos = ParsePosition(0)
     val n = NumberFormat.getNumberInstance().parse(trimmed, pos) ?: return null

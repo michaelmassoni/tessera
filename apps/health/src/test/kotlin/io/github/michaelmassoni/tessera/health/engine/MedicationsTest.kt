@@ -233,10 +233,10 @@ class MedicationsTest {
     @Test fun `the export has medications and doses`() {
         val med = medication(name = "Magnesium, citrate", end = today, times = listOf(morning, evening))
         val data = MedicationData(listOf(med)).take(key(today))
-        val (header, row) = Export.medications(data).trim().lines()
-        assertEquals("id,name,kind,strength,form,note,schedule,times,courses,reminder", header)
+        val (header, row) = Export.medications(data, today).trim().lines()
+        assertEquals("id,name,kind,strength,form,note,schedule,times,courses,reminder,stock,stock_unit", header)
         assertEquals(
-            "mag,\"Magnesium, citrate\",medication,,capsule,,daily,08:00x1.0 capsule; 20:00x2.0 capsule,2026-12-06..2026-12-16,normal",
+            "mag,\"Magnesium, citrate\",medication,,capsule,,daily,08:00x1.0 capsule; 20:00x2.0 capsule,2026-12-06..2026-12-16,normal,,",
             row,
         )
         assertEquals(

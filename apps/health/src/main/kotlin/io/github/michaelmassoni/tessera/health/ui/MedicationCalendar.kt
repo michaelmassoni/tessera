@@ -41,6 +41,7 @@ import io.github.michaelmassoni.tessera.health.R
 import io.github.michaelmassoni.tessera.health.engine.DayState
 import io.github.michaelmassoni.tessera.health.engine.Medication
 import io.github.michaelmassoni.tessera.health.engine.MedicationData
+import io.github.michaelmassoni.tessera.health.engine.Repeat
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
@@ -67,6 +68,12 @@ internal fun MedicationCalendar(
     val month = YearMonth.from(today).minusMonths(back)
     val firstDay = WeekFields.of(locale).firstDayOfWeek
     val states = (1..month.lengthOfMonth()).associate { month.atDay(it).let { date -> date to data.state(medication, date, today) } }
+
+    // Any day of a medication taken as needed opens, to add a dose.
+    fun addable(date: LocalDate): Boolean {
+        val day = date.toEpochDay()
+        return medication.planOn(day).repeat == Repeat.AsNeeded && medication.courses.any { day in it }
+    }
     Column(modifier.widthIn(max = 560.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -99,7 +106,7 @@ internal fun MedicationCalendar(
         cells.chunked(7).forEach { week ->
             Row(Modifier.fillMaxWidth()) {
                 week.forEach { cell ->
-                    Box(Modifier.weight(1f)) { cell?.let { (date, state) -> DayCell(date, state, today, onDay) } }
+                    Box(Modifier.weight(1f)) { cell?.let { (date, state) -> DayCell(date, state, today, addable(date), onDay) } }
                 }
                 repeat(7 - week.size) { Box(Modifier.weight(1f)) }
             }
@@ -124,11 +131,12 @@ private fun DayCell(
     date: LocalDate,
     state: DayState,
     today: LocalDate,
+    addable: Boolean,
     onDay: (LocalDate) -> Unit,
 ) {
     val name = date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG))
     val label = if (state == DayState.Off) name else name + ", " + stringResource(stateName(state))
-    val opens = state != DayState.Off && !date.isAfter(today)
+    val opens = (state != DayState.Off || addable) && !date.isAfter(today)
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(2.dp),

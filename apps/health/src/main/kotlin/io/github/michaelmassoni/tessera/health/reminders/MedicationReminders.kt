@@ -109,6 +109,7 @@ object MedicationReminders {
     /** The alarm, or after a restart, a clock change or an update: reminds of what's come due, and sets the next alarm. */
     @Synchronized
     fun showDue(context: Context) {
+        StockReminders.check(context)
         val now = System.currentTimeMillis()
         val zone = ZoneId.systemDefault()
         // Never looked before: nothing was missed.
@@ -125,6 +126,7 @@ object MedicationReminders {
     @Synchronized
     fun changed(context: Context) {
         refreshShown(context)
+        StockReminders.check(context)
         val now = System.currentTimeMillis()
         val next = prefs(context).getLong(NEXT, 0)
         // The alarm is late (or was lost with a force stop): remind now.
