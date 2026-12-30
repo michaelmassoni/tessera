@@ -82,7 +82,11 @@ internal fun MedicationsToday(
     Column(modifier) {
         Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                stringResource(R.string.medications),
+                stringResource(
+                    state.medications.medications
+                        .filter { it.current(state.today) }
+                        .title(),
+                ),
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.weight(1f).semantics { heading() },
             )
@@ -276,7 +280,7 @@ internal fun MedicationsScreen(
             if (current.isNotEmpty()) {
                 item {
                     HorizontalDivider(Modifier.padding(top = 8.dp))
-                    ListHeading(stringResource(R.string.medications))
+                    ListHeading(stringResource(current.title()))
                 }
                 items(current, key = { it.id }) { MedicationRow(it, state.today, onOpen) }
             }

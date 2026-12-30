@@ -19,9 +19,18 @@
     <string name="no_habits_today">Nothing due today</string>
     <string name="widget_description">Today\'s steps, doses and habits to tick off</string>
     <!-- Widget: steps against the goal, "6,240 / 8,000". -->
-    <string name="widget_steps">%1$s / %2$s</string>
+    <string name="widget_steps">%1$s / %2$s steps</string>
     <string name="widget_steps_description">%1$s of %2$s steps</string>
     <string name="widget_steps_update">Open Health to update steps</string>
+    <string name="widget_all_done">All done for today</string>
+    <string name="widget_settings">Widget settings</string>
+    <string name="widget_show">Show</string>
+    <string name="widget_show_heading">\"Today\" heading</string>
+    <string name="widget_list">List to tick off</string>
+    <string name="widget_list_all">Everything</string>
+    <string name="widget_ticked">Once ticked off</string>
+    <string name="widget_hide_habits">Hide habits</string>
+    <string name="widget_hide_doses">Hide medications and supplements</string>
     <string name="habit_count">%1$s %2$d/%3$d</string>
     <string name="done_today">Done today</string>
     <string name="not_done_today">Not done today</string>
@@ -209,6 +218,7 @@
 
     <!-- Medications (docs/health.md, Medications) -->
     <string name="medications">Medications</string>
+    <string name="supplements">Supplements</string>
     <string name="medications_title">Medications &amp; supplements</string>
     <string name="new_medication">New medication or supplement</string>
     <string name="new_kind_medication">New medication</string>

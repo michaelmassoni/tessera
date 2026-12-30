@@ -47,6 +47,51 @@ class WidgetTest {
         day: LocalDate = today,
     ) = Widget.model(data, day, null, null).habits.single()
 
+    @Test fun `what is ticked off is hidden only where the settings say so`() {
+        val data =
+            HealthData(
+                habits = listOf(habit("read"), habit("water", target = 3)),
+            ).checkIn("read", today, 1).checkIn("water", today, 1)
+        val key = DoseKey("creatine", today.toEpochDay(), "t")
+        val doses = listOf(WidgetDose(key, "Creatine", null, true), WidgetDose(key.copy(timeId = "u"), "Iron", null, false))
+        val model = Widget.model(data, today, null, null).copy(doses = doses)
+        assertEquals(model, model.shown(true, WidgetList.All, hideDoneHabits = false, hideTakenDoses = false))
+        val habitsHidden = model.shown(true, WidgetList.All, hideDoneHabits = true, hideTakenDoses = false)
+        // A habit done once of three times stays.
+        assertEquals(listOf("water"), habitsHidden.habits.map { it.id })
+        assertEquals(doses, habitsHidden.doses)
+        val dosesHidden = model.shown(true, WidgetList.All, hideDoneHabits = false, hideTakenDoses = true)
+        assertEquals(listOf("Iron"), dosesHidden.doses.map { it.name })
+        assertEquals(2, dosesHidden.habits.size)
+        assertEquals(false, dosesHidden.allDone)
+    }
+
+    @Test fun `a widget can list only habits or only doses, with or without steps`() {
+        val data = HealthData(habits = listOf(habit("read"))).checkIn("read", today, 1)
+        val dose = WidgetDose(DoseKey("creatine", today.toEpochDay(), "t"), "Creatine", null, false)
+        val model = Widget.model(data, today, 6_240, null).copy(doses = listOf(dose))
+        val habits = model.shown(showSteps = false, WidgetList.Habits, hideDoneHabits = true, hideTakenDoses = false)
+        assertNull(habits.steps)
+        // The dose still due isn't this widget's to list.
+        assertEquals(true, habits.habits.isEmpty() && habits.doses.isEmpty() && habits.allDone)
+        val doses = model.shown(showSteps = true, WidgetList.Doses, hideDoneHabits = false, hideTakenDoses = false)
+        assertEquals(6_240L, doses.steps?.steps)
+        assertEquals(listOf(dose), doses.doses)
+        assertEquals(true, doses.habits.isEmpty())
+    }
+
+    @Test fun `everything ticked off and hidden is not the same as nothing due`() {
+        val data = HealthData(habits = listOf(habit("read"))).checkIn("read", today, 1)
+        assertEquals(
+            true,
+            Widget.model(data, today, null, null).shown(true, WidgetList.All, hideDoneHabits = true, hideTakenDoses = true).allDone,
+        )
+        assertEquals(
+            false,
+            Widget.model(HealthData(), today, null, null).shown(true, WidgetList.All, hideDoneHabits = true, hideTakenDoses = true).allDone,
+        )
+    }
+
     @Test fun `ticking follows Today's chip`() {
         val once = HealthData(habits = listOf(habit("read")))
         assertEquals(1, row(once).tickDelta)

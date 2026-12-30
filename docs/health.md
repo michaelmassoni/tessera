@@ -518,13 +518,19 @@ suite backup carries it, and Export has `medications.csv` and `doses.csv`.
 A home screen widget (Glance, 3 × 3 by default, resizable) for the day at a glance. Added
 2026-12-19 (Roadmap after 0.1).
 
-- **Steps** against the goal at the top: "6,240 / 8,000" and a bar. Tapping it opens Today.
+- **Steps** against the goal at the top: "6,240 / 8,000 steps" and a bar. Tapping it opens Today.
 - **Today's doses** (Medications), then **today's habits** below, one row each, in the order Today shows them: the habit's name, a
   checkbox, and "1/3" for a habit with a target above 1. Ticking does what Today's chip does: it adds
   a check-in, or takes back a once-a-day habit that's done. The same habits as Today: scheduled today
   or done today (weekly habits every day), not archived.
   Habits with an automatic goal (steps, sleep) aren't listed: they tick themselves.
 - No habits today: "Nothing due today" (as on Today), and tapping it opens the app.
+- **Settings**, each widget its own, when it's placed and from the launcher's widget settings: show the "Today"
+  heading and steps (both on), list everything, only habits, or only medications and supplements, and hide habits
+  or medications and supplements once ticked off (both off). With everything
+  hidden it says "All done for today". What's hidden can be unticked in the app.
+- A tick sends the launcher one update, as each one repaints the steps bar: steps aren't read again for it, and
+  an update that changes nothing shown isn't sent.
 - Anywhere else opens the app. The widget redraws when habits change (in the app, from a reminder's
   Done or from the widget), after each step count, and every 30 minutes so a new day starts clean.
 - **Where steps come from.** Health Connect only lets an app read while it's in the background with

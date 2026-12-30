@@ -3,10 +3,11 @@ package io.github.michaelmassoni.tessera.health.widget
 import android.content.Context
 import android.content.Intent
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.GlanceTheme
@@ -25,8 +26,9 @@ import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.lazy.LazyColumn
 import androidx.glance.appwidget.lazy.items
 import androidx.glance.appwidget.provideContent
-import androidx.glance.appwidget.updateAll
+import androidx.glance.appwidget.state.updateAppWidgetState
 import androidx.glance.background
+import androidx.glance.currentState
 import androidx.glance.layout.Column
 import androidx.glance.layout.Spacer
 import androidx.glance.layout.fillMaxSize
@@ -44,6 +46,8 @@ import io.github.michaelmassoni.tessera.health.R
 import io.github.michaelmassoni.tessera.health.data.Connect
 import io.github.michaelmassoni.tessera.health.engine.DoseKey
 import io.github.michaelmassoni.tessera.health.engine.DoseStatus
+import io.github.michaelmassoni.tessera.health.engine.HealthData
+import io.github.michaelmassoni.tessera.health.engine.MedicationData
 import io.github.michaelmassoni.tessera.health.engine.StepsSeen
 import io.github.michaelmassoni.tessera.health.engine.Widget
 import io.github.michaelmassoni.tessera.health.engine.WidgetDose
@@ -73,20 +77,23 @@ class HealthWidget : GlanceAppWidget() {
                 readSteps(context)
                 Triple(store.current(), store.stepsSeen(), context.medicationStore.current())
             }
-        // The session outlives this call: habits and steps are collected so that each change redraws it.
+        // The session outlives this call, and an update alone sends what it last drew: the count that [draw] keeps in the
+        // widget's state makes it read again. The stores aren't collected, as a change would then be sent twice.
         provideContent {
-            val habits by store.data.collectAsState()
-            val steps by store.seen.collectAsState()
-            val taking by context.medicationStore.data.collectAsState()
+            val state = currentState<Preferences>()
+            val settings = HealthWidgetSettings.from(state)
             val model =
-                Widget
-                    .model(
-                        habits ?: data,
-                        LocalDate.now(),
-                        null,
-                        steps ?: seen,
-                    ).copy(doses = Widget.doses(taking ?: medications, LocalDateTime.now()))
-            GlanceTheme { Content(context, model) }
+                remember(state) {
+                    Widget
+                        .model(
+                            store.data.value ?: data,
+                            LocalDate.now(),
+                            null,
+                            store.seen.value ?: seen,
+                        ).copy(doses = Widget.doses(context.medicationStore.data.value ?: medications, LocalDateTime.now()))
+                        .shown(settings.showSteps, settings.list, settings.hideDoneHabits, settings.hideTakenDoses)
+                }
+            GlanceTheme { Content(context, model, settings.showHeading) }
         }
     }
 
@@ -94,6 +101,7 @@ class HealthWidget : GlanceAppWidget() {
     private fun Content(
         context: Context,
         model: WidgetModel,
+        heading: Boolean,
     ) {
         val openApp = actionStartActivity(open(context))
         Column(
@@ -104,15 +112,17 @@ class HealthWidget : GlanceAppWidget() {
                 .clickable(openApp)
                 .padding(horizontal = 16.dp, vertical = 12.dp),
         ) {
-            Text(
-                context.getString(R.string.today),
-                style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 18.sp, fontWeight = FontWeight.Medium),
-                modifier = GlanceModifier.padding(bottom = 4.dp),
-            )
+            if (heading) {
+                Text(
+                    context.getString(R.string.today),
+                    style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 18.sp, fontWeight = FontWeight.Medium),
+                    modifier = GlanceModifier.padding(bottom = 4.dp),
+                )
+            }
             model.steps?.let { Steps(context, it) }
             if (model.habits.isEmpty() && model.doses.isEmpty()) {
                 Text(
-                    context.getString(R.string.no_habits_today),
+                    context.getString(if (model.allDone) R.string.widget_all_done else R.string.no_habits_today),
                     style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 14.sp),
                     modifier = GlanceModifier.fillMaxWidth().padding(vertical = 8.dp).clickable(openApp),
                 )
@@ -217,10 +227,36 @@ class HealthWidget : GlanceAppWidget() {
         suspend fun refresh(context: Context) {
             if (GlanceAppWidgetManager(context).getGlanceIds(HealthWidget::class.java).isEmpty()) return
             withContext(Dispatchers.IO) { readSteps(context) }
-            HealthWidget().updateAll(context)
+            draw(context)
         }
 
-        /** Saves today's total when Health Connect lets the widget read it; the widget collects it from the store. */
+        /** The habits and medications last drawn, so that nothing is drawn twice. */
+        private var drawn: Pair<HealthData, MedicationData>? = null
+
+        private val DRAWS = intPreferencesKey("draws")
+
+        /** Has each placed widget read the stores again, in one update. */
+        private suspend fun draw(context: Context) =
+            GlanceAppWidgetManager(context).getGlanceIds(HealthWidget::class.java).forEach { id ->
+                updateAppWidgetState(context, id) { it[DRAWS] = (it[DRAWS] ?: 0) + 1 }
+                HealthWidget().update(context, id)
+            }
+
+        /**
+         * Redraws placed widgets after a tick or an edit, once: a tick does it at once, and the application, which
+         * sees the same change a little later, finds it drawn. Steps aren't read again for it.
+         */
+        suspend fun redraw(context: Context) {
+            val now = withContext(Dispatchers.IO) { context.healthStore.current() to context.medicationStore.current() }
+            synchronized(this) {
+                val last = drawn
+                if (last != null && last.first === now.first && last.second === now.second) return
+                drawn = now
+            }
+            draw(context)
+        }
+
+        /** Saves today's total when Health Connect lets the widget read it; the widget shows it at its next update. */
         private suspend fun readSteps(context: Context) {
             val connect = Connect(context)
             if (!connect.readsInBackground()) return
@@ -240,7 +276,7 @@ class TickHabit : ActionCallback {
         val id = parameters[HealthWidget.HABIT] ?: return
         val delta = parameters[HealthWidget.DELTA] ?: return
         withContext(Dispatchers.IO) { context.healthStore.update { it.checkIn(id, LocalDate.now(), delta) } }
-        HealthWidget().update(context, glanceId)
+        HealthWidget.redraw(context)
     }
 }
 
@@ -256,7 +292,7 @@ class TickDose : ActionCallback {
         withContext(Dispatchers.IO) {
             context.medicationStore.update { it.answer(listOf(key), status, LocalDateTime.now(), ZoneId.systemDefault()) }
         }
-        HealthWidget().update(context, glanceId)
+        HealthWidget.redraw(context)
     }
 }
 

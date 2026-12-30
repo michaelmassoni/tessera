@@ -1,0 +1,1 @@
+Home screen widget settings: show or hide the Today heading and steps, choose what it lists, and hide what you've ticked off. Steps are labelled, and a tick redraws the widget once instead of twice. Lists of only supplements are now titled Supplements.

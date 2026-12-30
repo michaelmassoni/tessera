@@ -42,7 +42,7 @@ class HealthApplication : Application() {
             // The first value is the file as loaded, which the widget already shows.
             .drop(1)
             .debounce(CHANGE_DELAY_MS)
-            .onEach { HealthWidget.refresh(this) }
+            .onEach { HealthWidget.redraw(this) }
             .launchIn(scope)
 
         // Reminders follow the medications and the answers given (docs/health.md, Medications), from the file as loaded on.
@@ -51,7 +51,7 @@ class HealthApplication : Application() {
             .debounce(CHANGE_DELAY_MS)
             .onEach {
                 withContext(Dispatchers.IO) { MedicationReminders.changed(this@HealthApplication) }
-                HealthWidget.refresh(this)
+                HealthWidget.redraw(this)
             }.launchIn(scope)
 
         // The live notification follows the workout in progress (docs/health.md, Live notification).
