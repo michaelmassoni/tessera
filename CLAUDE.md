@@ -17,7 +17,7 @@ the reason.
 - minSdk 31, targetSdk 37, compileSdk 37.1, build-tools 37.0.0 (pinned for reproducible
   F-Droid builds).
 - Use the latest **stable** versions. Any pre-release needs a comment in the catalog and an entry
-  in `docs/decisions.md` (today only `androidx.pdf` for Files; material3 moved to 1.5.0 stable on 2026-11-26).
+  in `docs/decisions.md` (today only `androidx.pdf` for Files).
 
 ## Layout
 
@@ -40,8 +40,8 @@ docs/decisions.md dated decision log
 ```
 
 - An app depends only on `core:*`, never on another app.
-- Add a new `core:*` module (for example `core:data` or `core:settings`) only when a **second**
-  app needs the code. Until then the code stays in the app.
+- Add a new `core:*` module only when a **second** app needs the code. Until then the code stays
+  in the app.
 - Keep logic in plain, testable Kotlin classes (no Android types where you can avoid them) and
   keep composables thin. Every non-trivial logic class gets unit tests.
 
@@ -59,8 +59,9 @@ docs/decisions.md dated decision log
 - **Screenshot tests:** every `@Preview` becomes a Roborazzi test under Robolectric (SDK 37).
   Annotate screen-level previews with `@TesseraPreviews` (phone, phone dark, landscape, tablet)
   and use `TesseraTheme(dynamicColor = false)`. Goldens live in `<module>/screenshots/` and are
-  committed. After an intended UI change, run `./gradlew recordRoborazziDebug`, **look at the
-  new images**, and commit them. Diffs from a failing run are in `build/outputs/roborazzi/`.
+  committed. After an intended UI change, run `./gradlew recordRoborazziDebug`, look at the
+  phone-light image of each preview you changed, and commit the new images. Diffs from a failing
+  run are in `build/outputs/roborazzi/`.
 - **Accessibility checks:** the same tests run Google's Accessibility Test Framework on every
   preview (`core:testing`, `AccessibilityPreviewTester`): touch targets, labels, contrast, duplicate
   descriptions. A finding fails the build; each lands in `<module>/build/reports/accessibility/`,
@@ -149,7 +150,7 @@ docs/decisions.md dated decision log
   (`git worktree add ../tessera-<branch> -b <branch> origin/main`) and remove it once the PR is
   merged (`git worktree remove --force ../tessera-<branch>`: it holds the whisper.cpp submodule).
   GitHub deletes the merged branch itself.
-- `scripts/check-changed.sh` must pass before every commit: `assembleDebug`, `check` and
+- `scripts/check-changed.sh` must pass once per PR, before you open it: `assembleDebug`, `check` and
   `compileReleaseKotlin` for the apps and modules the branch changes (and the apps using a changed
   `core:*`), or everything when the build setup, `core:design`, `core:settings` or `core:testing`
   changed. CI runs the same script on every PR and the full check on main after each merge.
