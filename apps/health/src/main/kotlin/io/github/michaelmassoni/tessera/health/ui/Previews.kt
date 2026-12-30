@@ -22,6 +22,7 @@ import io.github.michaelmassoni.tessera.health.engine.DoseForm
 import io.github.michaelmassoni.tessera.health.engine.DoseKey
 import io.github.michaelmassoni.tessera.health.engine.DoseStatus
 import io.github.michaelmassoni.tessera.health.engine.DoseTime
+import io.github.michaelmassoni.tessera.health.engine.DoseUnit
 import io.github.michaelmassoni.tessera.health.engine.Habit
 import io.github.michaelmassoni.tessera.health.engine.HealthData
 import io.github.michaelmassoni.tessera.health.engine.HeartSample
@@ -536,7 +537,12 @@ private val sampleMedications: MedicationData by lazy {
                 medication("magnesium", "Magnesium", start, listOf(morning, DoseTime("pm", 20 * 60, 2.0)))
                     .copy(strength = "400 mg", note = "With food", created = start.toEpochDay() + 2),
                 medication("d", "Vitamin D", start, listOf(DoseTime("d", 8 * 60))).copy(strength = "1000 IU"),
-                medication("omega", "Omega 3", start, listOf(DoseTime("o", 8 * 60))).copy(form = DoseForm.Millilitre),
+                medication(
+                    "omega",
+                    "Omega 3",
+                    start,
+                    listOf(DoseTime("o", 8 * 60, unit = DoseUnit.Millilitre)),
+                ).copy(form = DoseForm.Liquid),
                 medication("iron", "Iron", start.minusDays(60), listOf(DoseTime("i", 9 * 60)), end = start.minusDays(30)),
             ),
         )
@@ -618,8 +624,12 @@ private val anyTimeSample
         medicationSample.copy(
             medications =
                 sampleMedications.save(
-                    medication("creatine", "Creatine", dosesDay.minusDays(3), List(2) { DoseTime("c$it", 20 * 60, 5.0, anyTime = true) })
-                        .copy(kind = MedicationKind.Supplement, form = DoseForm.Gram),
+                    medication(
+                        "creatine",
+                        "Creatine",
+                        dosesDay.minusDays(3),
+                        List(2) { DoseTime("c$it", 20 * 60, 5.0, anyTime = true, unit = DoseUnit.Gram) },
+                    ).copy(kind = MedicationKind.Supplement, form = DoseForm.Powder),
                 ),
         )
 

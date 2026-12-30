@@ -235,9 +235,12 @@ class MedicationsTest {
         val data = MedicationData(listOf(med)).take(key(today))
         val (header, row) = Export.medications(data).trim().lines()
         assertEquals("id,name,kind,strength,form,note,schedule,times,courses,reminder", header)
-        assertEquals("mag,\"Magnesium, citrate\",medication,,capsule,,daily,08:00x1.0 20:00x2.0,2026-12-06..2026-12-16,normal", row)
         assertEquals(
-            "mag,\"Magnesium, citrate\",2026-12-16,08:00,taken,2026-12-16T09:00+11:00,1.0",
+            "mag,\"Magnesium, citrate\",medication,,capsule,,daily,08:00x1.0 capsule; 20:00x2.0 capsule,2026-12-06..2026-12-16,normal",
+            row,
+        )
+        assertEquals(
+            "mag,\"Magnesium, citrate\",2026-12-16,08:00,taken,2026-12-16T09:00+11:00,1.0,capsule",
             Export
                 .doses(data)
                 .trim()

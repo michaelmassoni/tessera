@@ -1,0 +1,1 @@
+A simpler page for adding medications and supplements: pick the form from a list, and enter the amount with its unit (g, mg, mcg, IU, capsules and more).
