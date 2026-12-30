@@ -17,7 +17,7 @@
     <string name="all_habits">All habits</string>
     <string name="no_habits">No habits yet. Add one to tick off each day.</string>
     <string name="no_habits_today">Nothing due today</string>
-    <string name="widget_description">Today\'s steps and habits to tick off</string>
+    <string name="widget_description">Today\'s steps, doses and habits to tick off</string>
     <!-- Widget: steps against the goal, "6,240 / 8,000". -->
     <string name="widget_steps">%1$s / %2$s</string>
     <string name="widget_steps_description">%1$s of %2$s steps</string>
@@ -207,11 +207,134 @@
     <string name="reminder_text">Not done yet today</string>
     <string name="mark_done">Done</string>
 
+    <!-- Medications (docs/health.md, Medications) -->
+    <string name="medications">Medications</string>
+    <string name="medications_title">Medications &amp; supplements</string>
+    <string name="new_medication">New medication or supplement</string>
+    <string name="edit_medication">Edit medication</string>
+    <string name="no_medications">Nothing added yet. Add a medication or supplement to check it off each day and see when you took it.</string>
+    <string name="no_doses_today">Nothing to take today</string>
+    <string name="see_all">See all</string>
+    <string name="yesterday_at">Yesterday, %1$s</string>
+    <string name="take_all">Take all</string>
+    <string name="take_all_named">Take all, %1$s</string>
+    <string name="dose_options">More options for %1$s, %2$s</string>
+    <string name="dose_taken">Taken</string>
+    <string name="dose_taken_at">Taken at %1$s</string>
+    <string name="dose_skipped">Skipped</string>
+    <string name="dose_not_taken">Not taken yet</string>
+    <string name="dose_skip">Skip</string>
+    <string name="dose_unskip">Don\'t skip</string>
+    <string name="dose_named">%1$s, %2$s</string>
+    <string name="stopped">Stopped</string>
+    <string name="stop">Stop</string>
+    <string name="start_again">Start again</string>
+    <string name="stop_medication_title">Stop %1$s?</string>
+    <string name="stop_medication_text">It leaves your daily list and its reminders stop. Its history stays, and you can start it again.</string>
+    <string name="delete_medication_text">Its whole history goes with it. To keep the history, stop it instead.</string>
+    <plurals name="doses_taken_of">
+        <item quantity="one">%1$d of %2$d dose taken</item>
+        <item quantity="other">%1$d of %2$d doses taken</item>
+    </plurals>
+    <string name="no_doses_yet">No doses yet</string>
+    <string name="courses">When you took it</string>
+    <string name="course_since">Since %1$s</string>
+    <string name="course_from">Starts %1$s</string>
+    <string name="course_range">%1$s – %2$s</string>
+    <string name="previous_month">Previous month</string>
+    <string name="next_month">Next month</string>
+    <string name="day_taken">Taken</string>
+    <string name="day_partly">Partly taken</string>
+    <string name="day_skipped">Skipped</string>
+    <string name="day_missed">Missed</string>
+    <string name="day_no_record">No record</string>
+    <string name="day_due">To take</string>
+    <string name="medication_name">Name</string>
+    <string name="medication_name_needed">Give it a name</string>
+    <string name="medication_strength">Strength (optional)</string>
+    <string name="medication_strength_example">Such as 500 mg</string>
+    <string name="medication_note">Note (optional)</string>
+    <string name="medication_note_example">Such as with food</string>
+    <string name="medication_form">Form</string>
+    <string name="form_capsule">Capsule</string>
+    <string name="form_tablet">Tablet</string>
+    <string name="form_drop">Drop</string>
+    <string name="form_ml">Millilitre</string>
+    <string name="form_puff">Puff</string>
+    <string name="form_sachet">Sachet</string>
+    <string name="form_unit">Unit</string>
+    <string name="form_dose">Dose</string>
+    <plurals name="amount_capsule">
+        <item quantity="one">%1$s capsule</item>
+        <item quantity="other">%1$s capsules</item>
+    </plurals>
+    <plurals name="amount_tablet">
+        <item quantity="one">%1$s tablet</item>
+        <item quantity="other">%1$s tablets</item>
+    </plurals>
+    <plurals name="amount_drop">
+        <item quantity="one">%1$s drop</item>
+        <item quantity="other">%1$s drops</item>
+    </plurals>
+    <plurals name="amount_ml">
+        <item quantity="one">%1$s ml</item>
+        <item quantity="other">%1$s ml</item>
+    </plurals>
+    <plurals name="amount_puff">
+        <item quantity="one">%1$s puff</item>
+        <item quantity="other">%1$s puffs</item>
+    </plurals>
+    <plurals name="amount_sachet">
+        <item quantity="one">%1$s sachet</item>
+        <item quantity="other">%1$s sachets</item>
+    </plurals>
+    <plurals name="amount_unit">
+        <item quantity="one">%1$s unit</item>
+        <item quantity="other">%1$s units</item>
+    </plurals>
+    <plurals name="amount_dose">
+        <item quantity="one">%1$s dose</item>
+        <item quantity="other">%1$s doses</item>
+    </plurals>
+    <string name="repeat_every_days">Every few days</string>
+    <string name="days_between">Days from one to the next</string>
+    <plurals name="every_days">
+        <item quantity="one">Every day</item>
+        <item quantity="other">Every %1$d days</item>
+    </plurals>
+    <string name="dose_times">Times and amounts</string>
+    <string name="add_time">Add a time</string>
+    <string name="change_time_named">%1$s, change time</string>
+    <string name="amount">Amount</string>
+    <string name="amount_invalid">Enter an amount above 0</string>
+    <string name="remove_time">Remove %1$s</string>
+    <string name="dates">Dates</string>
+    <string name="first_day">First day</string>
+    <string name="last_day">Last day</string>
+    <string name="no_last_day">No last day</string>
+    <string name="clear_last_day">Remove the last day</string>
+    <string name="last_day_order">The last day can\'t be before the first</string>
+    <string name="remind_doses">Remind me at each time</string>
+    <string name="remind_doses_text">Can come up to an hour late, as Android saves battery</string>
+    <string name="fill_title">Mark earlier days as taken?</string>
+    <plurals name="fill_text">
+        <item quantity="one">There is %1$d dose between the first day and now. You can also fill in days one by one from its calendar.</item>
+        <item quantity="other">There are %1$d doses between the first day and now. You can also fill in days one by one from its calendar.</item>
+    </plurals>
+    <string name="fill_yes">Mark as taken</string>
+    <string name="fill_no">Leave blank</string>
+    <string name="channel_medications">Medication reminders</string>
+    <string name="channel_medications_description">A reminder at each dose\'s time, if it isn\'t answered yet</string>
+    <plurals name="dose_reminder">
+        <item quantity="one">Time for your %1$s dose</item>
+        <item quantity="other">Time for your %1$s doses</item>
+    </plurals>
+
     <!-- Privacy (Health Connect's rationale screen) -->
     <string name="privacy_title">Health and your data</string>
-    <string name="privacy_1">Health shows the health data on this phone: steps, sleep, heart rate, weight and the other records in Health Connect, and the habits and measurements you add.</string>
+    <string name="privacy_1">Health shows the health data on this phone: steps, sleep, heart rate, weight and the other records in Health Connect, and the habits, medications and measurements you add.</string>
     <string name="privacy_2">Nothing leaves the phone. Health has no account, no ads and no analytics. It goes online only to download the map on a walk, run, ride or hike, from OpenFreeMap; that asks only for the map around you, never your health data. It reads Health Connect only to show your data to you, and writes only what you enter, what the phone counts and the workouts you record.</string>
-    <string name="privacy_3">Your habits and measurements are kept in Health\'s own storage and in Tessera\'s backups, which you make and keep yourself. Health Connect\'s records stay in Health Connect.</string>
+    <string name="privacy_3">Your habits, medications and measurements are kept in Health\'s own storage and in Tessera\'s backups, which you make and keep yourself. Health Connect\'s records stay in Health Connect.</string>
     <string name="privacy_4">You can take back Health\'s access at any time in Health Connect\'s settings. Health is free software, licensed under the GPL-3.0.</string>
 
     <!-- Settings -->
@@ -248,8 +371,8 @@
     <string name="tap_to_delete">tap to delete</string>
     <string name="delete_measurement_title">Delete %1$s?</string>
     <string name="delete_measurement_text">The measurement and all its entries are removed.</string>
-    <string name="export_data">Export habits and measurements</string>
-    <string name="export_summary">A zip of CSV files. Health Connect\'s records are exported from Health Connect.</string>
+    <string name="export_data">Export Health\'s own data</string>
+    <string name="export_summary">Habits, medications and measurements, as a zip of CSV files. Health Connect\'s records are exported from Health Connect.</string>
     <string name="export_file_name">health-export.zip</string>
     <string name="exported">Exported</string>
     <string name="export_failed">Couldn\'t export</string>

@@ -1,0 +1,474 @@
+package io.github.michaelmassoni.tessera.health.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberTimePickerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import io.github.michaelmassoni.tessera.core.design.TesseraTextField
+import io.github.michaelmassoni.tessera.health.R
+import io.github.michaelmassoni.tessera.health.engine.Course
+import io.github.michaelmassoni.tessera.health.engine.DoseForm
+import io.github.michaelmassoni.tessera.health.engine.DoseTime
+import io.github.michaelmassoni.tessera.health.engine.Medication
+import io.github.michaelmassoni.tessera.health.engine.MedicationData
+import io.github.michaelmassoni.tessera.health.engine.PlanFrom
+import io.github.michaelmassoni.tessera.health.engine.ReminderLevel
+import io.github.michaelmassoni.tessera.health.engine.Repeat
+import java.time.DayOfWeek
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneOffset
+import java.time.format.TextStyle
+import io.github.michaelmassoni.tessera.core.design.R as DesignR
+
+private enum class RepeatChoice(
+    val label: Int,
+) {
+    Daily(R.string.schedule_daily),
+    Weekdays(R.string.schedule_weekdays),
+    EveryDays(R.string.repeat_every_days),
+}
+
+/** A dose time as typed: the amount stays text until it's saved. */
+private data class TimeDraft(
+    val id: String,
+    val minutes: Int,
+    val amount: String,
+) {
+    val value: Double? get() = parseNumber(amount)?.takeIf { it > 0 }
+    val time: LocalTime get() = LocalTime.of(minutes / 60, minutes % 60)
+}
+
+private val TimesSaver =
+    listSaver<List<TimeDraft>, String>(
+        save = { list -> list.flatMap { listOf(it.id, it.minutes.toString(), it.amount) } },
+        restore = { saved -> saved.chunked(3).map { (id, minutes, amount) -> TimeDraft(id, minutes.toInt(), amount) } },
+    )
+
+/** A new medication, or an existing one's name, days, doses, dates and reminder (docs/health.md, Medications). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun MedicationEditScreen(
+    medication: Medication?,
+    state: HealthState,
+    onBack: () -> Unit,
+    onSave: (Medication, Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val today = state.today
+    val repeat = medication?.plan?.repeat
+    val course = medication?.courses?.lastOrNull()
+    var name by rememberSaveable { mutableStateOf(medication?.name.orEmpty()) }
+    var strength by rememberSaveable { mutableStateOf(medication?.strength.orEmpty()) }
+    var note by rememberSaveable { mutableStateOf(medication?.note.orEmpty()) }
+    var form by rememberSaveable { mutableStateOf(medication?.form ?: DoseForm.Capsule) }
+    var choice by rememberSaveable {
+        mutableStateOf(
+            when (repeat) {
+                is Repeat.Weekdays -> RepeatChoice.Weekdays
+                is Repeat.EveryDays -> RepeatChoice.EveryDays
+                else -> RepeatChoice.Daily
+            },
+        )
+    }
+    var days by rememberSaveable { mutableStateOf((repeat as? Repeat.Weekdays)?.days?.toList() ?: listOf(1, 2, 3, 4, 5)) }
+    var every by rememberSaveable { mutableIntStateOf((repeat as? Repeat.EveryDays)?.every ?: 2) }
+    var times by rememberSaveable(stateSaver = TimesSaver) {
+        mutableStateOf(
+            medication?.plan?.times?.map { TimeDraft(it.id, it.minutes, plainAmount(it.amount)) }
+                ?: listOf(TimeDraft(MedicationData.newId(), 8 * 60, "1")),
+        )
+    }
+    var start by rememberSaveable { mutableStateOf(course?.start ?: today.toEpochDay()) }
+    var end by rememberSaveable { mutableStateOf(course?.end) }
+    var remind by rememberSaveable { mutableStateOf(medication?.reminder != ReminderLevel.Off) }
+    var picking by rememberSaveable { mutableStateOf<String?>(null) }
+    var pickingStart by rememberSaveable { mutableStateOf(false) }
+    var pickingEnd by rememberSaveable { mutableStateOf(false) }
+    var tried by rememberSaveable { mutableStateOf(false) }
+    var filling by rememberSaveable { mutableStateOf(false) }
+
+    val ordered = end.let { it == null || it >= start }
+    val valid = name.isNotBlank() && (choice != RepeatChoice.Weekdays || days.isNotEmpty()) && times.all { it.value != null } && ordered
+
+    fun repeat(): Repeat =
+        when (choice) {
+            RepeatChoice.Daily -> {
+                Repeat.Daily
+            }
+
+            RepeatChoice.Weekdays -> {
+                Repeat.Weekdays(days.toSet())
+            }
+
+            RepeatChoice.EveryDays -> {
+                val same = (repeat as? Repeat.EveryDays)?.takeIf { it.every == every && start == course?.start }
+                // Counted from the first day, or from today when an older course changes to it.
+                same
+                    ?: Repeat.EveryDays(
+                        every,
+                        if (medication == null ||
+                            start != course?.start
+                        ) {
+                            start
+                        } else {
+                            maxOf(start, today.toEpochDay())
+                        },
+                    )
+            }
+        }
+
+    fun edited(): Medication {
+        val doses = times.map { DoseTime(it.id, it.minutes, it.value ?: 1.0) }.sortedBy { it.minutes }
+        val base =
+            medication ?: Medication(
+                id = MedicationData.newId(),
+                name = "",
+                plans = listOf(PlanFrom(start, repeat(), doses)),
+                courses = listOf(Course(start, end)),
+                created = today.toEpochDay(),
+                createdMinutes = state.time.hour * 60 + state.time.minute,
+            )
+        val dated =
+            if (medication != null && (start != course?.start || end != course.end)) {
+                base.withCourse(LocalDate.ofEpochDay(start), end?.let(LocalDate::ofEpochDay))
+            } else {
+                base
+            }
+        val described =
+            dated.copy(
+                name = name.trim(),
+                strength = strength.trim(),
+                note = note.trim(),
+                form = form,
+                reminder = if (remind) ReminderLevel.Normal else ReminderLevel.Off,
+            )
+        return if (medication == null) described else described.withPlan(repeat(), doses, today)
+    }
+
+    // The doses between a first day in the past and now, when that's new.
+    fun earlier(): Int {
+        val new = medication == null || start < (course?.start ?: today.toEpochDay())
+        if (!new || start >= today.toEpochDay()) return 0
+        val saved = edited()
+        return state.medications
+            .save(saved)
+            .unrecorded(saved)
+            .size
+    }
+
+    fun save() {
+        tried = true
+        if (!valid) return
+        if (earlier() > 0) filling = true else onSave(edited(), false)
+    }
+
+    Scaffold(
+        modifier = modifier.imePadding(),
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(if (medication == null) R.string.new_medication else R.string.edit_medication)) },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(painterResource(DesignR.drawable.ic_close), stringResource(R.string.cancel))
+                    }
+                },
+                actions = { Button(onClick = ::save, modifier = Modifier.padding(end = 8.dp)) { Text(stringResource(R.string.save)) } },
+            )
+        },
+    ) { padding ->
+        Column(
+            Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            TesseraTextField(
+                value = name,
+                onValueChange = { name = it },
+                label = { Text(stringResource(R.string.medication_name)) },
+                singleLine = true,
+                isError = tried && name.isBlank(),
+                supportingText = if (tried && name.isBlank()) ({ Text(stringResource(R.string.medication_name_needed)) }) else null,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            TesseraTextField(
+                value = strength,
+                onValueChange = { strength = it },
+                label = { Text(stringResource(R.string.medication_strength)) },
+                placeholder = { Text(stringResource(R.string.medication_strength_example)) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            TesseraTextField(
+                value = note,
+                onValueChange = { note = it },
+                label = { Text(stringResource(R.string.medication_note)) },
+                placeholder = { Text(stringResource(R.string.medication_note_example)) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Section(stringResource(R.string.medication_form))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                DoseForm.entries.forEach { f ->
+                    FilterChip(selected = form == f, onClick = { form = f }, label = { Text(stringResource(formName(f))) })
+                }
+            }
+
+            Section(stringResource(R.string.how_often))
+            Column(Modifier.selectableGroup()) {
+                RepeatChoice.entries.forEach { c ->
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .selectable(selected = choice == c, onClick = { choice = c }, role = Role.RadioButton)
+                            .padding(vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(selected = choice == c, onClick = null)
+                        Text(stringResource(c.label), modifier = Modifier.padding(start = 16.dp))
+                    }
+                }
+            }
+            if (choice == RepeatChoice.Weekdays) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    DayOfWeek.entries.forEach { d ->
+                        FilterChip(
+                            selected = d.value in days,
+                            onClick = { days = if (d.value in days) days - d.value else days + d.value },
+                            label = { Text(d.getDisplayName(TextStyle.SHORT, LocalConfiguration.current.locales[0])) },
+                        )
+                    }
+                }
+            }
+            if (choice == RepeatChoice.EveryDays) {
+                Stepper(stringResource(R.string.days_between), every, 2..90) { every = it }
+            }
+
+            Section(stringResource(R.string.dose_times))
+            times.forEach { draft ->
+                TimeRow(
+                    draft = draft,
+                    removable = times.size > 1,
+                    showError = tried,
+                    onTime = { picking = draft.id },
+                    onAmount = { text -> times = times.map { if (it.id == draft.id) it.copy(amount = text) else it } },
+                    onRemove = { times = times.filterNot { it.id == draft.id } },
+                )
+            }
+            TextButton(
+                onClick = {
+                    // Twelve hours after the last, to start from.
+                    val last = times.last()
+                    times = times + TimeDraft(MedicationData.newId(), (last.minutes + 12 * 60) % (24 * 60), last.amount)
+                },
+            ) { Text(stringResource(R.string.add_time)) }
+
+            Section(stringResource(R.string.dates))
+            DateRow(stringResource(R.string.first_day), dateText(LocalDate.ofEpochDay(start)), onClick = { pickingStart = true })
+            DateRow(
+                stringResource(R.string.last_day),
+                end?.let { dateText(LocalDate.ofEpochDay(it)) } ?: stringResource(R.string.no_last_day),
+                onClick = { pickingEnd = true },
+                onClear = if (end != null) ({ end = null }) else null,
+            )
+            if (!ordered) {
+                Text(
+                    stringResource(R.string.last_day_order),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+
+            Section(stringResource(R.string.reminder))
+            Row(
+                Modifier.fillMaxWidth().toggleable(value = remind, role = Role.Switch, onValueChange = { remind = it }),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.remind_doses))
+                    Text(
+                        stringResource(R.string.remind_doses_text),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(checked = remind, onCheckedChange = null)
+            }
+        }
+    }
+
+    times.firstOrNull { it.id == picking }?.let { draft ->
+        val picker = rememberTimePickerState(initialHour = draft.time.hour, initialMinute = draft.time.minute)
+        AlertDialog(
+            onDismissRequest = { picking = null },
+            confirmButton = {
+                TextButton(onClick = {
+                    times = times.map { if (it.id == draft.id) it.copy(minutes = picker.hour * 60 + picker.minute) else it }
+                    picking = null
+                }) { Text(stringResource(R.string.ok)) }
+            },
+            dismissButton = { TextButton(onClick = { picking = null }) { Text(stringResource(R.string.cancel)) } },
+            text = { TimePicker(picker) },
+        )
+    }
+    if (pickingStart) DayPicker(start, onPick = { start = it }, onDismiss = { pickingStart = false })
+    if (pickingEnd) DayPicker(end ?: maxOf(start, today.toEpochDay()), onPick = { end = it }, onDismiss = { pickingEnd = false })
+    if (filling) {
+        val count = earlier()
+        AlertDialog(
+            onDismissRequest = { filling = false },
+            title = { Text(stringResource(R.string.fill_title)) },
+            text = { Text(pluralStringResource(R.plurals.fill_text, count, count)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    filling = false
+                    onSave(edited(), true)
+                }) { Text(stringResource(R.string.fill_yes)) }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    filling = false
+                    onSave(edited(), false)
+                }) { Text(stringResource(R.string.fill_no)) }
+            },
+        )
+    }
+}
+
+/** A dose's time and amount. */
+@Composable
+private fun TimeRow(
+    draft: TimeDraft,
+    removable: Boolean,
+    showError: Boolean,
+    onTime: () -> Unit,
+    onAmount: (String) -> Unit,
+    onRemove: () -> Unit,
+) {
+    val time = timeText(draft.time)
+    val change = stringResource(R.string.change_time_named, time)
+    val wrong = showError && draft.value == null
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        OutlinedButton(onClick = onTime, modifier = Modifier.semantics { contentDescription = change }) { Text(time) }
+        TesseraTextField(
+            value = draft.amount,
+            onValueChange = onAmount,
+            label = { Text(stringResource(R.string.amount)) },
+            singleLine = true,
+            keyboardOptions = decimalKeyboard,
+            isError = wrong,
+            supportingText = if (wrong) ({ Text(stringResource(R.string.amount_invalid)) }) else null,
+            modifier = Modifier.weight(1f),
+        )
+        if (removable) {
+            IconButton(onClick = onRemove) {
+                Icon(painterResource(DesignR.drawable.ic_close), stringResource(R.string.remove_time, time))
+            }
+        }
+    }
+}
+
+@Composable
+private fun DateRow(
+    label: String,
+    value: String,
+    onClick: () -> Unit,
+    onClear: (() -> Unit)? = null,
+) {
+    val named = "$label, $value"
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f))
+        OutlinedButton(onClick = onClick, modifier = Modifier.semantics { contentDescription = named }) { Text(value) }
+        if (onClear != null) {
+            IconButton(onClick = onClear) {
+                Icon(painterResource(DesignR.drawable.ic_close), stringResource(R.string.clear_last_day))
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DayPicker(
+    day: Long,
+    onPick: (Long) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    // The picker works in UTC midnights.
+    val picker =
+        rememberDatePickerState(
+            initialSelectedDateMillis =
+                LocalDate
+                    .ofEpochDay(day)
+                    .atStartOfDay(ZoneOffset.UTC)
+                    .toInstant()
+                    .toEpochMilli(),
+        )
+    DatePickerDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(onClick = {
+                picker.selectedDateMillis?.let {
+                    onPick(
+                        Instant
+                            .ofEpochMilli(it)
+                            .atZone(ZoneOffset.UTC)
+                            .toLocalDate()
+                            .toEpochDay(),
+                    )
+                }
+                onDismiss()
+            }) { Text(stringResource(R.string.ok)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    ) { DatePicker(picker) }
+}

@@ -36,7 +36,7 @@
     <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND" />
     <!-- The phone's step counter, asked when Count steps on this phone is turned on. -->
     <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
-    <!-- Habit reminders and the live workout notification, asked when the first reminder is set or the
+    <!-- Habit and medication reminders and the live workout notification, asked when the first reminder is set or the
          first workout starts. Inexact alarms: no exact-alarm permission. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- A walk or other timed activity as a Live Update (Android 16 QPR1 and later). -->
@@ -142,6 +142,11 @@
 
         <receiver
             android:name=".reminders.ReminderReceiver"
+            android:exported="false" />
+
+        <!-- Medication reminders and their Taken and Skip (docs/health.md, Medications). -->
+        <receiver
+            android:name=".reminders.MedicationReceiver"
             android:exported="false" />
 
         <!-- Monday's weekly summary (docs/health.md, Weekly summary). -->

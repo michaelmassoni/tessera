@@ -1,7 +1,12 @@
 package io.github.michaelmassoni.tessera.health.data
 
 import android.app.Application
+import io.github.michaelmassoni.tessera.health.engine.Course
+import io.github.michaelmassoni.tessera.health.engine.DoseTime
 import io.github.michaelmassoni.tessera.health.engine.HealthData
+import io.github.michaelmassoni.tessera.health.engine.Medication
+import io.github.michaelmassoni.tessera.health.engine.PlanFrom
+import io.github.michaelmassoni.tessera.health.engine.Repeat
 import io.github.michaelmassoni.tessera.health.engine.strength.ActiveSession
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -50,6 +55,19 @@ class HealthStoresTest {
         assertFalse(app.filesDir.list()!!.any { "unreadable" in it })
     }
 
+    @Test fun `medications are kept, and an unreadable or newer file is never written over`() {
+        val file = File(app.filesDir, "medications.json")
+        assertTrue(MedicationStore(app).update { it.save(MEDICATION) })
+        assertEquals(listOf(MEDICATION), MedicationStore(app).current().medications)
+        file.writeText("{cut")
+        assertTrue(MedicationStore(app).update { it })
+        assertEquals("{cut", aside(file))
+        val newer = """{"version":2,"data":7}"""
+        file.writeText(newer)
+        assertFalse(MedicationStore(app).update { it })
+        assertEquals(newer, file.readText())
+    }
+
     @Test fun `unreadable workouts are set aside, not written over`() {
         strength.writeText("""{"version":1,"da""")
         active.writeText("{cut")
@@ -71,5 +89,16 @@ class HealthStoresTest {
         Thread.sleep(200)
         assertEquals(newer, strength.readText())
         assertFalse(app.filesDir.list()!!.any { "unreadable" in it })
+    }
+
+    private companion object {
+        val MEDICATION =
+            Medication(
+                id = "mag",
+                name = "Magnesium",
+                plans = listOf(PlanFrom(20_000, Repeat.Daily, listOf(DoseTime("am", 480)))),
+                courses = listOf(Course(20_000)),
+                created = 20_000,
+            )
     }
 }

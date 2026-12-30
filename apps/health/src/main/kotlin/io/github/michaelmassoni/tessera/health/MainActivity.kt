@@ -32,10 +32,15 @@ import io.github.michaelmassoni.tessera.health.data.PhoneSteps
 import io.github.michaelmassoni.tessera.health.engine.ActiveWorkout
 import io.github.michaelmassoni.tessera.health.engine.CustomEntry
 import io.github.michaelmassoni.tessera.health.engine.CustomType
+import io.github.michaelmassoni.tessera.health.engine.DoseKey
+import io.github.michaelmassoni.tessera.health.engine.DoseStatus
 import io.github.michaelmassoni.tessera.health.engine.Habit
 import io.github.michaelmassoni.tessera.health.engine.HealthData
+import io.github.michaelmassoni.tessera.health.engine.Medication
+import io.github.michaelmassoni.tessera.health.engine.MedicationData
 import io.github.michaelmassoni.tessera.health.engine.Metric
 import io.github.michaelmassoni.tessera.health.engine.Prefs
+import io.github.michaelmassoni.tessera.health.engine.ReminderLevel
 import io.github.michaelmassoni.tessera.health.engine.RoutePoint
 import io.github.michaelmassoni.tessera.health.engine.Routes
 import io.github.michaelmassoni.tessera.health.engine.Series
@@ -69,6 +74,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.ZoneId
 
 class MainActivity : ComponentActivity() {
     private val snackbar = SnackbarHostState()
@@ -79,6 +87,8 @@ class MainActivity : ComponentActivity() {
     private var othersWriteSteps by mutableStateOf(true)
     private var today by mutableStateOf(LocalDate.now())
     private var openHabit by mutableStateOf<String?>(null)
+    private var openMedications by mutableStateOf(false)
+    private var time by mutableStateOf(LocalTime.now())
 
     /** A week's summary to open (from Monday's notification), as its Monday's epoch day. */
     private var openRecap by mutableStateOf<Long?>(null)
@@ -124,6 +134,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         lifecycleScope.launch(Dispatchers.IO) { healthStore.load() }
         lifecycleScope.launch(Dispatchers.IO) { strengthStore.load() }
+        lifecycleScope.launch(Dispatchers.IO) { medicationStore.load() }
         if (savedInstanceState == null) handle(intent)
         // Monday's summary: set on every start, so a new install or an update has its alarm.
         lifecycleScope.launch(Dispatchers.IO) { WeeklySummary.schedule(this@MainActivity) }
@@ -131,7 +142,7 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 while (true) {
-                    val next = LocalDate.now().plusDays(1).atStartOfDay(java.time.ZoneId.systemDefault())
+                    val next = LocalDate.now().plusDays(1).atStartOfDay(ZoneId.systemDefault())
                     delay(
                         java.time.Duration
                             .between(java.time.ZonedDateTime.now(), next)
@@ -139,6 +150,7 @@ class MainActivity : ComponentActivity() {
                             .coerceAtLeast(1_000),
                     )
                     today = LocalDate.now()
+                    time = LocalTime.now()
                     refresh()
                 }
             }
@@ -149,6 +161,7 @@ class MainActivity : ComponentActivity() {
             SetupGate(SetupSpec(offerRestore = true)) {
                 val data by healthStore.data.collectAsStateWithLifecycle()
                 val loaded = data ?: HealthData()
+                val medications by medicationStore.data.collectAsStateWithLifecycle()
                 val lifting by strengthStore.data.collectAsStateWithLifecycle()
                 val liftingData = lifting ?: StrengthData()
                 val library = remember(lifting != null, liftingData.custom, liftingData.names) { strengthStore.library(liftingData) }
@@ -175,12 +188,16 @@ class MainActivity : ComponentActivity() {
                             strength = StrengthState(liftingData, library),
                             route = route,
                             finishing = finishing,
+                            medications = medications ?: MedicationData(),
+                            time = time,
                         ),
                     actions = actions,
                     strength = strength,
                     snackbar = snackbar,
                     openHabit = openHabit,
                     onOpenHabitSeen = { openHabit = null },
+                    openMedications = openMedications,
+                    onOpenMedicationsSeen = { openMedications = false },
                     openRecap = openRecap?.let(LocalDate::ofEpochDay),
                     onOpenRecapSeen = { openRecap = null },
                     openWorkout = openWorkout,
@@ -195,6 +212,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         today = LocalDate.now()
+        time = LocalTime.now()
         refresh()
         checkRouteAccess()
         // After the system ended the process mid-walk: carry on recording (it can only start from the foreground).
@@ -209,6 +227,10 @@ class MainActivity : ComponentActivity() {
 
     private fun handle(intent: Intent?) {
         intent?.getStringExtra(EXTRA_HABIT)?.let { openHabit = it }
+        if (intent?.getBooleanExtra(EXTRA_MEDICATIONS, false) == true) {
+            intent.removeExtra(EXTRA_MEDICATIONS)
+            openMedications = true
+        }
         intent?.getLongExtra(EXTRA_RECAP, -1)?.takeIf { it >= 0 }?.let { openRecap = it }
         if (intent?.getBooleanExtra(EXTRA_OPEN_WORKOUT, false) == true) {
             intent.removeExtra(EXTRA_OPEN_WORKOUT)
@@ -292,6 +314,13 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun changeMedications(transform: (MedicationData) -> MedicationData) {
+        lifecycleScope.launch {
+            val ok = withContext(Dispatchers.IO) { medicationStore.update(transform) }
+            if (!ok) snackbar.showSnackbar(getString(R.string.save_failed))
+        }
+    }
+
     private fun startCounting() {
         lifecycleScope.launch {
             withContext(Dispatchers.IO) {
@@ -360,18 +389,37 @@ class MainActivity : ComponentActivity() {
         override fun saveHabit(habit: Habit) {
             change { it.saveHabit(habit) }
             HabitReminders.schedule(this@MainActivity, habit)
-            if (habit.reminder != null &&
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-            ) {
-                askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
-            }
+            if (habit.reminder != null) askNotificationsIfNeeded()
         }
 
         override fun deleteHabit(id: String) {
             change { it.deleteHabit(id) }
             HabitReminders.cancel(this@MainActivity, id)
         }
+
+        override fun saveMedication(
+            medication: Medication,
+            fillEarlier: Boolean,
+        ) {
+            changeMedications { data ->
+                val saved = data.save(medication)
+                if (fillEarlier) {
+                    saved.answer(saved.unrecorded(medication).map { it.key }, DoseStatus.Taken, LocalDateTime.now(), ZoneId.systemDefault())
+                } else {
+                    saved
+                }
+            }
+            if (medication.reminder != ReminderLevel.Off) askNotificationsIfNeeded()
+        }
+
+        override fun stopMedication(medication: Medication) = changeMedications { it.stop(medication, LocalDate.now()) }
+
+        override fun deleteMedication(id: String) = changeMedications { it.delete(id) }
+
+        override fun answerDoses(
+            keys: List<DoseKey>,
+            status: DoseStatus?,
+        ) = changeMedications { it.answer(keys, status, LocalDateTime.now(), ZoneId.systemDefault()) }
 
         override fun countSteps(on: Boolean) {
             when {
@@ -640,6 +688,9 @@ class MainActivity : ComponentActivity() {
     companion object {
         /** From a habit reminder: the habit to open. */
         const val EXTRA_HABIT = "io.github.michaelmassoni.tessera.health.HABIT"
+
+        /** From a medication reminder: opens the Medications page. */
+        const val EXTRA_MEDICATIONS = "io.github.michaelmassoni.tessera.health.MEDICATIONS"
         const val EXTRA_RECAP = "io.github.michaelmassoni.tessera.health.RECAP"
 
         /** From the live workout notification: open the workout in progress. */

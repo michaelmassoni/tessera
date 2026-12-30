@@ -681,7 +681,7 @@ internal fun HabitEditScreen(
 }
 
 @Composable
-private fun Section(title: String) {
+internal fun Section(title: String) {
     Text(
         title,
         style = MaterialTheme.typography.titleSmall,
@@ -691,7 +691,7 @@ private fun Section(title: String) {
 }
 
 @Composable
-private fun Stepper(
+internal fun Stepper(
     label: String,
     value: Int,
     range: IntRange,

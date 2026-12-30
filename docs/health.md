@@ -15,7 +15,7 @@ Health also counts steps itself with the phone's step sensor, so a phone without
 other app.
 
 Out of scope for v0.1: a period tracker (later, see Roadmap), Wear OS,
-nutrition logging, medications, goals other than steps and habits, sharing with other people,
+nutrition logging, goals other than steps and habits, sharing with other people,
 any sync off the phone.
 
 ### What Health can't fix
@@ -440,13 +440,68 @@ in 0.1: Weather's charts (temperature curves, rain bars by hour) share no code w
 - Habits that a Health Connect record can complete ("Walk 10,000 steps", "Sleep 7 h") count as done
   on any day the record meets the goal; steps and sleep only.
 
+## Medications
+
+Added 2026-12-30 at the maintainer's request (docs/decisions.md): medications and supplements, checked off
+each day, with reminders and a history of the days they were and weren't taken. Built in three steps: tracking
+(1.9), Critical reminders (1.10), then as-needed medications and stock (1.11). The page is titled
+**Medications & supplements**; reminders speak of a "dose", which suits both.
+
+Health records and reminds. It gives no dosing advice, checks no interactions and has no list of drugs.
+Tasks' reminders (docs/tasks.md) stay as they are.
+
+- **A medication** has a name, a strength as on the packet ("500 mg"), a form (capsule, tablet, drop, ml, puff,
+  sachet, unit, dose), a note ("with food") and a reminder level.
+- **Its days**: every day, certain weekdays, every N days, or as needed. **Its doses**: one or more times a
+  day, each with an amount (halves allowed). A change applies from today; earlier days keep what they had.
+- **Courses**: a first day and, if known, a last one. **Stop** ends the course (today, if a dose was answered
+  today; otherwise yesterday) and **Start again** begins another. Days outside a course are never missed.
+- **A dose** is taken, skipped or not answered; one not answered is missed once its day is over. An answer keeps
+  the time and amount it was given with, even when the plan changes. Answers are set, never counted, so a double
+  tap can't record two.
+- **Days before it was added** have "No record" rather than being missed. When the first day is in the past,
+  saving offers to mark the earlier days as taken; they can also be filled in one by one.
+
+**Screens**
+
+- **Today**: a Medications card above Habits, once there is a medication: today's doses under their times. A tap
+  ticks one off or takes it back; its ⋮ menu has **Skip** and **History**. A time with two or more to take has
+  **Take all**. Last night's unanswered doses stay for 6 hours after their time, so a 22:00 dose can be answered
+  after midnight (it still belongs to the day before). Log > **New medication or supplement** adds one.
+- **Medications & supplements** (the card's See all): the same list for today, then every medication, those
+  stopped under a heading of their own.
+- **A medication**: a calendar month with previous and next, each day marked taken, partly taken, skipped,
+  missed, no record or still to take, by symbol as well as colour, with a key below. Tapping a day up to today
+  opens its doses, to correct them. Then the doses taken in the last 30 days, and its courses. Edit; ⋮ has Stop
+  or Start again, and Delete (which removes its history, and says so).
+- **Widget**: today's doses, above the habits, each a checkbox; skipped ones aren't listed.
+
+**Reminders**
+
+- **Normal**: an inexact alarm at each dose's time, as for habits, so it can come up to an hour late. Doses at the same time
+  share one notification, "Time for your 08:00 dose", with **Taken** and **Skip** for all it lists. It opens
+  the Medications page. It goes, or lists what's left, once doses are answered elsewhere. On a locked phone
+  that hides sensitive notifications it doesn't name them.
+- One missed while the phone was off shows after the restart, while the dose is still on the list.
+- **Critical** (1.10): exact, with a sound that silent mode doesn't mute, every 10 minutes (or 15 or 30) for two
+  hours until answered, with **Snooze**. Ten is the least: a phone in Doze allows an app about one exact alarm
+  every 9 minutes. Today warns when a permission it needs is missing.
+- Known limit: nothing reminds while the phone is off, or after a restart until it's first unlocked (Health's
+  data is encrypted until then).
+
+**Stock** (1.11): what's left, less the doses taken since it was set, so taking an answer back puts it right;
+Refill adds to it, and a notification says when it's running low.
+
+**Data**: `medications.json` in the app's files, apart from `health.json` so ticking a dose rewrites less. The
+suite backup carries it, and Export has `medications.csv` and `doses.csv`.
+
 ## Widget
 
 A home screen widget (Glance, 3 × 3 by default, resizable) for the day at a glance. Added
 2026-12-19 (Roadmap after 0.1).
 
 - **Steps** against the goal at the top: "6,240 / 8,000" and a bar. Tapping it opens Today.
-- **Today's habits** below, one row each, in the order Today shows them: the habit's name, a
+- **Today's doses** (Medications), then **today's habits** below, one row each, in the order Today shows them: the habit's name, a
   checkbox, and "1/3" for a habit with a target above 1. Ticking does what Today's chip does: it adds
   a check-in, or takes back a once-a-day habit that's done. The same habits as Today: scheduled today
   or done today (weekly habits every day), not archived.
@@ -466,8 +521,8 @@ A home screen widget (Glance, 3 × 3 by default, resizable) for the day at a gla
 
 ## Imports and exports
 
-Settings > Backup & import > **Export habits and measurements**: a zip of `habits.csv`,
-`checkins.csv` and `measurements.csv`. Health Connect's records aren't in it: Health Connect exports
+Settings > Backup & import > **Export Health's own data**: a zip of `habits.csv`,
+`checkins.csv`, `measurements.csv`, `medications.csv` and `doses.csv`. Health Connect's records aren't in it: Health Connect exports
 them itself (Settings > Data sources > Health Connect).
 
 ## Permissions
@@ -482,7 +537,7 @@ them itself (Settings > Data sources > Health Connect).
   missing. Without it the widget shows the last total the app read.
 - `ACTIVITY_RECOGNITION`, for the phone's step counter, asked when **Count steps on this phone** is
   turned on.
-- `POST_NOTIFICATIONS`, for habit reminders, the weekly summary, the live workout notification and the rest timer, asked when the first reminder is set or the first
+- `POST_NOTIFICATIONS`, for habit and medication reminders, the weekly summary, the live workout notification and the rest timer, asked when the first reminder is set or the first
   strength workout starts.
 - `POST_PROMOTED_NOTIFICATIONS`, so a timed activity can be a Live Update (a normal permission, never asked).
 - `FOREGROUND_SERVICE`: the rest timer's short service (type `shortService`, which needs no other
@@ -558,7 +613,8 @@ kept out of git, plus written samples) and the workout file round trip. Routes: 
 jump filters (and a repeated jump starting a new line), pauses splitting the line and leaving out
 their fixes, pace and speed in kilometres and miles, and the route file round trip. Screenshot tests for each screen, including first run and no Health Connect. Health
 Connect itself is tested on the emulator (API 37 has it built in): connecting, writing, reading back
-and deleting a reading.
+and deleting a reading. Medications: each day's state, courses, changed plans, days before it was added,
+answering twice, doses after midnight, the next and the missed reminder, clock changes and time zones.
 
 ## Roadmap after 0.1
 
