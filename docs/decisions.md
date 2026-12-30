@@ -4,6 +4,13 @@ Newest first. Each entry records the date, the decision, the reason and its stat
 entries wait for the maintainer's sign-off. Agreed changes to the founding decisions are recorded
 here.
 
+## 2026-12-30: Local checks run once per PR, not before every commit (Accepted)
+
+CLAUDE.md said both "before every commit" and "once, before the PR". The maintainer chose once per PR.
+
+- **Run `scripts/check-changed.sh` once, before opening the PR.** CI runs the same script on every PR. This replaces
+  "before a commit or PR" in "Check what a branch changes before a PR" below (2026-12-21).
+
 ## 2026-12-30: Health tracks medications and supplements (Accepted)
 
 The maintainer asked to record supplements: when they're on one, a check each day, and which days were missed, with
