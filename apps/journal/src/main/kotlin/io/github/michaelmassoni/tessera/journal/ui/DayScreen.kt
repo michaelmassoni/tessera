@@ -21,8 +21,10 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.foundation.text.input.placeCursorAtEnd
+import androidx.compose.foundation.text.input.byValue
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -60,10 +62,12 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.github.michaelmassoni.tessera.core.design.TesseraTextField
 import io.github.michaelmassoni.tessera.journal.R
 import io.github.michaelmassoni.tessera.journal.engine.Entry
 import io.github.michaelmassoni.tessera.journal.engine.Questions
@@ -84,7 +88,9 @@ internal fun DayScreen(
 ) {
     val date = entry.date
     // Kept while the page slides away, when another may already be open.
-    val text = remember(date) { actions.draft(date) }
+    val draft = remember(date) { actions.draft(date) }
+    val text = draft.text
+    val question = draft.question
     val blank by remember(text) { derivedStateOf { text.text.isBlank() } }
     val focus = remember { FocusRequester() }
     Scaffold(
@@ -105,7 +111,7 @@ internal fun DayScreen(
                         Icon(painterResource(DesignR.drawable.ic_add_photo_alternate), stringResource(R.string.add_photos))
                     }
                     UndoButtons(text)
-                    if (!blank || !entry.isEmpty) DayMenu(text, blank, date, actions)
+                    if (!blank || !entry.isEmpty) DayMenu(entry, draft, blank, actions)
                 },
             )
         },
@@ -121,12 +127,12 @@ internal fun DayScreen(
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 if (entry.photos.isNotEmpty()) PhotoRow(entry, actions)
-                if (blank && questions != null) {
-                    QuestionCard(date, questions, onAnswer = { question ->
-                        text.edit {
-                            replace(0, length, "$question\n")
-                            placeCursorAtEnd()
-                        }
+                HighlightField(draft.highlight, onDone = { focus.requestFocus() })
+                if (question != null) {
+                    ChosenQuestion(question, onRemove = { draft.question = null })
+                } else if (blank && questions != null) {
+                    QuestionCard(date, questions, onAnswer = {
+                        draft.question = it
                         focus.requestFocus()
                     })
                 }
@@ -170,24 +176,27 @@ private fun UndoButtons(text: TextFieldState) {
 
 @Composable
 private fun DayMenu(
-    text: TextFieldState,
+    entry: Entry,
+    draft: PageDraft,
     blank: Boolean,
-    date: LocalDate,
     actions: JournalActions,
 ) {
     var open by remember { mutableStateOf(false) }
+    val highlight = draft.highlight.text.trim()
+    val highlightLine = stringResource(R.string.highlight_is, highlight)
     Box {
         IconButton(onClick = { open = true }) {
             Icon(painterResource(DesignR.drawable.ic_more_vert), stringResource(R.string.more_options))
         }
         DropdownMenu(open, onDismissRequest = { open = false }) {
-            if (!blank) {
+            if (!blank || highlight.isNotEmpty()) {
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.share)) },
                     leadingIcon = { Icon(painterResource(DesignR.drawable.ic_share), contentDescription = null) },
                     onClick = {
                         open = false
-                        actions.share(text.text.toString())
+                        val written = if (blank) emptyList() else listOfNotNull(draft.question, draft.text.text.toString())
+                        actions.share((listOfNotNull(highlightLine.takeIf { highlight.isNotEmpty() }) + written).joinToString("\n\n"))
                     },
                 )
             }
@@ -196,7 +205,7 @@ private fun DayMenu(
                 leadingIcon = { Icon(painterResource(DesignR.drawable.ic_delete), contentDescription = null) },
                 onClick = {
                     open = false
-                    actions.delete(date)
+                    actions.delete(entry.date)
                 },
             )
         }
@@ -253,6 +262,48 @@ private fun QuestionCard(
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
                 TextButton(onClick = { turn++ }) { Text(stringResource(R.string.another_question)) }
                 FilledTonalButton(onClick = { onAnswer(question) }) { Text(stringResource(R.string.answer)) }
+            }
+        }
+    }
+}
+
+/** The best of the day, in a line of its own. */
+@Composable
+private fun HighlightField(
+    highlight: TextFieldState,
+    onDone: () -> Unit,
+) {
+    TesseraTextField(
+        state = highlight,
+        label = { Text(stringResource(R.string.highlight)) },
+        leadingIcon = { Icon(painterResource(DesignR.drawable.ic_star), contentDescription = null) },
+        inputTransformation = OneLine,
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next),
+        onKeyboardAction = { onDone() },
+        // A long one wraps, so all of it can be read.
+        lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 3),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+    )
+}
+
+/** Line breaks, typed or pasted, become spaces. */
+private val OneLine = InputTransformation.byValue { _, new -> if ('\n' in new) new.toString().replace('\n', ' ') else new }
+
+/** The question the page answers, apart from what's written. */
+@Composable
+private fun ChosenQuestion(
+    question: String,
+    onRemove: () -> Unit,
+) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+        shape = MaterialTheme.shapes.large,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+    ) {
+        Row(Modifier.padding(start = 16.dp, top = 4.dp, end = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(question, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f).padding(vertical = 8.dp))
+            IconButton(onClick = onRemove) {
+                Icon(painterResource(DesignR.drawable.ic_close), stringResource(R.string.remove_question))
             }
         }
     }

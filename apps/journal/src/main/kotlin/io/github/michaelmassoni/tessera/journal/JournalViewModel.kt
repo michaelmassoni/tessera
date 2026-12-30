@@ -17,6 +17,7 @@ import io.github.michaelmassoni.tessera.journal.data.JournalState
 import io.github.michaelmassoni.tessera.journal.engine.Entry
 import io.github.michaelmassoni.tessera.journal.reminders.DailyReminder
 import io.github.michaelmassoni.tessera.journal.ui.Page
+import io.github.michaelmassoni.tessera.journal.ui.PageDraft
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
@@ -88,11 +89,11 @@ class JournalViewModel(
      * What's being written on [date]'s page. The same one until another day is opened: a page already on
      * screen keeps the text it was given, so opening it again must not start a new draft.
      */
-    fun draft(date: LocalDate): TextFieldState {
-        draft?.takeIf { it.date == date }?.let { return it.text }
+    fun draft(date: LocalDate): PageDraft {
+        draft?.takeIf { it.date == date }?.let { return it.page }
         flush()
         close()
-        return Draft(date).also { draft = it }.text
+        return Draft(date).also { draft = it }.page
     }
 
     /** Saves what was typed, now. */
@@ -105,43 +106,67 @@ class JournalViewModel(
         draft = null
     }
 
+    private data class Written(
+        val text: String,
+        val question: String?,
+        val highlight: String,
+    )
+
     private inner class Draft(
         val date: LocalDate,
     ) {
-        private fun stored() =
-            (store.state.value as? JournalState.Ready)
-                ?.entries
-                ?.get(date)
-                ?.text
-                .orEmpty()
+        private fun entry() = (store.state.value as? JournalState.Ready)?.entries?.get(date)
 
-        /** What the page's text was when last saved or read; null after a save that failed. */
-        private var last: String? = stored()
+        val page = PageDraft(TextFieldState(entry()?.text.orEmpty()), entry()?.question, TextFieldState(entry()?.highlight.orEmpty()))
+        private val text get() = page.text
+
+        /** What the draft holds, as saved. With no page yet, a question chosen here stays. */
+        private fun stored() =
+            entry().let {
+                if (it ==
+                    null
+                ) {
+                    Written("", page.question, "")
+                } else {
+                    Written(it.text, it.question, it.highlight)
+                }
+            }
+
+        private fun typed() = Written(text.text.toString(), page.question, page.highlight.text.toString())
+
+        /** What [typed] was when last saved or read; null after a save that failed. */
+        private var last: Written? = stored()
         private var saving = 0
-        val text = TextFieldState(last.orEmpty())
 
         @OptIn(FlowPreview::class, ExperimentalFoundationApi::class)
         val job: Job =
             app.scope.launch {
-                launch { snapshotFlow { text.text.toString() }.debounce(SAVE_DELAY_MS).collect { save() } }
+                launch { snapshotFlow { typed() }.debounce(SAVE_DELAY_MS).collect { save() } }
                 // Changed from elsewhere (an import, Undo) with nothing typed since: show that.
                 store.state.collect {
                     val now = stored()
-                    if (saving == 0 && now != last && text.text.toString() == last) {
+                    if (saving == 0 && now != last && typed() == last) {
                         last = now
-                        text.setTextAndPlaceCursorAtEnd(now)
-                        text.undoState.clearHistory()
+                        page.question = now.question
+                        page.highlight.setTextAndPlaceCursorAtEnd(now.highlight)
+                        if (now.text != text.text.toString()) {
+                            text.setTextAndPlaceCursorAtEnd(now.text)
+                            text.undoState.clearHistory()
+                        }
                     }
                 }
             }
 
         fun save() {
-            val typed = text.text.toString()
+            val typed = typed()
             if (typed == last) return
             last = typed
             saving++
             app.scope.launch {
-                val ok = withContext(app.writes) { store.update(date) { it.copy(text = typed) } }
+                val ok =
+                    withContext(
+                        app.writes,
+                    ) { store.update(date) { it.copy(text = typed.text, question = typed.question, highlight = typed.highlight) } }
                 saving--
                 if (ok) {
                     if (date == LocalDate.now()) DailyReminder.clear(app)
@@ -175,7 +200,9 @@ class JournalViewModel(
     ) {
         app.scope.launch {
             val names = withContext(Dispatchers.IO) { uris.mapNotNull(photos::add) }
-            if (names.isNotEmpty()) change(date) { it.copy(photos = it.photos + names) }
+            // A question chosen on a page that wasn't kept until now goes with them.
+            val question = draft?.takeIf { it.date == date }?.page?.question
+            if (names.isNotEmpty()) change(date) { it.copy(photos = it.photos + names, question = question ?: it.question) }
             if (names.size < uris.size) channel.trySend(Message.PhotosFailed)
         }
     }

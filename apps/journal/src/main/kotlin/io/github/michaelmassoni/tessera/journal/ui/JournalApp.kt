@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -45,8 +44,8 @@ interface JournalActions {
 
     fun search(query: String)
 
-    /** The text being written on [date]'s page; it saves itself. */
-    fun draft(date: LocalDate): TextFieldState
+    /** What's being written on [date]'s page; it saves itself. */
+    fun draft(date: LocalDate): PageDraft
 
     /** Opens the photo picker. */
     fun addPhotos(date: LocalDate)
@@ -119,10 +118,10 @@ fun JournalApp(
     val saveable = rememberSaveableStateHolder()
     val list: @Composable (Page, Modifier) -> Unit = { page, m ->
         saveable.SaveableStateProvider(page.encode()) {
-            if (page == Page.Calendar) {
-                CalendarScreen(entries, today, snackbar, actions, m)
-            } else {
-                TimelineScreen(entries, query, today, streak, reminderOffer, snackbar, actions, m)
+            when (page) {
+                Page.Calendar -> CalendarScreen(entries, today, snackbar, actions, m)
+                is Page.Highlights -> HighlightsScreen(entries, page.year, today, snackbar, actions, m)
+                else -> TimelineScreen(entries, query, today, streak, reminderOffer, snackbar, actions, m)
             }
         }
     }
@@ -152,7 +151,7 @@ fun JournalApp(
             BackHandler(enabled = onBack != null) { actions.back() }
             Row(Modifier.fillMaxSize()) {
                 TesseraPageTransition(
-                    targetState = stack.last { it.depth < 2 },
+                    targetState = stack.last { it.depth < Page.DAY },
                     depth = { it.depth },
                     modifier = Modifier.width((this@BoxWithConstraints.maxWidth * 0.4f).coerceIn(380.dp, 480.dp)).fillMaxHeight(),
                 ) { list(it, Modifier.fillMaxSize()) }
@@ -161,7 +160,7 @@ fun JournalApp(
             }
         } else {
             TesseraPageTransition(targetState = top, depth = { it.depth }, onBack = onBack) { page ->
-                if (page.depth < 2) list(page, Modifier.fillMaxSize()) else day(page, false)
+                if (page.depth < Page.DAY) list(page, Modifier.fillMaxSize()) else day(page, false)
             }
         }
     }

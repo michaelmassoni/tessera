@@ -26,13 +26,19 @@ private val sampleEntries =
             "Finished work early and walked home along the river. The first really warm evening of the summer, and half " +
                 "the city seemed to be out in it. Ana had already started dinner.",
             listOf("river.jpg", "dinner.jpg"),
+            question = "What do you want to remember about today?",
+            highlight = "Dinner on the balcony with Ana",
         ),
         Entry(today.minusDays(1), "Slept badly. Got through the list anyway."),
-        Entry(today.minusDays(2), photos = listOf("coast.jpg")),
+        Entry(today.minusDays(2), photos = listOf("coast.jpg"), highlight = "Swam in the sea, in December"),
         Entry(today.minusDays(3), "Long call with Mum about the garden. The tomatoes are winning."),
         Entry(today.minusDays(6), "Quiet day. Read most of the lighthouse book on the balcony."),
         Entry(today.minusDays(10), "Rain all day. Soup for dinner."),
-        Entry(today.minusDays(24), "Moved the desk to the window. Should have done it a year ago."),
+        Entry(
+            today.minusDays(24),
+            "Moved the desk to the window. Should have done it a year ago.",
+            highlight = "The new view from my desk",
+        ),
         Entry(today.minusYears(1), "Drove to the coast with everyone in one car. Sand in everything.", listOf("coast.jpg")),
         Entry(today.minusYears(3), "First day in the new flat. Ate noodles on the floor."),
     ).associateBy { it.date }
@@ -50,8 +56,12 @@ private object PreviewActions : JournalActions {
 
     /** The 16th has been edited, so its page shows Undo and Redo beside a long date. */
     override fun draft(date: LocalDate) =
-        TextFieldState(sampleEntries[date]?.text.orEmpty()).apply {
-            if (date.dayOfMonth == 16) edit { append(" Slept well.") }
+        PageDraft(
+            TextFieldState(sampleEntries[date]?.text.orEmpty()),
+            sampleEntries[date]?.question,
+            TextFieldState(sampleEntries[date]?.highlight.orEmpty()),
+        ).apply {
+            if (date.dayOfMonth == 16) text.edit { append(" Slept well.") }
         }
 
     override fun addPhotos(date: LocalDate) = Unit
@@ -98,9 +108,10 @@ private fun Shown(
     state: JournalState = JournalState.Ready(sampleEntries),
     query: String = "",
     reminderOffer: String? = null,
+    on: LocalDate = today,
 ) {
     TesseraTheme(dynamicColor = false) {
-        JournalApp(state, stack.toList(), query, today, sampleQuestions, true, reminderOffer, emptyFlow(), PreviewActions)
+        JournalApp(state, stack.toList(), query, on, sampleQuestions, true, reminderOffer, emptyFlow(), PreviewActions)
     }
 }
 
@@ -157,3 +168,16 @@ private fun EditedDayPreview() = Shown(Page.Timeline, Page.Day(today.minusDays(6
 @TesseraPreviews
 @Composable
 private fun PhotoPreview() = Shown(Page.Timeline, Page.Day(today), Page.Photo(today, "river.jpg"))
+
+@TesseraPreviews
+@Composable
+private fun HighlightsPreview() = Shown(Page.Timeline, Page.Highlights(2026))
+
+@TesseraPreviews
+@Composable
+private fun NoHighlightsPreview() = Shown(Page.Timeline, Page.Highlights(2025))
+
+/** The year's last day offers its highlights. */
+@TesseraPreviews
+@Composable
+private fun RecapPreview() = Shown(Page.Timeline, on = LocalDate.of(2026, 12, 31))

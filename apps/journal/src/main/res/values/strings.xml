@@ -64,6 +64,22 @@
     <string name="ok">OK</string>
     <string name="cancel">Cancel</string>
 
+    <!-- Highlights of a year -->
+    <string name="highlights">Highlights</string>
+    <string name="previous_year">Previous year</string>
+    <string name="next_year">Next year</string>
+    <plurals name="highlights_count">
+        <item quantity="one">%d highlight</item>
+        <item quantity="other">%d highlights</item>
+    </plurals>
+    <string name="highlights_none">No highlights in %1$s</string>
+    <string name="highlights_none_text">Add the highlight of a day on its page, and it shows here.</string>
+    <string name="recap_title">Your %1$s highlights</string>
+    <plurals name="recap_text">
+        <item quantity="one">%d day to look back on</item>
+        <item quantity="other">%d days to look back on</item>
+    </plurals>
+
     <!-- A day -->
     <string name="close">Close</string>
     <string name="undo">Undo</string>
@@ -73,8 +89,11 @@
     <string name="share">Share</string>
     <string name="delete">Delete</string>
     <string name="page_hint">Write about the day</string>
+    <string name="highlight">Highlight of the day</string>
+    <string name="highlight_is">Highlight: %1$s</string>
     <string name="another_question">Another question</string>
     <string name="answer">Answer</string>
+    <string name="remove_question">Remove the question</string>
     <string name="open_photo">Open photo %1$d</string>
     <string name="remove_photo">Remove photo %1$d</string>
     <string name="photo_of">Photo %1$d of %2$d</string>

@@ -11,8 +11,8 @@ import java.util.zip.ZipOutputStream
 
 /**
  * The export: a zip with a Markdown file for each page (`2026-12-22.md`) and the photos beside them
- * in `photos/`, so it reads in any editor. The date is in front matter; the photos are linked at the
- * end of the page.
+ * in `photos/`, so it reads in any editor. The date, highlight and question are in front matter; the
+ * photos are linked at the end of the page.
  */
 object MarkdownZip {
     private const val PHOTOS = "photos/"
@@ -68,7 +68,10 @@ object MarkdownZip {
 
     internal fun page(entry: Entry): String =
         buildString {
-            append("---\ndate: ${entry.date}\n---\n")
+            append("---\ndate: ${entry.date}\n")
+            if (entry.highlight.isNotBlank()) append("highlight: ${entry.highlight}\n")
+            entry.question?.let { append("question: $it\n") }
+            append("---\n")
             append(entry.text)
             if (entry.photos.isNotEmpty()) {
                 append("\n\n")
@@ -85,13 +88,15 @@ object MarkdownZip {
     ): Entry {
         val text = file.replace("\r\n", "\n")
         val front = FRONT.find(text)
-        val mood =
+
+        fun field(name: String) =
             front
                 ?.value
                 ?.lineSequence()
-                ?.firstOrNull { it.startsWith("mood:") }
+                ?.firstOrNull { it.startsWith("$name:") }
                 ?.substringAfter(':')
                 ?.trim()
+                ?.ifEmpty { null }
         val lines = text.substring(front?.value?.length ?: 0).trimEnd().lines()
         val links = lines.takeLastWhile { line -> LINK.matchEntire(line)?.let { it.groupValues[1] in photos } == true }
         val entry =
@@ -104,8 +109,10 @@ object MarkdownZip {
                         ).joinToString("\n")
                         .let { if (links.isEmpty()) it else it.removeSuffix("\n\n").removeSuffix("\n") },
                 photos = links.map { photos.getValue(LINK.matchEntire(it)!!.groupValues[1]) },
+                question = field("question"),
+                highlight = field("highlight").orEmpty(),
             )
-        return OldMood.keep(entry, mood)
+        return OldMood.keep(entry, field("mood"))
     }
 
     private fun InputStream.readFile(): ByteArray {
