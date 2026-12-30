@@ -16,13 +16,10 @@ import androidx.core.app.NotificationManagerCompat
 import io.github.michaelmassoni.tessera.journal.JournalSettings
 import io.github.michaelmassoni.tessera.journal.MainActivity
 import io.github.michaelmassoni.tessera.journal.R
-import io.github.michaelmassoni.tessera.journal.engine.Mood
-import io.github.michaelmassoni.tessera.journal.engine.Questions
 import io.github.michaelmassoni.tessera.journal.engine.Reminder
 import io.github.michaelmassoni.tessera.journal.engine.Streak
 import io.github.michaelmassoni.tessera.journal.journal
-import io.github.michaelmassoni.tessera.journal.ui.label
-import kotlinx.coroutines.launch
+import io.github.michaelmassoni.tessera.journal.questions
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZonedDateTime
@@ -33,10 +30,6 @@ import io.github.michaelmassoni.tessera.core.design.R as DesignR
 object DailyReminder {
     private const val CHANNEL = "reminder"
     private const val ID = 1
-    private const val SAVED_MS = 20_000L
-
-    /** A notification has room for three buttons. */
-    private val MOODS = listOf(Mood.Good, Mood.Okay, Mood.Bad)
 
     /** Sets the next alarm, or clears it when the reminder is off. Setting it twice is harmless. */
     fun schedule(context: Context) {
@@ -67,50 +60,7 @@ object DailyReminder {
             NotificationChannel(CHANNEL, context.getString(R.string.channel_reminder), NotificationManager.IMPORTANCE_DEFAULT),
         )
         val streak = if (settings.streaks) Streak.of(context.journal.store.written(), today).current else 0
-        val questions = context.resources.getStringArray(R.array.questions)
-        val question = if (settings.questions) questions[Questions.index(today, 0, questions.size)] else null
-        val notification =
-            builder(context)
-                .setContentTitle(
-                    if (streak > 1) {
-                        context.resources.getQuantityString(R.plurals.reminder_streak, streak, streak)
-                    } else {
-                        context.getString(R.string.reminder_title)
-                    },
-                ).setContentText(question)
-                .setStyle(
-                    NotificationCompat.BigTextStyle().bigText(
-                        listOfNotNull(question, context.getString(R.string.reminder_mood)).joinToString("\n\n"),
-                    ),
-                ).setCategory(NotificationCompat.CATEGORY_REMINDER)
-        MOODS.forEach { notification.addAction(moodAction(context, today, it)) }
-        post(context, notification)
-    }
-
-    /** After a mood was chosen in the reminder: what it did, for a moment. */
-    fun showSaved(
-        context: Context,
-        saved: Boolean,
-    ) {
-        val streak = if (JournalSettings(context).streaks) Streak.of(context.journal.store.written(), LocalDate.now()).current else 0
-        val title =
-            when {
-                !saved -> context.getString(R.string.save_failed)
-                streak > 1 -> context.resources.getQuantityString(R.plurals.streak_days, streak, streak)
-                else -> context.getString(R.string.reminder_saved)
-            }
-        post(
-            context,
-            builder(context)
-                .setContentTitle(title)
-                .setContentText(if (saved) context.getString(R.string.reminder_add) else null)
-                .setSilent(true)
-                .setTimeoutAfter(SAVED_MS),
-        )
-    }
-
-    /** What both have in common. Tapping either opens today. */
-    private fun builder(context: Context): NotificationCompat.Builder {
+        val question = if (settings.questions) context.resources.questions().at(today) else null
         val open =
             PendingIntent.getActivity(
                 context,
@@ -118,32 +68,22 @@ object DailyReminder {
                 Intent(context, MainActivity::class.java).setAction(MainActivity.ACTION_TODAY).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
-        return NotificationCompat
-            .Builder(context, CHANNEL)
-            .setSmallIcon(DesignR.drawable.ic_edit)
-            .setContentIntent(open)
-            .setAutoCancel(true)
-    }
-
-    private fun moodAction(
-        context: Context,
-        date: LocalDate,
-        mood: Mood,
-    ): NotificationCompat.Action {
-        val choose =
-            PendingIntent.getBroadcast(
-                context,
-                mood.value,
-                Intent(context, MoodReceiver::class.java)
-                    .putExtra(MoodReceiver.DATE, date.toString())
-                    .putExtra(MoodReceiver.MOOD, mood.value),
-                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-            )
-        return NotificationCompat.Action
-            .Builder(null, context.getString(mood.label), choose)
-            // Nobody else writes in it from the lock screen.
-            .setAuthenticationRequired(true)
-            .build()
+        val notification =
+            NotificationCompat
+                .Builder(context, CHANNEL)
+                .setSmallIcon(DesignR.drawable.ic_edit)
+                .setContentIntent(open)
+                .setAutoCancel(true)
+                .setContentTitle(
+                    if (streak > 1) {
+                        context.resources.getQuantityString(R.plurals.reminder_streak, streak, streak)
+                    } else {
+                        context.getString(R.string.reminder_title)
+                    },
+                ).setContentText(question)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(question))
+                .setCategory(NotificationCompat.CATEGORY_REMINDER)
+        post(context, notification)
     }
 
     private fun post(
@@ -186,33 +126,6 @@ class ReminderReceiver : BroadcastReceiver() {
     ) {
         DailyReminder.show(context)
         DailyReminder.schedule(context)
-    }
-}
-
-/** A mood chosen in the reminder, for the day it was about, even after midnight. Only this app sends it. */
-class MoodReceiver : BroadcastReceiver() {
-    override fun onReceive(
-        context: Context,
-        intent: Intent,
-    ) {
-        val date = intent.getStringExtra(DATE)?.let(LocalDate::parse) ?: return
-        val mood = Mood.of(intent.getIntExtra(MOOD, 0)) ?: return
-        val app = context.journal
-        val pending = goAsync()
-        app.scope.launch(app.writes) {
-            try {
-                // One chosen in the app since then stays.
-                val saved = app.store.update(date) { it.copy(mood = it.mood ?: mood) }
-                DailyReminder.showSaved(app, saved)
-            } finally {
-                pending.finish()
-            }
-        }
-    }
-
-    companion object {
-        const val DATE = "date"
-        const val MOOD = "mood"
     }
 }
 

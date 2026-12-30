@@ -6,6 +6,8 @@ regularly: writing should be easy, and keeping it up should feel rewarding.
 **How it was checked:** our side by reading the code. Theirs from web search summaries of store listings, help
 pages and reviews, not by running the apps. "Not found" means the search didn't show it, not that it's missing.
 
+Mood tracking was removed on 2026-12-30 (docs/decisions.md), so what this says of moods and faces no longer holds.
+
 ## What we already have
 
 One page a day, five moods, photos, questions, a daily reminder, On this day, a calendar, search, a lock,

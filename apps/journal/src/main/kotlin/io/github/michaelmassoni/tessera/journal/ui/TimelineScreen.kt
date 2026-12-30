@@ -87,10 +87,7 @@ internal fun TimelineScreen(
         Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
             when {
                 entries.isEmpty() -> {
-                    EmptyState(DesignR.drawable.ic_edit, stringResource(R.string.empty_title), text = stringResource(R.string.empty_text)) {
-                        // Room to scroll them clear of the button.
-                        CheckIn(today, actions, Modifier.padding(bottom = 72.dp))
-                    }
+                    EmptyState(DesignR.drawable.ic_edit, stringResource(R.string.empty_title), text = stringResource(R.string.empty_text))
                 }
 
                 months.isEmpty() -> {
@@ -104,8 +101,7 @@ internal fun TimelineScreen(
                         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        // With streaks off, only until today has its page.
-                        if (!searching && (streak != null || today !in entries)) {
+                        if (!searching && streak != null) {
                             item("today") { TodayCard(entries, today, streak, actions) }
                         }
                         if (!searching && reminderOffer != null) {
@@ -219,18 +215,6 @@ private fun Preview(
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (!blank) {
                 Text(entry.text.trim(), style = MaterialTheme.typography.bodyLarge, maxLines = lines, overflow = TextOverflow.Ellipsis)
-            }
-            entry.mood?.let { mood ->
-                val label = stringResource(mood.label)
-                val description = stringResource(R.string.mood_is, label)
-                Row(
-                    Modifier.clearAndSetSemantics { contentDescription = description },
-                    horizontalArrangement = Arrangement.spacedBy(if (blank) 12.dp else 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(painterResource(mood.face), contentDescription = null, modifier = Modifier.size(if (blank) 28.dp else 20.dp))
-                    Text(label, style = if (blank) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.labelLarge)
-                }
             }
         }
         entry.photos.firstOrNull()?.let { name ->

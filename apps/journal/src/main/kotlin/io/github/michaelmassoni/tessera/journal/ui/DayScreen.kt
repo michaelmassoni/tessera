@@ -19,9 +19,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldState
@@ -41,7 +38,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -58,12 +54,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -72,7 +66,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.michaelmassoni.tessera.journal.R
 import io.github.michaelmassoni.tessera.journal.engine.Entry
-import io.github.michaelmassoni.tessera.journal.engine.Mood
 import io.github.michaelmassoni.tessera.journal.engine.Questions
 import java.time.LocalDate
 import io.github.michaelmassoni.tessera.core.design.R as DesignR
@@ -83,7 +76,7 @@ import io.github.michaelmassoni.tessera.core.design.R as DesignR
 internal fun DayScreen(
     entry: Entry,
     today: LocalDate,
-    questions: List<String>,
+    questions: Questions?,
     snackbar: SnackbarHostState,
     actions: JournalActions,
     modifier: Modifier = Modifier,
@@ -127,9 +120,8 @@ internal fun DayScreen(
                     .padding(bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                MoodPicker(entry.mood, onPick = { actions.setMood(date, it) }, Modifier.padding(horizontal = 12.dp))
                 if (entry.photos.isNotEmpty()) PhotoRow(entry, actions)
-                if (blank && questions.isNotEmpty()) {
+                if (blank && questions != null) {
                     QuestionCard(date, questions, onAnswer = { question ->
                         text.edit {
                             replace(0, length, "$question\n")
@@ -211,40 +203,6 @@ private fun DayMenu(
     }
 }
 
-/** Five faces, at most one chosen; choosing it again clears it. */
-@Composable
-internal fun MoodPicker(
-    mood: Mood?,
-    onPick: (Mood?) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val group = stringResource(R.string.mood)
-    Row(modifier.selectableGroup().semantics { contentDescription = group }) {
-        Mood.entries.forEach { option ->
-            val chosen = option == mood
-            val (container, content) = option.colors(MaterialTheme.colorScheme)
-            val label = stringResource(option.label)
-            Box(
-                Modifier
-                    .size(56.dp)
-                    .clip(CircleShape)
-                    .selectable(chosen, role = Role.RadioButton) { onPick(if (chosen) null else option) }
-                    .semantics { contentDescription = label },
-                contentAlignment = Alignment.Center,
-            ) {
-                Surface(
-                    color = if (chosen) container else Color.Transparent,
-                    contentColor = if (chosen) content else MaterialTheme.colorScheme.onSurfaceVariant,
-                    shape = CircleShape,
-                    modifier = Modifier.size(48.dp),
-                ) {
-                    Icon(painterResource(option.face), contentDescription = null, modifier = Modifier.padding(8.dp))
-                }
-            }
-        }
-    }
-}
-
 @Composable
 private fun PhotoRow(
     entry: Entry,
@@ -281,11 +239,11 @@ private fun PhotoRow(
 @Composable
 private fun QuestionCard(
     date: LocalDate,
-    questions: List<String>,
+    questions: Questions,
     onAnswer: (String) -> Unit,
 ) {
     var turn by rememberSaveable(date) { mutableIntStateOf(0) }
-    val question = questions[Questions.index(date, turn, questions.size)]
+    val question = questions.at(date, turn)
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),

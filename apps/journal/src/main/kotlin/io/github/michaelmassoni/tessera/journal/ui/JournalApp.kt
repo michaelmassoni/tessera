@@ -29,7 +29,7 @@ import io.github.michaelmassoni.tessera.journal.Message
 import io.github.michaelmassoni.tessera.journal.R
 import io.github.michaelmassoni.tessera.journal.data.JournalState
 import io.github.michaelmassoni.tessera.journal.engine.Entry
-import io.github.michaelmassoni.tessera.journal.engine.Mood
+import io.github.michaelmassoni.tessera.journal.engine.Questions
 import io.github.michaelmassoni.tessera.journal.engine.Streak
 import kotlinx.coroutines.flow.Flow
 import java.time.LocalDate
@@ -47,11 +47,6 @@ interface JournalActions {
 
     /** The text being written on [date]'s page; it saves itself. */
     fun draft(date: LocalDate): TextFieldState
-
-    fun setMood(
-        date: LocalDate,
-        mood: Mood?,
-    )
 
     /** Opens the photo picker. */
     fun addPhotos(date: LocalDate)
@@ -84,7 +79,7 @@ private val ExpandedWidth = 840.dp
 
 /**
  * The app: one page at a time on compact and medium widths; on expanded widths the timeline or the
- * calendar, with the day beside it. [questions] is empty when they're turned off, and so is the streak without
+ * calendar, with the day beside it. [questions] is null when they're turned off, and so is the streak without
  * [streaks]. [reminderOffer] is the time of the daily reminder while it's being offered.
  */
 @Composable
@@ -93,7 +88,7 @@ fun JournalApp(
     stack: List<Page>,
     query: String,
     today: LocalDate,
-    questions: List<String>,
+    questions: Questions?,
     streaks: Boolean,
     reminderOffer: String?,
     messages: Flow<Message>,

@@ -14,7 +14,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.res.stringArrayResource
+import androidx.compose.ui.platform.LocalResources
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import io.github.michaelmassoni.tessera.core.settings.AppLock
@@ -22,7 +22,6 @@ import io.github.michaelmassoni.tessera.core.settings.SetupGate
 import io.github.michaelmassoni.tessera.core.settings.SetupSpec
 import io.github.michaelmassoni.tessera.core.settings.setTesseraContent
 import io.github.michaelmassoni.tessera.journal.engine.Entry
-import io.github.michaelmassoni.tessera.journal.engine.Mood
 import io.github.michaelmassoni.tessera.journal.engine.Photos
 import io.github.michaelmassoni.tessera.journal.reminders.DailyReminder
 import io.github.michaelmassoni.tessera.journal.ui.JournalActions
@@ -72,13 +71,13 @@ class MainActivity : ComponentActivity() {
             SetupGate(SetupSpec(offerRestore = true)) {
                 lock.Gate {
                     val state by model.state.collectAsStateWithLifecycle()
-                    val all = stringArrayResource(R.array.questions)
+                    val resources = LocalResources.current
                     JournalApp(
                         state = state,
                         stack = model.stack,
                         query = model.query,
                         today = today,
-                        questions = remember(all, questions) { if (questions) all.toList() else emptyList() },
+                        questions = remember(resources, questions) { if (questions) resources.questions() else null },
                         streaks = streaks,
                         reminderOffer = reminderOffer,
                         messages = model.messages,
@@ -137,11 +136,6 @@ class MainActivity : ComponentActivity() {
         }
 
         override fun draft(date: LocalDate): TextFieldState = model.draft(date)
-
-        override fun setMood(
-            date: LocalDate,
-            mood: Mood?,
-        ) = model.change(date) { it.copy(mood = mood) }
 
         override fun addPhotos(date: LocalDate) {
             picking = date

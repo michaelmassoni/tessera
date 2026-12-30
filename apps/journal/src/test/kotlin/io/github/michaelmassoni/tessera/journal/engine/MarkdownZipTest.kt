@@ -23,20 +23,26 @@ class MarkdownZipTest {
 
     @Test
     fun `a page reads as Markdown`() {
-        val page = MarkdownZip.page(Entry(day, "Hello.\n\nMore.", Mood.Good, listOf("a.jpg")))
-        assertEquals("---\ndate: 2026-12-22\nmood: good\n---\nHello.\n\nMore.\n\n![](photos/a.jpg)\n", page)
+        val page = MarkdownZip.page(Entry(day, "Hello.\n\nMore.", listOf("a.jpg")))
+        assertEquals("---\ndate: 2026-12-22\n---\nHello.\n\nMore.\n\n![](photos/a.jpg)\n", page)
     }
 
     @Test
     fun `pages come back as they were, with their photos under their new names`() {
         val pages =
             arrayOf(
-                Entry(day, "One\n\ntwo", Mood.Awful, listOf("a.jpg", "b.png")),
+                Entry(day, "One\n\ntwo", listOf("a.jpg", "b.png")),
                 Entry(day.plusDays(1), "Only text"),
-                Entry(day.plusDays(2), mood = Mood.Great),
                 Entry(day.plusDays(3), photos = listOf("c.jpg")),
             )
         assertEquals(pages.map { p -> p.copy(photos = p.photos.map { "new-$it" }) }, roundTrip(*pages))
+    }
+
+    @Test
+    fun `a mood from an older export is kept only when the page has nothing else`() {
+        val front = "---\ndate: 2026-12-22\nmood: great\n---\n"
+        assertEquals(Entry(day, "Mood: Great"), MarkdownZip.parse(day, "$front\n", emptyMap()))
+        assertEquals(Entry(day, "Hello."), MarkdownZip.parse(day, "${front}Hello.\n", emptyMap()))
     }
 
     @Test

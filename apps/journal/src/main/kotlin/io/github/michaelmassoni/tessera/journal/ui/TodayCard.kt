@@ -56,14 +56,14 @@ import java.time.format.TextStyle
 import io.github.michaelmassoni.tessera.core.design.R as DesignR
 
 /**
- * On top of the timeline: the streak and the last seven days, and, until today has a page, the five
- * faces, so one tap is enough. [streak] is null when streaks are turned off.
+ * On top of the timeline, unless streaks are turned off: the streak and the last seven days, and a way
+ * to add words to a page of today with only photos.
  */
 @Composable
 internal fun TodayCard(
     entries: Map<LocalDate, Entry>,
     today: LocalDate,
-    streak: Streak?,
+    streak: Streak,
     actions: JournalActions,
     modifier: Modifier = Modifier,
 ) {
@@ -74,33 +74,16 @@ internal fun TodayCard(
         modifier = modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (streak != null) {
-                StreakHeader(streak, Modifier.padding(horizontal = 16.dp))
-                Row(Modifier.padding(horizontal = 4.dp)) {
-                    Streak.week(today).forEach { WeekDay(it, entries[it], it == today, actions, Modifier.weight(1f)) }
-                }
+            StreakHeader(streak, Modifier.padding(horizontal = 16.dp))
+            Row(Modifier.padding(horizontal = 4.dp)) {
+                Streak.week(today).forEach { WeekDay(it, it in entries, it == today, actions, Modifier.weight(1f)) }
             }
-            if (page == null) {
-                CheckIn(today, actions, Modifier.padding(horizontal = 16.dp))
-            } else if (page.text.isBlank()) {
+            if (page != null && page.text.isBlank()) {
                 TextButton(onClick = actions::writeToday, modifier = Modifier.padding(horizontal = 12.dp).align(Alignment.End)) {
                     Text(stringResource(R.string.add_words))
                 }
             }
         }
-    }
-}
-
-/** "How was today?" and the faces: choosing one starts today's page. */
-@Composable
-internal fun CheckIn(
-    today: LocalDate,
-    actions: JournalActions,
-    modifier: Modifier = Modifier,
-) {
-    Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(stringResource(R.string.check_in), style = MaterialTheme.typography.titleMedium)
-        MoodPicker(mood = null, onPick = { actions.setMood(today, it) })
     }
 }
 
@@ -188,18 +171,13 @@ private fun streakLine(streak: Streak): String {
 @Composable
 private fun WeekDay(
     date: LocalDate,
-    entry: Entry?,
+    written: Boolean,
     isToday: Boolean,
     actions: JournalActions,
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val (container, content) =
-        when {
-            entry == null -> Color.Transparent to scheme.onSurfaceVariant
-            else -> entry.mood?.colors(scheme) ?: (scheme.primaryContainer to scheme.onPrimaryContainer)
-        }
-    val description = stringResource(if (entry == null) R.string.day_not_written else R.string.day_written, fullDate(date))
+    val description = stringResource(if (written) R.string.day_written else R.string.day_not_written, fullDate(date))
     Column(
         modifier
             .clip(MaterialTheme.shapes.medium)
@@ -218,21 +196,19 @@ private fun WeekDay(
         )
         Surface(
             shape = CircleShape,
-            color = container,
-            contentColor = content,
+            color = if (written) scheme.primaryContainer else Color.Transparent,
+            contentColor = if (written) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
             border =
-                if (entry ==
+                if (written) {
                     null
-                ) {
-                    BorderStroke(if (isToday) 2.dp else 1.dp, if (isToday) scheme.primary else scheme.outline)
                 } else {
-                    null
+                    BorderStroke(if (isToday) 2.dp else 1.dp, if (isToday) scheme.primary else scheme.outline)
                 },
             modifier = Modifier.size(32.dp),
         ) {
-            if (entry != null) {
+            if (written) {
                 Icon(
-                    painterResource(entry.mood?.face ?: DesignR.drawable.ic_check),
+                    painterResource(DesignR.drawable.ic_check),
                     contentDescription = null,
                     modifier = Modifier.padding(6.dp),
                 )

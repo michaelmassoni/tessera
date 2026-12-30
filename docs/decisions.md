@@ -18,6 +18,15 @@ stronger reminders for people whose medication is critical. Medications were out
 - **Three releases:** tracking (1.9), Critical (1.10), as-needed medications and stock (1.11).
 - Tasks can still remind of medication; it has no history of missed days.
 
+## 2026-12-30: Journal has no mood tracking (Accepted)
+
+The maintainer didn't like it: Journal is for writing, with photos if wanted. The faces are gone from the page, the
+timeline, the calendar and the reminder. This replaces "A mood alone counts" and "The reminder can set a mood" below
+(2026-12-24), and the mood in the first version (2026-12-22).
+
+- **A day with only a mood keeps it as text** ("Mood: Good"), so no day disappears and no streak breaks. Beside text or
+  photos it's no longer shown, and goes when the page is next saved.
+
 ## 2026-12-30: Health's timed activities are Live Updates; strength stays quiet (Accepted)
 
 On 2026-12-20 the live workout notification was made quiet and low-importance, like Hevy's, because a Live

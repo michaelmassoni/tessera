@@ -11,7 +11,7 @@ import java.util.zip.ZipOutputStream
 
 /**
  * The export: a zip with a Markdown file for each page (`2026-12-22.md`) and the photos beside them
- * in `photos/`, so it reads in any editor. The mood is in front matter; the photos are linked at the
+ * in `photos/`, so it reads in any editor. The date is in front matter; the photos are linked at the
  * end of the page.
  */
 object MarkdownZip {
@@ -68,9 +68,7 @@ object MarkdownZip {
 
     internal fun page(entry: Entry): String =
         buildString {
-            append("---\ndate: ${entry.date}\n")
-            entry.mood?.let { append("mood: ${it.name.lowercase()}\n") }
-            append("---\n")
+            append("---\ndate: ${entry.date}\n---\n")
             append(entry.text)
             if (entry.photos.isNotEmpty()) {
                 append("\n\n")
@@ -96,17 +94,18 @@ object MarkdownZip {
                 ?.trim()
         val lines = text.substring(front?.value?.length ?: 0).trimEnd().lines()
         val links = lines.takeLastWhile { line -> LINK.matchEntire(line)?.let { it.groupValues[1] in photos } == true }
-        return Entry(
-            date = date,
-            text =
-                lines
-                    .dropLast(
-                        links.size,
-                    ).joinToString("\n")
-                    .let { if (links.isEmpty()) it else it.removeSuffix("\n\n").removeSuffix("\n") },
-            mood = Mood.entries.firstOrNull { it.name.equals(mood, ignoreCase = true) },
-            photos = links.map { photos.getValue(LINK.matchEntire(it)!!.groupValues[1]) },
-        )
+        val entry =
+            Entry(
+                date = date,
+                text =
+                    lines
+                        .dropLast(
+                            links.size,
+                        ).joinToString("\n")
+                        .let { if (links.isEmpty()) it else it.removeSuffix("\n\n").removeSuffix("\n") },
+                photos = links.map { photos.getValue(LINK.matchEntire(it)!!.groupValues[1]) },
+            )
+        return OldMood.keep(entry, mood)
     }
 
     private fun InputStream.readFile(): ByteArray {
