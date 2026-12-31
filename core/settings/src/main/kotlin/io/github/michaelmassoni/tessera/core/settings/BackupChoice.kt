@@ -12,14 +12,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -33,6 +33,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.michaelmassoni.tessera.core.design.TesseraPreviews
 import io.github.michaelmassoni.tessera.core.design.TesseraTheme
@@ -95,6 +97,7 @@ data class BackupChoice(
 }
 
 /** The list of apps, each with a switch. [choice] is null while they're being looked for. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun ColumnScope.BackupChoiceList(
     choice: BackupChoice?,
@@ -110,38 +113,48 @@ internal fun ColumnScope.BackupChoiceList(
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
     )
-    choice.available.forEach { app ->
-        val on = choice.isOn(app)
-        val note =
-            when {
-                app.packageName == BackupCandidate.JOURNAL -> stringResource(R.string.backup_choose_unencrypted_journal)
-                app.unencrypted -> stringResource(R.string.backup_choose_unencrypted)
-                app.own -> stringResource(R.string.backup_choose_own)
-                else -> null
-            }
-        ListItem(
-            leadingContent = { CandidateIcon(app) },
-            supportingContent = note?.let { { Text(it) } },
-            trailingContent = { Switch(checked = on, onCheckedChange = null) },
-            modifier = Modifier.toggleable(value = on, role = Role.Switch) { onToggle(app.packageName, it) },
-        ) { Text(app.label) }
+    SettingsGroup {
+        choice.available.forEach { app ->
+            val on = choice.isOn(app)
+            val note =
+                when {
+                    app.packageName == BackupCandidate.JOURNAL -> stringResource(R.string.backup_choose_unencrypted_journal)
+                    app.unencrypted -> stringResource(R.string.backup_choose_unencrypted)
+                    app.own -> stringResource(R.string.backup_choose_own)
+                    else -> null
+                }
+            SegmentedListItem(
+                checked = on,
+                onCheckedChange = { onToggle(app.packageName, it) },
+                shapes = tileShapes(),
+                colors = tileColors(),
+                leadingContent = { CandidateIcon(app) },
+                supportingContent = note?.let { { Text(it) } },
+                trailingContent = { Switch(checked = on, onCheckedChange = null) },
+                modifier = Modifier.semantics { role = Role.Switch },
+            ) { Text(app.label) }
+        }
     }
     if (choice.unavailable.isNotEmpty()) {
         SettingsHeader(stringResource(R.string.backup_choose_unavailable))
-        choice.unavailable.forEach { app ->
-            ListItem(
-                leadingContent = { CandidateIcon(app) },
-                supportingContent = {
-                    Text(
-                        stringResource(
-                            when (app.problem) {
-                                BackupCandidate.Problem.OtherSignature -> R.string.backup_choose_other_signature
-                                else -> R.string.backup_choose_too_old
-                            },
-                        ),
-                    )
-                },
-            ) { Text(app.label) }
+        SettingsGroup {
+            choice.unavailable.forEach { app ->
+                SegmentedListItem(
+                    shapes = tileShapes(),
+                    colors = tileColors(),
+                    leadingContent = { CandidateIcon(app) },
+                    supportingContent = {
+                        Text(
+                            stringResource(
+                                when (app.problem) {
+                                    BackupCandidate.Problem.OtherSignature -> R.string.backup_choose_other_signature
+                                    else -> R.string.backup_choose_too_old
+                                },
+                            ),
+                        )
+                    },
+                ) { Text(app.label) }
+            }
         }
     }
 }

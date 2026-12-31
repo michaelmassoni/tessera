@@ -21,6 +21,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import io.github.michaelmassoni.tessera.core.settings.InfoSetting
 import io.github.michaelmassoni.tessera.core.settings.LauncherIcon
 import io.github.michaelmassoni.tessera.core.settings.SettingsCategory
+import io.github.michaelmassoni.tessera.core.settings.SettingsGroup
 import io.github.michaelmassoni.tessera.core.settings.SwitchSetting
 import io.github.michaelmassoni.tessera.core.settings.TesseraSettingsActivity
 import io.github.michaelmassoni.tessera.wallet.data.CardImages
@@ -60,34 +61,36 @@ class SettingsActivity : TesseraSettingsActivity() {
                 icon = R.drawable.ic_brightness_high,
                 summary = stringResource(if (brighten) R.string.settings_brighten_on else R.string.settings_brighten_off),
             ) {
-                SwitchSetting(
-                    title = stringResource(R.string.settings_brighten),
-                    summary = stringResource(R.string.settings_brighten_summary),
-                    checked = brighten,
-                    onCheckedChange = {
-                        brighten = it
-                        display.brighten = it
-                    },
-                )
-                // Android sends pay.google.com links to Google Wallet, which is verified for them, or to the
-                // browser; Wallet opens them only once allowed in Open by default (docs/wallet.md).
-                var linksOn by remember { mutableStateOf(opensWalletLinks()) }
-                // Back from Android's settings, where it may have changed.
-                LifecycleResumeEffect(Unit) {
-                    linksOn = opensWalletLinks()
-                    onPauseOrDispose {}
-                }
-                InfoSetting(
-                    title = stringResource(R.string.settings_links),
-                    summary = stringResource(if (linksOn) R.string.settings_links_on else R.string.settings_links_summary),
-                    onClick = { openByDefault(packageName) },
-                )
-                if (!linksOn) {
-                    InfoSetting(
-                        title = stringResource(R.string.settings_google_wallet_links),
-                        summary = stringResource(R.string.settings_google_wallet_links_summary),
-                        onClick = { openByDefault(GOOGLE_WALLET) },
+                SettingsGroup {
+                    SwitchSetting(
+                        title = stringResource(R.string.settings_brighten),
+                        summary = stringResource(R.string.settings_brighten_summary),
+                        checked = brighten,
+                        onCheckedChange = {
+                            brighten = it
+                            display.brighten = it
+                        },
                     )
+                    // Android sends pay.google.com links to Google Wallet, which is verified for them, or to the
+                    // browser; Wallet opens them only once allowed in Open by default (docs/wallet.md).
+                    var linksOn by remember { mutableStateOf(opensWalletLinks()) }
+                    // Back from Android's settings, where it may have changed.
+                    LifecycleResumeEffect(Unit) {
+                        linksOn = opensWalletLinks()
+                        onPauseOrDispose {}
+                    }
+                    InfoSetting(
+                        title = stringResource(R.string.settings_links),
+                        summary = stringResource(if (linksOn) R.string.settings_links_on else R.string.settings_links_summary),
+                        onClick = { openByDefault(packageName) },
+                    )
+                    if (!linksOn) {
+                        InfoSetting(
+                            title = stringResource(R.string.settings_google_wallet_links),
+                            summary = stringResource(R.string.settings_google_wallet_links_summary),
+                            onClick = { openByDefault(GOOGLE_WALLET) },
+                        )
+                    }
                 }
             },
         )
@@ -190,28 +193,30 @@ class SettingsActivity : TesseraSettingsActivity() {
                 }
             }
 
-        InfoSetting(
-            title = stringResource(R.string.import_cards),
-            summary = stringResource(R.string.import_summary),
-            onClick = {
-                importer.launch(
-                    arrayOf(
-                        "application/zip",
-                        "text/csv",
-                        "text/comma-separated-values",
-                        "application/vnd.apple.pkpass",
-                        "application/vnd.apple.pkpasses",
-                        "application/octet-stream",
-                    ),
-                )
-            },
-            external = false,
-        )
-        InfoSetting(
-            title = stringResource(R.string.export_cards),
-            summary = stringResource(R.string.export_summary),
-            onClick = { exporter.launch(getString(R.string.export_file_name)) },
-            external = false,
-        )
+        SettingsGroup {
+            InfoSetting(
+                title = stringResource(R.string.import_cards),
+                summary = stringResource(R.string.import_summary),
+                onClick = {
+                    importer.launch(
+                        arrayOf(
+                            "application/zip",
+                            "text/csv",
+                            "text/comma-separated-values",
+                            "application/vnd.apple.pkpass",
+                            "application/vnd.apple.pkpasses",
+                            "application/octet-stream",
+                        ),
+                    )
+                },
+                external = false,
+            )
+            InfoSetting(
+                title = stringResource(R.string.export_cards),
+                summary = stringResource(R.string.export_summary),
+                onClick = { exporter.launch(getString(R.string.export_file_name)) },
+                external = false,
+            )
+        }
     }
 }

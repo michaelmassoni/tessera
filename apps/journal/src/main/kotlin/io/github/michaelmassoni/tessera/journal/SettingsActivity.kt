@@ -8,10 +8,8 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
@@ -22,12 +20,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import io.github.michaelmassoni.tessera.core.settings.InfoSetting
 import io.github.michaelmassoni.tessera.core.settings.LauncherIcon
 import io.github.michaelmassoni.tessera.core.settings.SettingsCategory
+import io.github.michaelmassoni.tessera.core.settings.SettingsGroup
+import io.github.michaelmassoni.tessera.core.settings.SettingsNote
 import io.github.michaelmassoni.tessera.core.settings.SwitchSetting
 import io.github.michaelmassoni.tessera.core.settings.TesseraSettingsActivity
 import io.github.michaelmassoni.tessera.core.settings.Unlock
@@ -73,24 +71,26 @@ class SettingsActivity : TesseraSettingsActivity() {
             icon = DesignR.drawable.ic_edit,
             summary = stringResource(if (questions) R.string.settings_questions_on else R.string.settings_questions_off),
         ) {
-            SwitchSetting(
-                title = stringResource(R.string.settings_questions),
-                summary = stringResource(R.string.settings_questions_summary),
-                checked = questions,
-                onCheckedChange = {
-                    questions = it
-                    settings.questions = it
-                },
-            )
-            SwitchSetting(
-                title = stringResource(R.string.settings_streaks),
-                summary = stringResource(R.string.settings_streaks_summary),
-                checked = streaks,
-                onCheckedChange = {
-                    streaks = it
-                    settings.streaks = it
-                },
-            )
+            SettingsGroup {
+                SwitchSetting(
+                    title = stringResource(R.string.settings_questions),
+                    summary = stringResource(R.string.settings_questions_summary),
+                    checked = questions,
+                    onCheckedChange = {
+                        questions = it
+                        settings.questions = it
+                    },
+                )
+                SwitchSetting(
+                    title = stringResource(R.string.settings_streaks),
+                    summary = stringResource(R.string.settings_streaks_summary),
+                    checked = streaks,
+                    onCheckedChange = {
+                        streaks = it
+                        settings.streaks = it
+                    },
+                )
+            }
         }
     }
 
@@ -114,45 +114,47 @@ class SettingsActivity : TesseraSettingsActivity() {
                     stringResource(R.string.settings_reminder_off)
                 },
         ) {
-            var picking by rememberSaveable { mutableStateOf(false) }
+            SettingsGroup {
+                var picking by rememberSaveable { mutableStateOf(false) }
 
-            fun set(on: Boolean) {
-                reminder = on
-                settings.reminder = on
-                DailyReminder.schedule(this@SettingsActivity)
-            }
-            val ask =
-                rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-                    if (granted) set(true) else say(getString(R.string.notifications_blocked))
+                fun set(on: Boolean) {
+                    reminder = on
+                    settings.reminder = on
+                    DailyReminder.schedule(this@SettingsActivity)
                 }
-            SwitchSetting(
-                title = stringResource(R.string.settings_reminder),
-                summary = stringResource(R.string.settings_reminder_summary),
-                checked = reminder,
-                onCheckedChange = { on ->
-                    if (on && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                        checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-                    ) {
-                        ask.launch(Manifest.permission.POST_NOTIFICATIONS)
-                    } else {
-                        set(on)
+                val ask =
+                    rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+                        if (granted) set(true) else say(getString(R.string.notifications_blocked))
                     }
-                },
-            )
-            if (reminder) {
-                InfoSetting(stringResource(R.string.settings_reminder_time), clock, onClick = { picking = true }, external = false)
-            }
-            if (picking) {
-                TimeDialog(
-                    time,
-                    onPick = {
-                        picking = false
-                        time = it
-                        settings.reminderTime = it
-                        DailyReminder.schedule(this@SettingsActivity)
+                SwitchSetting(
+                    title = stringResource(R.string.settings_reminder),
+                    summary = stringResource(R.string.settings_reminder_summary),
+                    checked = reminder,
+                    onCheckedChange = { on ->
+                        if (on && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                        ) {
+                            ask.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        } else {
+                            set(on)
+                        }
                     },
-                    onDismiss = { picking = false },
                 )
+                if (reminder) {
+                    InfoSetting(stringResource(R.string.settings_reminder_time), clock, onClick = { picking = true }, external = false)
+                }
+                if (picking) {
+                    TimeDialog(
+                        time,
+                        onPick = {
+                            picking = false
+                            time = it
+                            settings.reminderTime = it
+                            DailyReminder.schedule(this@SettingsActivity)
+                        },
+                        onDismiss = { picking = false },
+                    )
+                }
             }
         }
     }
@@ -183,24 +185,21 @@ class SettingsActivity : TesseraSettingsActivity() {
             rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(::importFrom) }
         val exporter =
             rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri -> uri?.let(::exportTo) }
-        InfoSetting(
-            title = stringResource(R.string.import_pages),
-            summary = stringResource(R.string.import_summary),
-            onClick = { importer.launch(arrayOf("application/zip", "application/octet-stream")) },
-            external = false,
-        )
-        InfoSetting(
-            title = stringResource(R.string.export_pages),
-            summary = stringResource(R.string.export_summary),
-            onClick = { warn = true },
-            external = false,
-        )
-        Text(
-            stringResource(R.string.backup_warning),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-        )
+        SettingsGroup {
+            InfoSetting(
+                title = stringResource(R.string.import_pages),
+                summary = stringResource(R.string.import_summary),
+                onClick = { importer.launch(arrayOf("application/zip", "application/octet-stream")) },
+                external = false,
+            )
+            InfoSetting(
+                title = stringResource(R.string.export_pages),
+                summary = stringResource(R.string.export_summary),
+                onClick = { warn = true },
+                external = false,
+            )
+        }
+        SettingsNote(stringResource(R.string.backup_warning))
         if (warn) {
             AlertDialog(
                 onDismissRequest = { warn = false },

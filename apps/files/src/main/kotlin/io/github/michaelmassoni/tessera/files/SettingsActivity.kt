@@ -12,6 +12,7 @@ import androidx.core.net.toUri
 import io.github.michaelmassoni.tessera.core.settings.InfoSetting
 import io.github.michaelmassoni.tessera.core.settings.LauncherIcon
 import io.github.michaelmassoni.tessera.core.settings.SettingsCategory
+import io.github.michaelmassoni.tessera.core.settings.SettingsGroup
 import io.github.michaelmassoni.tessera.core.settings.SwitchSetting
 import io.github.michaelmassoni.tessera.core.settings.TesseraSettingsActivity
 import io.github.michaelmassoni.tessera.core.design.R as DesignR
@@ -38,22 +39,24 @@ class SettingsActivity : TesseraSettingsActivity() {
                 icon = DesignR.drawable.ic_folder,
                 summary = stringResource(if (options.showHidden) R.string.settings_hidden_shown else R.string.settings_hidden_not_shown),
             ) {
-                SwitchSetting(
-                    title = stringResource(R.string.settings_show_hidden),
-                    summary = stringResource(R.string.settings_show_hidden_summary),
-                    checked = options.showHidden,
-                    onCheckedChange = {
-                        options = options.copy(showHidden = it)
-                        settings.options = options
-                    },
-                )
-                InfoSetting(
-                    title = stringResource(R.string.settings_access),
-                    summary = stringResource(R.string.settings_access_summary),
-                    onClick = {
-                        startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, "package:$packageName".toUri()))
-                    },
-                )
+                SettingsGroup {
+                    SwitchSetting(
+                        title = stringResource(R.string.settings_show_hidden),
+                        summary = stringResource(R.string.settings_show_hidden_summary),
+                        checked = options.showHidden,
+                        onCheckedChange = {
+                            options = options.copy(showHidden = it)
+                            settings.options = options
+                        },
+                    )
+                    InfoSetting(
+                        title = stringResource(R.string.settings_access),
+                        summary = stringResource(R.string.settings_access_summary),
+                        onClick = {
+                            startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, "package:$packageName".toUri()))
+                        },
+                    )
+                }
             },
         )
     }

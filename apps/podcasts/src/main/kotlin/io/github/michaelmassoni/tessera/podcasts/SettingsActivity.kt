@@ -16,6 +16,7 @@ import androidx.compose.ui.res.stringResource
 import io.github.michaelmassoni.tessera.core.settings.InfoSetting
 import io.github.michaelmassoni.tessera.core.settings.LauncherIcon
 import io.github.michaelmassoni.tessera.core.settings.SettingsCategory
+import io.github.michaelmassoni.tessera.core.settings.SettingsGroup
 import io.github.michaelmassoni.tessera.core.settings.SwitchSetting
 import io.github.michaelmassoni.tessera.core.settings.TesseraSettingsActivity
 import io.github.michaelmassoni.tessera.podcasts.data.Prefs
@@ -56,33 +57,35 @@ class SettingsActivity : TesseraSettingsActivity() {
                 icon = DesignR.drawable.ic_download,
                 summary = summary,
             ) {
-                SwitchSetting(
-                    title = stringResource(R.string.settings_auto_download),
-                    summary = stringResource(R.string.settings_auto_download_summary),
-                    checked = auto,
-                    onCheckedChange = {
-                        auto = it
-                        Prefs.setAutoDownload(context, it)
-                    },
-                )
-                SwitchSetting(
-                    title = stringResource(R.string.settings_delete_played),
-                    summary = stringResource(R.string.settings_delete_played_summary),
-                    checked = deletePlayed,
-                    onCheckedChange = {
-                        deletePlayed = it
-                        Prefs.setDeletePlayed(context, it)
-                    },
-                )
-                SwitchSetting(
-                    title = stringResource(R.string.settings_mobile_downloads),
-                    summary = stringResource(R.string.settings_mobile_downloads_summary),
-                    checked = mobile,
-                    onCheckedChange = {
-                        mobile = it
-                        Prefs.setMobileDownloads(context, it)
-                    },
-                )
+                SettingsGroup {
+                    SwitchSetting(
+                        title = stringResource(R.string.settings_auto_download),
+                        summary = stringResource(R.string.settings_auto_download_summary),
+                        checked = auto,
+                        onCheckedChange = {
+                            auto = it
+                            Prefs.setAutoDownload(context, it)
+                        },
+                    )
+                    SwitchSetting(
+                        title = stringResource(R.string.settings_delete_played),
+                        summary = stringResource(R.string.settings_delete_played_summary),
+                        checked = deletePlayed,
+                        onCheckedChange = {
+                            deletePlayed = it
+                            Prefs.setDeletePlayed(context, it)
+                        },
+                    )
+                    SwitchSetting(
+                        title = stringResource(R.string.settings_mobile_downloads),
+                        summary = stringResource(R.string.settings_mobile_downloads_summary),
+                        checked = mobile,
+                        onCheckedChange = {
+                            mobile = it
+                            Prefs.setMobileDownloads(context, it)
+                        },
+                    )
+                }
             },
             SettingsCategory(
                 key = "notifications",
@@ -90,15 +93,17 @@ class SettingsActivity : TesseraSettingsActivity() {
                 icon = DesignR.drawable.ic_notifications,
                 summary = stringResource(if (newEpisodes) R.string.settings_on else R.string.settings_off),
             ) {
-                SwitchSetting(
-                    title = stringResource(R.string.new_episodes),
-                    summary = stringResource(R.string.settings_new_episodes_summary),
-                    checked = newEpisodes,
-                    onCheckedChange = {
-                        newEpisodes = it
-                        Prefs.setNewEpisodeNotifications(context, it)
-                    },
-                )
+                SettingsGroup {
+                    SwitchSetting(
+                        title = stringResource(R.string.new_episodes),
+                        summary = stringResource(R.string.settings_new_episodes_summary),
+                        checked = newEpisodes,
+                        onCheckedChange = {
+                            newEpisodes = it
+                            Prefs.setNewEpisodeNotifications(context, it)
+                        },
+                    )
+                }
             },
         )
     }
@@ -150,17 +155,19 @@ class SettingsActivity : TesseraSettingsActivity() {
                 }
             }
 
-        InfoSetting(
-            stringResource(R.string.settings_import),
-            stringResource(if (importing) R.string.importing else R.string.settings_import_summary),
-            onClick = { if (!importing) importer.launch(arrayOf("*/*")) },
-            external = false,
-        )
-        InfoSetting(
-            stringResource(R.string.settings_export),
-            stringResource(R.string.settings_export_summary),
-            onClick = { exporter.launch("podcasts.opml") },
-            external = false,
-        )
+        SettingsGroup {
+            InfoSetting(
+                stringResource(R.string.settings_import),
+                stringResource(if (importing) R.string.importing else R.string.settings_import_summary),
+                onClick = { if (!importing) importer.launch(arrayOf("*/*")) },
+                external = false,
+            )
+            InfoSetting(
+                stringResource(R.string.settings_export),
+                stringResource(R.string.settings_export_summary),
+                onClick = { exporter.launch("podcasts.opml") },
+                external = false,
+            )
+        }
     }
 }

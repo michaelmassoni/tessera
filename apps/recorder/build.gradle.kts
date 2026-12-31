@@ -8,7 +8,7 @@ android {
 
     defaultConfig {
         applicationId = "io.github.michaelmassoni.tessera.recorder"
-        versionCode = 16
-        versionName = "1.1.1"
+        versionCode = 17
+        versionName = "1.1.2"
     }
 }

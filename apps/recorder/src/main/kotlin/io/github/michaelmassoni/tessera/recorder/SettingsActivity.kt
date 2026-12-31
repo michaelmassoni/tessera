@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -23,6 +22,9 @@ import io.github.michaelmassoni.tessera.core.settings.ChoiceSetting
 import io.github.michaelmassoni.tessera.core.settings.InfoSetting
 import io.github.michaelmassoni.tessera.core.settings.LauncherIcon
 import io.github.michaelmassoni.tessera.core.settings.SettingsCategory
+import io.github.michaelmassoni.tessera.core.settings.SettingsGroup
+import io.github.michaelmassoni.tessera.core.settings.SettingsNote
+import io.github.michaelmassoni.tessera.core.settings.SettingsTile
 import io.github.michaelmassoni.tessera.core.settings.SwitchSetting
 import io.github.michaelmassoni.tessera.core.settings.TesseraSettingsActivity
 import io.github.michaelmassoni.tessera.recorder.data.Quality
@@ -65,16 +67,18 @@ class SettingsActivity : TesseraSettingsActivity() {
                         },
                     ),
             ) {
-                ChoiceSetting(
-                    title = stringResource(R.string.settings_quality),
-                    options = Quality.entries,
-                    selected = quality,
-                    label = { stringResource(if (it == Quality.Standard) R.string.quality_standard else R.string.quality_high) },
-                    onSelect = { q ->
-                        quality = q
-                        Quality.set(this@SettingsActivity, q)
-                    },
-                )
+                SettingsGroup {
+                    ChoiceSetting(
+                        title = stringResource(R.string.settings_quality),
+                        options = Quality.entries,
+                        selected = quality,
+                        label = { stringResource(if (it == Quality.Standard) R.string.quality_standard else R.string.quality_high) },
+                        onSelect = { q ->
+                            quality = q
+                            Quality.set(this@SettingsActivity, q)
+                        },
+                    )
+                }
             },
             transcription(),
         )
@@ -110,65 +114,63 @@ class SettingsActivity : TesseraSettingsActivity() {
                 ),
         ) {
             if (!available) {
-                InfoSetting(
-                    title = stringResource(R.string.settings_transcription),
-                    summary = stringResource(R.string.transcription_unavailable),
-                )
+                SettingsGroup {
+                    InfoSetting(
+                        title = stringResource(R.string.settings_transcription),
+                        summary = stringResource(R.string.transcription_unavailable),
+                    )
+                }
                 return@SettingsCategory
             }
             val downloading = status.downloading
-            SwitchSetting(
-                title = stringResource(R.string.transcribe_setting),
-                // A restored backup can have it on without the model: off, so turning it on offers the download.
-                checked = enabled && (installed || downloading != null),
-                summary =
-                    when {
-                        downloading != null -> stringResource(R.string.downloading_model, downloading)
-                        status.downloadFailed -> stringResource(R.string.download_failed)
-                        else -> stringResource(R.string.transcribe_setting_summary)
+            SettingsGroup {
+                SwitchSetting(
+                    title = stringResource(R.string.transcribe_setting),
+                    // A restored backup can have it on without the model: off, so turning it on offers the download.
+                    checked = enabled && (installed || downloading != null),
+                    summary =
+                        when {
+                            downloading != null -> stringResource(R.string.downloading_model, downloading)
+                            status.downloadFailed -> stringResource(R.string.download_failed)
+                            else -> stringResource(R.string.transcribe_setting_summary)
+                        },
+                    onCheckedChange = { on ->
+                        when {
+                            !on -> {
+                                setEnabled(false)
+                                if (downloading != null) SpeechService.cancelDownload(this@SettingsActivity)
+                            }
+
+                            installed -> {
+                                setEnabled(true)
+                            }
+
+                            else -> {
+                                asking = true
+                            }
+                        }
                     },
-                onCheckedChange = { on ->
-                    when {
-                        !on -> {
-                            setEnabled(false)
-                            if (downloading != null) SpeechService.cancelDownload(this@SettingsActivity)
-                        }
-
-                        installed -> {
-                            setEnabled(true)
-                        }
-
-                        else -> {
-                            asking = true
-                        }
+                )
+                if (downloading != null) {
+                    SettingsTile {
+                        LinearProgressIndicator(progress = { downloading / 100f }, modifier = Modifier.fillMaxWidth().padding(16.dp))
                     }
-                },
-            )
-            if (downloading != null) {
-                LinearProgressIndicator(
-                    progress = { downloading / 100f },
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                )
+                }
+                if (installed) {
+                    InfoSetting(
+                        title = stringResource(R.string.remove_model),
+                        summary = stringResource(R.string.remove_model_summary, SpeechModel.SIZE_MB),
+                        external = false,
+                        onClick = {
+                            setEnabled(false)
+                            installed = false
+                            SpeechService.clear(this@SettingsActivity)
+                            scope.launch(Dispatchers.IO) { SpeechModel(this@SettingsActivity).remove() }
+                        },
+                    )
+                }
             }
-            Text(
-                stringResource(R.string.transcription_english),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-            )
-            if (installed) {
-                InfoSetting(
-                    title = stringResource(R.string.remove_model),
-                    summary = stringResource(R.string.remove_model_summary, SpeechModel.SIZE_MB),
-                    external = false,
-                    onClick = {
-                        setEnabled(false)
-                        installed = false
-                        SpeechService.clear(this@SettingsActivity)
-                        scope.launch(Dispatchers.IO) { SpeechModel(this@SettingsActivity).remove() }
-                    },
-                )
-            }
+            SettingsNote(stringResource(R.string.transcription_english))
             if (asking) {
                 AlertDialog(
                     onDismissRequest = { asking = false },

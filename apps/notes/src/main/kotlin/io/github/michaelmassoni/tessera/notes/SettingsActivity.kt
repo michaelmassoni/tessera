@@ -30,6 +30,7 @@ import io.github.michaelmassoni.tessera.core.dav.SyncSettings
 import io.github.michaelmassoni.tessera.core.settings.InfoSetting
 import io.github.michaelmassoni.tessera.core.settings.LauncherIcon
 import io.github.michaelmassoni.tessera.core.settings.SettingsCategory
+import io.github.michaelmassoni.tessera.core.settings.SettingsGroup
 import io.github.michaelmassoni.tessera.core.settings.SwitchSetting
 import io.github.michaelmassoni.tessera.core.settings.TesseraSettingsActivity
 import io.github.michaelmassoni.tessera.notes.engine.Backup
@@ -72,14 +73,16 @@ class SettingsActivity : TesseraSettingsActivity() {
                 icon = DesignR.drawable.ic_edit,
                 summary = stringResource(if (checked) R.string.settings_checked_last_on else R.string.settings_checked_last_off),
             ) {
-                SwitchSetting(
-                    title = stringResource(R.string.settings_checked_last),
-                    checked = checked,
-                    onCheckedChange = {
-                        checked = it
-                        checkedLast = it
-                    },
-                )
+                SettingsGroup {
+                    SwitchSetting(
+                        title = stringResource(R.string.settings_checked_last),
+                        checked = checked,
+                        onCheckedChange = {
+                            checked = it
+                            checkedLast = it
+                        },
+                    )
+                }
             },
             SettingsCategory(
                 key = SYNC,
@@ -87,7 +90,7 @@ class SettingsActivity : TesseraSettingsActivity() {
                 icon = DesignR.drawable.ic_sync,
                 summary =
                     account?.let { syncSummary(it.username, prefs.interval) } ?: stringResource(R.string.settings_sync_summary_off),
-            ) { SyncPage(store, account, { account = it }, prefs, { prefs = it }) },
+            ) { SettingsGroup { SyncPage(store, account, { account = it }, prefs, { prefs = it }) } },
         )
     }
 
@@ -191,18 +194,20 @@ class SettingsActivity : TesseraSettingsActivity() {
             rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
                 if (uri != null) scope.launch { toast(readImport(uri)) }
             }
-        InfoSetting(
-            title = stringResource(R.string.settings_export),
-            summary = stringResource(R.string.settings_export_summary),
-            onClick = { export.launch("tessera-notes-${LocalDate.now()}.json") },
-            external = false,
-        )
-        InfoSetting(
-            title = stringResource(R.string.settings_import),
-            summary = stringResource(R.string.settings_import_summary),
-            onClick = { import.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
-            external = false,
-        )
+        SettingsGroup {
+            InfoSetting(
+                title = stringResource(R.string.settings_export),
+                summary = stringResource(R.string.settings_export_summary),
+                onClick = { export.launch("tessera-notes-${LocalDate.now()}.json") },
+                external = false,
+            )
+            InfoSetting(
+                title = stringResource(R.string.settings_import),
+                summary = stringResource(R.string.settings_import_summary),
+                onClick = { import.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) },
+                external = false,
+            )
+        }
     }
 
     private suspend fun writeExport(uri: android.net.Uri): String =

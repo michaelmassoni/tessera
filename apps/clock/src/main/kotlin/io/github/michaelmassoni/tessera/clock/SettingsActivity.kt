@@ -9,6 +9,7 @@ import io.github.michaelmassoni.tessera.clock.data.ClockSettings
 import io.github.michaelmassoni.tessera.core.settings.ChoiceSetting
 import io.github.michaelmassoni.tessera.core.settings.LauncherIcon
 import io.github.michaelmassoni.tessera.core.settings.SettingsCategory
+import io.github.michaelmassoni.tessera.core.settings.SettingsGroup
 import io.github.michaelmassoni.tessera.core.settings.SwitchSetting
 import io.github.michaelmassoni.tessera.core.settings.TesseraSettingsActivity
 import kotlin.concurrent.thread
@@ -58,33 +59,35 @@ class SettingsActivity : TesseraSettingsActivity() {
                         )
                     },
             ) {
-                ChoiceSetting(
-                    title = stringResource(R.string.settings_snooze),
-                    options = ClockSettings.SNOOZE_CHOICES,
-                    selected = settings.snoozeMinutes,
-                    label = minutes,
-                    onSelect = { m -> update { it.copy(snoozeMinutes = m) } },
-                )
-                ChoiceSetting(
-                    title = stringResource(R.string.settings_silence_after),
-                    options = ClockSettings.SILENCE_CHOICES,
-                    selected = settings.silenceAfterMinutes,
-                    label = silenceLabel,
-                    onSelect = { m -> update { it.copy(silenceAfterMinutes = m) } },
-                )
-                ChoiceSetting(
-                    title = stringResource(R.string.settings_crescendo),
-                    options = ClockSettings.CRESCENDO_CHOICES,
-                    selected = settings.crescendoSeconds,
-                    label = crescendoLabel,
-                    onSelect = { s -> update { it.copy(crescendoSeconds = s) } },
-                )
-                SwitchSetting(
-                    title = stringResource(R.string.settings_vibrate_default),
-                    summary = stringResource(R.string.settings_vibrate_default_summary),
-                    checked = settings.vibrateByDefault,
-                    onCheckedChange = { on -> update { it.copy(vibrateByDefault = on) } },
-                )
+                SettingsGroup {
+                    ChoiceSetting(
+                        title = stringResource(R.string.settings_snooze),
+                        options = ClockSettings.SNOOZE_CHOICES,
+                        selected = settings.snoozeMinutes,
+                        label = minutes,
+                        onSelect = { m -> update { it.copy(snoozeMinutes = m) } },
+                    )
+                    ChoiceSetting(
+                        title = stringResource(R.string.settings_silence_after),
+                        options = ClockSettings.SILENCE_CHOICES,
+                        selected = settings.silenceAfterMinutes,
+                        label = silenceLabel,
+                        onSelect = { m -> update { it.copy(silenceAfterMinutes = m) } },
+                    )
+                    ChoiceSetting(
+                        title = stringResource(R.string.settings_crescendo),
+                        options = ClockSettings.CRESCENDO_CHOICES,
+                        selected = settings.crescendoSeconds,
+                        label = crescendoLabel,
+                        onSelect = { s -> update { it.copy(crescendoSeconds = s) } },
+                    )
+                    SwitchSetting(
+                        title = stringResource(R.string.settings_vibrate_default),
+                        summary = stringResource(R.string.settings_vibrate_default_summary),
+                        checked = settings.vibrateByDefault,
+                        onCheckedChange = { on -> update { it.copy(vibrateByDefault = on) } },
+                    )
+                }
             },
             SettingsCategory(
                 key = "sleep",
@@ -101,20 +104,22 @@ class SettingsActivity : TesseraSettingsActivity() {
                         )
                     },
             ) {
-                ChoiceSetting(
-                    title = stringResource(R.string.settings_sleep_cycle),
-                    options = ClockSettings.CYCLE_CHOICES,
-                    selected = settings.sleepCycleMinutes,
-                    label = minutes,
-                    onSelect = { m -> update { it.copy(sleepCycleMinutes = m) } },
-                )
-                ChoiceSetting(
-                    title = stringResource(R.string.settings_fall_asleep),
-                    options = ClockSettings.FALL_ASLEEP_CHOICES,
-                    selected = settings.fallAsleepMinutes,
-                    label = fallAsleepLabel,
-                    onSelect = { m -> update { it.copy(fallAsleepMinutes = m) } },
-                )
+                SettingsGroup {
+                    ChoiceSetting(
+                        title = stringResource(R.string.settings_sleep_cycle),
+                        options = ClockSettings.CYCLE_CHOICES,
+                        selected = settings.sleepCycleMinutes,
+                        label = minutes,
+                        onSelect = { m -> update { it.copy(sleepCycleMinutes = m) } },
+                    )
+                    ChoiceSetting(
+                        title = stringResource(R.string.settings_fall_asleep),
+                        options = ClockSettings.FALL_ASLEEP_CHOICES,
+                        selected = settings.fallAsleepMinutes,
+                        label = fallAsleepLabel,
+                        onSelect = { m -> update { it.copy(fallAsleepMinutes = m) } },
+                    )
+                }
             },
         )
     }

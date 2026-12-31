@@ -294,48 +294,50 @@ fun securityCategory(
                 },
             ),
     ) {
-        SwitchSetting(
-            title = stringResource(R.string.lock_switch),
-            summary = stringResource(if (canLock) R.string.lock_switch_summary else R.string.lock_unavailable),
-            checked = lock,
-            onCheckedChange = { on ->
-                // Turning it on proves the prompt works; turning it off needs the unlock too.
-                if (canLock) {
-                    Unlock.prompt(activity, onUnlocked = {
-                        lock = on
-                        security.lock = on
-                    })
-                }
-            },
-        )
-        if (lock) {
-            ChoiceSetting(
-                title = stringResource(R.string.lock_after),
-                options = LockAfter.entries,
-                selected = lockAfter,
-                label = {
-                    stringResource(
-                        when (it) {
-                            LockAfter.Immediately -> R.string.lock_immediately
-                            LockAfter.OneMinute -> R.string.lock_one_minute
-                            LockAfter.FiveMinutes -> R.string.lock_five_minutes
-                        },
-                    )
+        SettingsGroup {
+            SwitchSetting(
+                title = stringResource(R.string.lock_switch),
+                summary = stringResource(if (canLock) R.string.lock_switch_summary else R.string.lock_unavailable),
+                checked = lock,
+                onCheckedChange = { on ->
+                    // Turning it on proves the prompt works; turning it off needs the unlock too.
+                    if (canLock) {
+                        Unlock.prompt(activity, onUnlocked = {
+                            lock = on
+                            security.lock = on
+                        })
+                    }
                 },
-                onSelect = {
-                    lockAfter = it
-                    security.lockAfter = it
+            )
+            if (lock) {
+                ChoiceSetting(
+                    title = stringResource(R.string.lock_after),
+                    options = LockAfter.entries,
+                    selected = lockAfter,
+                    label = {
+                        stringResource(
+                            when (it) {
+                                LockAfter.Immediately -> R.string.lock_immediately
+                                LockAfter.OneMinute -> R.string.lock_one_minute
+                                LockAfter.FiveMinutes -> R.string.lock_five_minutes
+                            },
+                        )
+                    },
+                    onSelect = {
+                        lockAfter = it
+                        security.lockAfter = it
+                    },
+                )
+            }
+            SwitchSetting(
+                title = stringResource(R.string.lock_screenshots),
+                summary = screenshotsSummary,
+                checked = screenshots,
+                onCheckedChange = {
+                    screenshots = it
+                    security.allowScreenshots = it
                 },
             )
         }
-        SwitchSetting(
-            title = stringResource(R.string.lock_screenshots),
-            summary = screenshotsSummary,
-            checked = screenshots,
-            onCheckedChange = {
-                screenshots = it
-                security.allowScreenshots = it
-            },
-        )
     }
 }

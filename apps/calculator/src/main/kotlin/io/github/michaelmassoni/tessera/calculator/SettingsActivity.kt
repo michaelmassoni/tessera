@@ -10,6 +10,7 @@ import io.github.michaelmassoni.tessera.calculator.engine.AngleUnit
 import io.github.michaelmassoni.tessera.core.settings.ChoiceSetting
 import io.github.michaelmassoni.tessera.core.settings.LauncherIcon
 import io.github.michaelmassoni.tessera.core.settings.SettingsCategory
+import io.github.michaelmassoni.tessera.core.settings.SettingsGroup
 import io.github.michaelmassoni.tessera.core.settings.TesseraSettingsActivity
 import io.github.michaelmassoni.tessera.core.design.R as DesignR
 
@@ -30,16 +31,18 @@ class SettingsActivity : TesseraSettingsActivity() {
                 icon = DesignR.drawable.ic_calculate,
                 summary = label(unit),
             ) {
-                ChoiceSetting(
-                    title = stringResource(R.string.settings_angle_unit),
-                    options = AngleUnit.entries,
-                    selected = unit,
-                    label = label,
-                    onSelect = { u ->
-                        settings.angleUnit = u
-                        unit = u
-                    },
-                )
+                SettingsGroup {
+                    ChoiceSetting(
+                        title = stringResource(R.string.settings_angle_unit),
+                        options = AngleUnit.entries,
+                        selected = unit,
+                        label = label,
+                        onSelect = { u ->
+                            settings.angleUnit = u
+                            unit = u
+                        },
+                    )
+                }
             },
         )
     }

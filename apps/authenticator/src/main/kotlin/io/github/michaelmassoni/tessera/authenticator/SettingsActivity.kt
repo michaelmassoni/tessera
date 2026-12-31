@@ -4,11 +4,9 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -31,6 +29,8 @@ import io.github.michaelmassoni.tessera.core.design.TesseraPasswordField
 import io.github.michaelmassoni.tessera.core.settings.InfoSetting
 import io.github.michaelmassoni.tessera.core.settings.LauncherIcon
 import io.github.michaelmassoni.tessera.core.settings.SettingsCategory
+import io.github.michaelmassoni.tessera.core.settings.SettingsGroup
+import io.github.michaelmassoni.tessera.core.settings.SettingsNote
 import io.github.michaelmassoni.tessera.core.settings.TesseraSettingsActivity
 import io.github.michaelmassoni.tessera.core.settings.Unlock
 import io.github.michaelmassoni.tessera.core.settings.securityCategory
@@ -158,24 +158,21 @@ class SettingsActivity : TesseraSettingsActivity() {
                 }
             }
 
-        InfoSetting(
-            title = stringResource(R.string.import_accounts),
-            summary = stringResource(R.string.import_summary),
-            onClick = { importer.launch(arrayOf("application/json", "text/*", "application/octet-stream")) },
-            external = false,
-        )
-        InfoSetting(
-            title = stringResource(R.string.export_accounts),
-            summary = stringResource(R.string.export_summary),
-            onClick = { warnExport = true },
-            external = false,
-        )
-        Text(
-            stringResource(R.string.backup_warning),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-        )
+        SettingsGroup {
+            InfoSetting(
+                title = stringResource(R.string.import_accounts),
+                summary = stringResource(R.string.import_summary),
+                onClick = { importer.launch(arrayOf("application/json", "text/*", "application/octet-stream")) },
+                external = false,
+            )
+            InfoSetting(
+                title = stringResource(R.string.export_accounts),
+                summary = stringResource(R.string.export_summary),
+                onClick = { warnExport = true },
+                external = false,
+            )
+        }
+        SettingsNote(stringResource(R.string.backup_warning))
 
         if (warnExport) {
             AlertDialog(

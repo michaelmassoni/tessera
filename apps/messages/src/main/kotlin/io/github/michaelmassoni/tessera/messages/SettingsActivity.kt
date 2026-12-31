@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import io.github.michaelmassoni.tessera.core.settings.InfoSetting
 import io.github.michaelmassoni.tessera.core.settings.LauncherIcon
 import io.github.michaelmassoni.tessera.core.settings.SettingsCategory
+import io.github.michaelmassoni.tessera.core.settings.SettingsGroup
 import io.github.michaelmassoni.tessera.core.settings.SwitchSetting
 import io.github.michaelmassoni.tessera.core.settings.TesseraSettingsActivity
 import io.github.michaelmassoni.tessera.messages.data.BackupJobs
@@ -52,18 +53,20 @@ class SettingsActivity : TesseraSettingsActivity() {
             rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
                 if (uri != null) BackupJobs.import(this@SettingsActivity, uri)
             }
-        InfoSetting(
-            title = stringResource(R.string.settings_export_messages),
-            summary = stringResource(R.string.settings_export_messages_summary),
-            onClick = { if (progress == null) export.launch("messages-${LocalDate.now()}.xml") },
-            external = false,
-        )
-        InfoSetting(
-            title = stringResource(R.string.settings_import_messages),
-            summary = stringResource(R.string.settings_import_messages_summary),
-            onClick = { if (progress == null) import.launch(arrayOf("text/xml", "application/xml", "application/octet-stream")) },
-            external = false,
-        )
+        SettingsGroup {
+            InfoSetting(
+                title = stringResource(R.string.settings_export_messages),
+                summary = stringResource(R.string.settings_export_messages_summary),
+                onClick = { if (progress == null) export.launch("messages-${LocalDate.now()}.xml") },
+                external = false,
+            )
+            InfoSetting(
+                title = stringResource(R.string.settings_import_messages),
+                summary = stringResource(R.string.settings_import_messages_summary),
+                onClick = { if (progress == null) import.launch(arrayOf("text/xml", "application/xml", "application/octet-stream")) },
+                external = false,
+            )
+        }
         progress?.let { BackupProgress(it) }
     }
 
@@ -79,15 +82,17 @@ class SettingsActivity : TesseraSettingsActivity() {
                 icon = DesignR.drawable.ic_send,
                 summary = stringResource(R.string.settings_delivery_reports),
             ) {
-                SwitchSetting(
-                    title = stringResource(R.string.settings_delivery_reports),
-                    checked = reports,
-                    onCheckedChange = {
-                        prefs.deliveryReports = it
-                        reports = it
-                    },
-                    summary = stringResource(R.string.settings_delivery_reports_summary),
-                )
+                SettingsGroup {
+                    SwitchSetting(
+                        title = stringResource(R.string.settings_delivery_reports),
+                        checked = reports,
+                        onCheckedChange = {
+                            prefs.deliveryReports = it
+                            reports = it
+                        },
+                        summary = stringResource(R.string.settings_delivery_reports_summary),
+                    )
+                }
             },
             SettingsCategory(
                 key = "conversations",
@@ -95,15 +100,17 @@ class SettingsActivity : TesseraSettingsActivity() {
                 icon = DesignR.drawable.ic_chat,
                 summary = stringResource(R.string.settings_iphone_reactions),
             ) {
-                SwitchSetting(
-                    title = stringResource(R.string.settings_iphone_reactions),
-                    checked = reactions,
-                    onCheckedChange = {
-                        prefs.iphoneReactions = it
-                        reactions = it
-                    },
-                    summary = stringResource(R.string.settings_iphone_reactions_summary),
-                )
+                SettingsGroup {
+                    SwitchSetting(
+                        title = stringResource(R.string.settings_iphone_reactions),
+                        checked = reactions,
+                        onCheckedChange = {
+                            prefs.iphoneReactions = it
+                            reactions = it
+                        },
+                        summary = stringResource(R.string.settings_iphone_reactions_summary),
+                    )
+                }
             },
         )
     }

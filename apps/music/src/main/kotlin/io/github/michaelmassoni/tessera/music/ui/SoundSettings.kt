@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -26,7 +25,11 @@ import androidx.compose.ui.unit.dp
 import io.github.michaelmassoni.tessera.core.design.TesseraTheme
 import io.github.michaelmassoni.tessera.core.settings.ChoiceSetting
 import io.github.michaelmassoni.tessera.core.settings.RadioSetting
+import io.github.michaelmassoni.tessera.core.settings.RadioSettings
+import io.github.michaelmassoni.tessera.core.settings.SettingsGroup
 import io.github.michaelmassoni.tessera.core.settings.SettingsHeader
+import io.github.michaelmassoni.tessera.core.settings.SettingsNote
+import io.github.michaelmassoni.tessera.core.settings.SettingsTile
 import io.github.michaelmassoni.tessera.core.settings.SwitchSetting
 import io.github.michaelmassoni.tessera.music.R
 import io.github.michaelmassoni.tessera.music.engine.Equalizer
@@ -42,17 +45,14 @@ fun PlaybackSettings(
 ) {
     Column(modifier) {
         SettingsHeader(stringResource(R.string.replay_gain))
-        Column(Modifier.selectableGroup()) {
-            ReplayGainMode.entries.forEach { m ->
-                RadioSetting(title = m.label(), selected = m == mode, onSelect = { onMode(m) }, summary = m.summary())
+        SettingsGroup {
+            RadioSettings {
+                ReplayGainMode.entries.forEach { m ->
+                    RadioSetting(title = m.label(), selected = m == mode, onSelect = { onMode(m) }, summary = m.summary())
+                }
             }
         }
-        Text(
-            stringResource(R.string.replay_gain_about),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(16.dp),
-        )
+        SettingsNote(stringResource(R.string.replay_gain_about))
     }
 }
 
@@ -78,21 +78,29 @@ fun EqualizerSettings(
             )
             return@Column
         }
-        SwitchSetting(
-            title = stringResource(R.string.equalizer),
-            checked = on,
-            onCheckedChange = onOn,
-            summary = stringResource(R.string.equalizer_summary),
-        )
-        ChoiceSetting(
-            title = stringResource(R.string.equalizer_preset),
-            options = Equalizer.Preset.entries,
-            selected = preset,
-            label = { it.label() },
-            onSelect = onPreset,
-        )
-        Equalizer.BANDS_HZ.forEachIndexed { band, hz ->
-            BandSlider(hz = hz, db = levels[band], enabled = on, onChange = { onBand(band, it) })
+        SettingsGroup {
+            SwitchSetting(
+                title = stringResource(R.string.equalizer),
+                checked = on,
+                onCheckedChange = onOn,
+                summary = stringResource(R.string.equalizer_summary),
+            )
+            ChoiceSetting(
+                title = stringResource(R.string.equalizer_preset),
+                options = Equalizer.Preset.entries,
+                selected = preset,
+                label = { it.label() },
+                onSelect = onPreset,
+            )
+        }
+        SettingsGroup(Modifier.padding(top = 16.dp)) {
+            SettingsTile {
+                Column(Modifier.padding(vertical = 8.dp)) {
+                    Equalizer.BANDS_HZ.forEachIndexed { band, hz ->
+                        BandSlider(hz = hz, db = levels[band], enabled = on, onChange = { onBand(band, it) })
+                    }
+                }
+            }
         }
     }
 }
