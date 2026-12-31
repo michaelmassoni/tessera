@@ -5,36 +5,27 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderState
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import androidx.glance.appwidget.GlanceAppWidgetManager
+import androidx.glance.appwidget.compose
 import androidx.glance.appwidget.state.getAppWidgetState
 import androidx.glance.appwidget.state.updateAppWidgetState
 import androidx.glance.state.PreferencesGlanceStateDefinition
 import androidx.lifecycle.lifecycleScope
 import io.github.michaelmassoni.tessera.core.settings.RadioSetting
-import io.github.michaelmassoni.tessera.core.settings.SettingsHeader
 import io.github.michaelmassoni.tessera.core.settings.SwitchSetting
+import io.github.michaelmassoni.tessera.core.settings.WidgetAppearanceSection
+import io.github.michaelmassoni.tessera.core.settings.WidgetPreview
+import io.github.michaelmassoni.tessera.core.settings.WidgetSettingsScreen
+import io.github.michaelmassoni.tessera.core.settings.WidgetSettingsSection
 import io.github.michaelmassoni.tessera.core.settings.setTesseraContent
+import io.github.michaelmassoni.tessera.core.settings.showWallpaperBehind
 import io.github.michaelmassoni.tessera.weather.R
 import io.github.michaelmassoni.tessera.weather.background.WeatherJobs
 import io.github.michaelmassoni.tessera.weather.data.PlaceStore
@@ -46,10 +37,11 @@ import java.io.File
 /**
  * A weather widget's settings (either kind): its place, what it shows, and its background and
  * theme. Opens when a widget is placed and from the launcher's widget settings; leaving without
- * Done keeps what it had.
+ * Save keeps what it had.
  */
 class WeatherWidgetSettingsActivity : ComponentActivity() {
-    private var settings by mutableStateOf(WeatherWidgetSettings())
+    // Null until read, so the preview doesn't start with the defaults, nor Save write them over what the widget has.
+    private var settings by mutableStateOf<WeatherWidgetSettings?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -70,26 +62,29 @@ class WeatherWidgetSettingsActivity : ComponentActivity() {
                 ?.provider
                 ?.className == DateWeatherWidgetReceiver::class.java.name
         val defaults = if (date) WeatherWidgetSettings.DATE_DEFAULTS else WeatherWidgetSettings()
-        settings = defaults
         val glanceId = runCatching { GlanceAppWidgetManager(this).getGlanceIdBy(widgetId) }.getOrNull()
         lifecycleScope.launch {
-            glanceId?.let {
-                settings =
-                    WeatherWidgetSettings.from(
-                        getAppWidgetState(this@WeatherWidgetSettingsActivity, PreferencesGlanceStateDefinition, it),
-                        defaults,
-                    )
-            }
+            settings =
+                WeatherWidgetSettings.from(
+                    glanceId?.let { getAppWidgetState(this@WeatherWidgetSettingsActivity, PreferencesGlanceStateDefinition, it) },
+                    defaults,
+                )
         }
+        val preview =
+            WidgetPreview<WeatherWidgetSettings>(widgetId) { settings, size ->
+                (if (date) DateWeatherWidget(settings) else WeatherWidget(settings)).compose(applicationContext, size = size)
+            }
         val prefs = weatherSettings()
         val here = if (prefs.useLocation == true) listOf(Place.HERE to getString(R.string.current_location)) else emptyList()
         val places = here + PlaceStore(File(filesDir, "places.json")).load().map { it.id to it.description }
         val main = WeatherJobs.primaryPlace(this)?.let { it.name.ifBlank { getString(R.string.current_location) } }
+        showWallpaperBehind()
         setTesseraContent {
-            Screen(date, main, places, settings, { settings = it }, onDone = {
+            val current = settings ?: return@setTesseraContent
+            Screen(date, main, places, current, preview, { settings = it }, onClose = ::finish, onSave = {
                 lifecycleScope.launch {
                     glanceId?.let { id ->
-                        updateAppWidgetState(this@WeatherWidgetSettingsActivity, id) { settings.write(it) }
+                        updateAppWidgetState(this@WeatherWidgetSettingsActivity, id) { current.write(it) }
                         WeatherJobs.schedule(applicationContext)
                         WeatherWidgets.refresh(this@WeatherWidgetSettingsActivity)
                     }
@@ -101,28 +96,27 @@ class WeatherWidgetSettingsActivity : ComponentActivity() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun Screen(
     date: Boolean,
     main: String?,
     places: List<Pair<Long, String>>,
     settings: WeatherWidgetSettings,
+    preview: WidgetPreview<WeatherWidgetSettings>?,
     onChange: (WeatherWidgetSettings) -> Unit,
-    onDone: () -> Unit,
+    onClose: () -> Unit,
+    onSave: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Scaffold(
+    WidgetSettingsScreen(
+        title = stringResource(R.string.widget_settings),
+        settings = settings,
+        preview = preview,
+        onClose = onClose,
+        onSave = onSave,
         modifier = modifier,
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.widget_settings)) },
-                actions = { TextButton(onClick = onDone) { Text(stringResource(R.string.done)) } },
-            )
-        },
-    ) { padding ->
-        Column(Modifier.padding(padding).verticalScroll(rememberScrollState())) {
-            SettingsHeader(stringResource(R.string.widget_place))
+    ) {
+        WidgetSettingsSection(stringResource(R.string.widget_place)) {
             Column(Modifier.selectableGroup()) {
                 RadioSetting(
                     main?.let { stringResource(R.string.widget_place_main_named, it) } ?: stringResource(R.string.widget_place_main),
@@ -133,7 +127,8 @@ private fun Screen(
                     RadioSetting(name, selected = settings.place == id, onSelect = { onChange(settings.copy(place = id)) })
                 }
             }
-            SettingsHeader(stringResource(R.string.widget_show))
+        }
+        WidgetSettingsSection(stringResource(R.string.widget_show)) {
             if (date) {
                 SwitchSetting(
                     stringResource(R.string.widget_show_condition),
@@ -161,8 +156,9 @@ private fun Screen(
                     summary = stringResource(R.string.widget_show_days_summary),
                 )
             }
-            if (date) {
-                SettingsHeader(stringResource(R.string.widget_date))
+        }
+        if (date) {
+            WidgetSettingsSection(stringResource(R.string.widget_date)) {
                 Column(Modifier.selectableGroup()) {
                     DateStyle.entries.forEach { s ->
                         RadioSetting(
@@ -173,51 +169,14 @@ private fun Screen(
                     }
                 }
             }
-            SettingsHeader(stringResource(R.string.widget_background))
-            Column(Modifier.selectableGroup()) {
-                WidgetBackground.entries.forEach { b ->
-                    RadioSetting(
-                        stringResource(
-                            when (b) {
-                                WidgetBackground.Tinted -> R.string.widget_background_tinted
-                                WidgetBackground.Solid -> R.string.widget_background_solid
-                                WidgetBackground.Transparent -> R.string.widget_background_none
-                            },
-                        ),
-                        selected = settings.background == b,
-                        onSelect = { onChange(settings.copy(background = b)) },
-                    )
-                }
-            }
-            if (settings.background != WidgetBackground.Transparent) {
-                Column(Modifier.padding(horizontal = 16.dp)) {
-                    val label = stringResource(R.string.widget_opacity, settings.opacity)
-                    Text(label)
-                    val state = remember { SliderState(settings.opacity.toFloat(), trackRange = 0f..100f) }
-                    state.value = settings.opacity.toFloat()
-                    Slider(
-                        state = state,
-                        onValueChange = { onChange(settings.copy(opacity = (it / 5).toInt() * 5)) },
-                        modifier = Modifier.semantics { contentDescription = label },
-                    )
-                }
-            }
-            SettingsHeader(stringResource(R.string.widget_theme))
-            Column(Modifier.selectableGroup().padding(bottom = 24.dp)) {
-                WidgetTheme.entries.forEach { t ->
-                    RadioSetting(
-                        stringResource(
-                            when (t) {
-                                WidgetTheme.App -> R.string.widget_theme_app
-                                WidgetTheme.Light -> R.string.widget_theme_light
-                                WidgetTheme.Dark -> R.string.widget_theme_dark
-                            },
-                        ),
-                        selected = settings.theme == t,
-                        onSelect = { onChange(settings.copy(theme = t)) },
-                    )
-                }
-            }
         }
+        WidgetAppearanceSection(
+            background = settings.background,
+            onBackgroundChange = { onChange(settings.copy(background = it)) },
+            opacity = settings.opacity,
+            onOpacityChange = { onChange(settings.copy(opacity = it)) },
+            theme = settings.theme,
+            onThemeChange = { onChange(settings.copy(theme = it)) },
+        )
     }
 }

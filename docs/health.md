@@ -543,7 +543,8 @@ A home screen widget (Glance, 3 × 3 by default, resizable) for the day at a gla
 - **Settings**, each widget its own, when it's placed and from the launcher's widget settings: show the "Today"
   heading and steps (both on), list everything, only habits, or only medications and supplements, and hide habits
   or medications and supplements once ticked off (both off). With everything
-  hidden it says "All done for today". What's hidden can be unticked in the app.
+  hidden it says "All done for today". What's hidden can be unticked in the app. The shared page with a live
+  preview (docs/decisions.md, 2026-12-31); the preview shows steps as last read.
 - A tick sends the launcher one update, as each one repaints the steps bar: steps aren't read again for it, and
   an update that changes nothing shown isn't sent.
 - Anywhere else opens the app. The widget redraws when habits change (in the app, from a reminder's

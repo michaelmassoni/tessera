@@ -295,7 +295,7 @@ fun SettingsHeader(
     )
 }
 
-/** A row with a title, optional summary and a switch; the whole row toggles. */
+/** A row with a title, optional summary and a switch; the whole row toggles. Its background is clear, for pages and cards alike. */
 @Composable
 fun SwitchSetting(
     title: String,
@@ -307,6 +307,7 @@ fun SwitchSetting(
     ListItem(
         supportingContent = summary?.let { { Text(it) } },
         trailingContent = { Switch(checked = checked, onCheckedChange = null) },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         modifier = modifier.toggleable(value = checked, onValueChange = onCheckedChange, role = Role.Switch),
     ) { Text(title) }
 }

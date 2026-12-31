@@ -15,12 +15,10 @@ import androidx.glance.material3.ColorProviders
 import androidx.glance.unit.ColorProvider
 import io.github.michaelmassoni.tessera.core.settings.TesseraSettings
 import io.github.michaelmassoni.tessera.core.settings.ThemeMode
+import io.github.michaelmassoni.tessera.core.settings.WidgetBackground
+import io.github.michaelmassoni.tessera.core.settings.WidgetTheme
 import io.github.michaelmassoni.tessera.tasks.engine.Sort
 import androidx.glance.color.ColorProvider as DayNightColorProvider
-
-enum class WidgetBackground { Tinted, Solid, Transparent }
-
-enum class WidgetTheme { App, Light, Dark }
 
 /** Which tasks due later the widget shows: [days] ahead of today, or every one (null). Undated tasks always show. */
 enum class Upcoming(

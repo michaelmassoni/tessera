@@ -65,7 +65,10 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 
 /** Today's steps against the goal and today's habits to tick off (docs/health.md, Widget). */
-class HealthWidget : GlanceAppWidget() {
+class HealthWidget(
+    /** For the settings page, which draws it over and over: today's steps aren't read again. */
+    private val preview: Boolean = false,
+) : GlanceAppWidget() {
     override suspend fun provideGlance(
         context: Context,
         id: GlanceId,
@@ -74,7 +77,7 @@ class HealthWidget : GlanceAppWidget() {
         // Glance calls this on the main thread: the files and Health Connect are read off it.
         val (data, seen, medications) =
             withContext(Dispatchers.IO) {
-                readSteps(context)
+                if (!preview) readSteps(context)
                 Triple(store.current(), store.stepsSeen(), context.medicationStore.current())
             }
         // The session outlives this call, and an update alone sends what it last drew: the count that [draw] keeps in the

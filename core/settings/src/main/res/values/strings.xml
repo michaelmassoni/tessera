@@ -18,6 +18,19 @@
     <string name="settings_sync_all">Same theme in all Tessera apps</string>
     <string name="settings_sync_all_summary">Changes here also apply to your other Tessera apps</string>
 
+    <string name="widget_preview">Preview of the widget</string>
+    <string name="widget_close">Close</string>
+    <string name="widget_save">Save</string>
+    <string name="widget_appearance">Appearance</string>
+    <string name="widget_background">Background</string>
+    <string name="widget_background_solid">Solid</string>
+    <string name="widget_background_tinted">Tinted</string>
+    <string name="widget_background_transparent">Transparent</string>
+    <string name="widget_opacity">Opacity</string>
+    <string name="widget_opacity_value">%1$d%%</string>
+    <string name="widget_theme">Theme</string>
+    <string name="widget_theme_app">Follow app</string>
+
     <string name="settings_app_icon">App icon</string>
     <string name="settings_icon_colour">Colour</string>
     <string name="settings_icon_light">Light</string>

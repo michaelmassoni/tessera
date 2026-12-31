@@ -55,7 +55,10 @@ import java.util.Locale
  * place: the app's main place unless set to another. The background check refreshes it every 30
  * minutes while a widget is placed; the app redraws it whenever it fetches.
  */
-class WeatherWidget : GlanceAppWidget() {
+class WeatherWidget(
+    /** Settings to draw instead of the placed widget's own, for the preview on the settings page. */
+    private val preview: WeatherWidgetSettings? = null,
+) : GlanceAppWidget() {
     // Exact: the days fill whatever height it has (Responsive rounds down to the nearest size).
     override val sizeMode = SizeMode.Exact
 
@@ -66,7 +69,7 @@ class WeatherWidget : GlanceAppWidget() {
         // Glance calls this on the main thread: read settings and the cached forecast off it.
         val (settings, place, forecast, unit) =
             withContext(Dispatchers.IO) {
-                val settings = WeatherWidgets.settings(context, id, WeatherWidgetSettings())
+                val settings = preview ?: WeatherWidgets.settings(context, id, WeatherWidgetSettings())
                 val place = WeatherWidgets.place(context, settings.place)
                 val forecast = WeatherWidgets.forecast(context, place)
                 val unit = context.weatherSettings().units.temperature

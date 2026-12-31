@@ -124,8 +124,8 @@ Weather needs the network; this spec is the justification CLAUDE.md asks for.
   launcher's reconfigure: place (the app's main place, the current location, or any saved
   place; the background check also fetches places only a widget shows), what to show (high/low,
   place name; hours and days for the forecast widget; conditions and a long or short date for
-  the date widget), background (tinted, solid, none) and opacity, theme (same as Tessera, light,
-  dark).
+  the date widget), background (solid, tinted, transparent) and opacity, theme (follow app, light,
+  dark). The shared page with a live preview (docs/decisions.md, 2026-12-31).
 - **Fixes (0.7):** warnings and air quality load even when the cached forecast is fresh (they
   showed only after a refresh before). For BOM places, visibility and pressure come from
   Open-Meteo for the same hours (BOM has neither). Pollen data (Open-Meteo, from CAMS Europe)

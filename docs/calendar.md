@@ -197,7 +197,7 @@ Three home screen widgets, built with Jetpack Glance. They use the launcher's wi
 
   **Settings (0.5)**, shown when the widget is added and from its long-press menu (Settings): a
   live preview of the widget, then Background (Solid, Tinted, Transparent), Opacity (0–100% in
-  steps of 10, of the background only), Theme (Follow app, Light, Dark) and Calendars (all visible
+  steps of 5, of the background only), Theme (Follow app, Light, Dark) and Calendars (all visible
   calendars, each can be left out). Each placed widget keeps its own settings and month in its
   Glance state. Backing out of a new widget's settings cancels adding it.
 - **Date** (1×1, resizable): the weekday and date; from 140dp wide, the next event too.

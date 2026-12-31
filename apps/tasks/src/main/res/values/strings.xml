@@ -152,15 +152,6 @@
     <string name="widget_upcoming_week">Show the next 7 days</string>
     <string name="widget_upcoming_none">Hide until the day they\'re due</string>
     <string name="widget_upcoming_note">Tasks without a date always show.</string>
-    <string name="widget_background">Background</string>
-    <string name="widget_background_tinted">Tinted</string>
-    <string name="widget_background_solid">Solid</string>
-    <string name="widget_background_none">None</string>
-    <string name="widget_opacity">Opacity: %1$d%%</string>
-    <string name="widget_theme">Theme</string>
-    <string name="widget_theme_app">Same as Tessera</string>
-    <string name="widget_theme_light">Light</string>
-    <string name="widget_theme_dark">Dark</string>
     <!-- Launcher shortcuts (long-press the icon). -->
     <string name="shortcut_new_task">New task</string>
 </resources>

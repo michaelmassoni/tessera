@@ -4,6 +4,22 @@ Newest first. Each entry records the date, the decision, the reason and its stat
 entries wait for the maintainer's sign-off. Agreed changes to the founding decisions are recorded
 here.
 
+## 2026-12-31: Widget settings share one page with a live preview (Accepted)
+
+The maintainer asked to see a widget while changing its settings, instead of saving, looking and going back, and
+preferred Calendar's page (cards, a Save button) to the plain lists with a Done text button.
+
+- **One page for every widget with settings** (Calendar's month, Tasks, Weather, Health): `WidgetSettingsScreen` in
+  `core:settings`, with `WidgetSettingsSection` cards and `WidgetAppearanceSection` (background, opacity, theme). Use it
+  for any new one.
+- **The preview is the real widget**, drawn with the unsaved settings at the size it has on the home screen, and stays
+  in view while the settings scroll (beside them when wide). It's drawn under a throwaway Glance id, so the placed
+  widget changes only on Save.
+- **It sits on the phone's wallpaper**, through a clear part of the window, which needs no permission. Opacity and
+  Transparent can't be judged on a plain colour.
+- **It's only a picture:** taps on it do nothing (they would tick real tasks), and TalkBack reads it as one item.
+- **Transparent and Follow app** are the names everywhere, as in Calendar, not None and Same as Tessera.
+
 ## 2026-12-30: As-needed medications and stock in Health (Accepted)
 
 The last part of the medications plan the maintainer approved.
