@@ -3,6 +3,7 @@ package io.github.michaelmassoni.tessera.health.ui.strength
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.os.Build
 import android.util.LruCache
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -97,9 +98,9 @@ fun ExercisePhoto(
     size: Dp = 48.dp,
 ) {
     val context = LocalContext.current
-    val inspection = LocalInspectionMode.current
+    val inspection = LocalInspectionMode.current || Build.FINGERPRINT == "robolectric"
     val photo by produceState<ImageBitmap?>(
-        // Previews read it at once, so screenshots are the same every time.
+        // Previews and screenshot tests (Robolectric) read it at once, so screenshots are the same every time.
         initialValue = if (inspection && exercise.image) loadPhoto(context, exercise.id)?.asImageBitmap() else null,
         exercise.id,
     ) {
