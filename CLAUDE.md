@@ -158,10 +158,11 @@ docs/decisions.md dated decision log
   (`git worktree add ../tessera-<branch> -b <branch> origin/main`) and remove it once the PR is
   merged (`git worktree remove --force ../tessera-<branch>`: it holds the whisper.cpp submodule).
   GitHub deletes the merged branch itself.
-- `scripts/check-changed.sh` must pass once per PR, before you open it: `assembleDebug`, `check` and
-  `compileReleaseKotlin` for the apps and modules the branch changes (and the apps using a changed
-  `core:*`), or everything when the build setup, `core:design`, `core:settings` or `core:testing`
-  changed. CI runs the same script on every PR and the full check on main after each merge.
+- CI is the check for a PR: never merge until it passes. It runs `scripts/check-changed.sh`, which is
+  `assembleDebug`, `check` and `compileReleaseKotlin` for the apps and modules the branch changes
+  (and the apps using a changed `core:*`), or everything when the build setup, `core:design`,
+  `core:settings` or `core:testing` changed. Don't run it locally as well (docs/decisions.md,
+  2026-12-30). CI runs the full check on main after each merge.
 - Write `docs/<app>.md` (features, screens, edge cases, accessibility, permissions) before
   writing app code.
 - Fossify is a checklist of behaviour users expect. Use it for ideas only: never copy its code
@@ -195,8 +196,7 @@ Cost is (number of calls) × (conversation size). Keep both small.
 - **Edits:** use the Edit tool for multi-line changes; scripted perl/sed edits only for simple,
   single-line substitutions (they fail silently on a quote or newline mismatch).
 - **Gradle:** `-q` and filter the output (`grep -E "^e:|FAIL|BUILD"`). Run one module's tasks while
-  iterating; run `scripts/check-changed.sh -q` once, before the PR (not the full `check`: CI runs
-  that, and locally it builds every app, Recorder's C++ included).
+  iterating, and leave `scripts/check-changed.sh` and the full `check` to CI.
 
 ## Local tooling (NixOS)
 

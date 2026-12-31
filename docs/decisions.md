@@ -31,7 +31,11 @@ large files. The maintainer chose:
 - **The emulator** is for changes that can be seen or used; tests cover the rest.
 - **Several tasks in one session** are fine when the maintainer asks for them.
 
-## 2026-12-30: Local checks run once per PR, not before every commit (Accepted)
+## 2026-12-30: Local checks run once per PR, not before every commit (Superseded 2026-12-31)
+
+**Superseded 2026-12-31:** `scripts/check-changed.sh` no longer has to run locally at all. CI runs the same script on
+every PR and main doesn't accept a merge without it, so the local run only repeated it, and took far longer than CI
+when a shared module changed. Locally, run just the changed modules' tasks while working. The maintainer asked for this.
 
 CLAUDE.md said both "before every commit" and "once, before the PR". The maintainer chose once per PR.
 
