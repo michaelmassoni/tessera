@@ -5,15 +5,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.selectAll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -33,6 +31,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.github.michaelmassoni.tessera.core.design.ConnectedChoice
 import io.github.michaelmassoni.tessera.core.design.TesseraPreviews
 import io.github.michaelmassoni.tessera.core.design.TesseraTextField
 import io.github.michaelmassoni.tessera.core.design.TesseraTheme
@@ -72,14 +71,8 @@ internal fun CompressDialog(
                     modifier = Modifier.fillMaxWidth().focusRequester(focus),
                 )
                 val formats = ArchiveFormat.entries.filter { it.writable }
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = 16.dp)) {
-                    formats.forEachIndexed { i, f ->
-                        SegmentedButton(
-                            selected = format == f,
-                            onClick = { format = f },
-                            shape = SegmentedButtonDefaults.itemShape(i, formats.size),
-                        ) { Text(stringResource(if (f == ArchiveFormat.Zip) R.string.format_zip else R.string.format_tar_gz)) }
-                    }
+                ConnectedChoice(formats, format, { format = it }, Modifier.padding(top = 16.dp)) {
+                    Text(stringResource(if (it == ArchiveFormat.Zip) R.string.format_zip else R.string.format_tar_gz), maxLines = 1)
                 }
                 Text(
                     stringResource(if (format == ArchiveFormat.Zip) R.string.format_zip_hint else R.string.format_tar_gz_hint),

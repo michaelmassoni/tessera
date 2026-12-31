@@ -1,1 +1,1 @@
-Settings have a new look: grouped, with clearer choices.
+Settings have a new look: grouped, with clearer choices. New buttons for the editor's modes.

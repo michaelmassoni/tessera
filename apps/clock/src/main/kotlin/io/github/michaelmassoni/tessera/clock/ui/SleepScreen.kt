@@ -25,9 +25,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -60,6 +57,7 @@ import io.github.michaelmassoni.tessera.clock.sleep.BedtimeReminder
 import io.github.michaelmassoni.tessera.clock.sleep.NapKind
 import io.github.michaelmassoni.tessera.clock.sleep.SleepCycles
 import io.github.michaelmassoni.tessera.clock.sleep.SleepPlan
+import io.github.michaelmassoni.tessera.core.design.ConnectedChoice
 import io.github.michaelmassoni.tessera.core.design.TesseraPreviews
 import java.time.LocalTime
 import java.time.ZonedDateTime
@@ -155,14 +153,8 @@ fun SleepScreen(
         // The question (mode, time, what the list means), the answers, and the rest.
         val controls: LazyListScope.() -> Unit = {
             item(key = "modes") {
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    SleepMode.entries.forEachIndexed { i, m ->
-                        SegmentedButton(
-                            selected = mode == m,
-                            onClick = { mode = m },
-                            shape = SegmentedButtonDefaults.itemShape(i, SleepMode.entries.size),
-                        ) { Text(stringResource(m.label), maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                    }
+                ConnectedChoice(SleepMode.entries, mode, { mode = it }) {
+                    Text(stringResource(it.label), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
             if (mode == SleepMode.Wake || mode == SleepMode.Bed) {

@@ -22,9 +22,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -46,6 +43,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import io.github.michaelmassoni.tessera.core.design.ConnectedChoice
 import io.github.michaelmassoni.tessera.core.design.TesseraTextField
 import io.github.michaelmassoni.tessera.health.R
 import io.github.michaelmassoni.tessera.health.data.Entry
@@ -58,7 +56,6 @@ import java.text.DecimalFormatSymbols
 import java.text.NumberFormat
 import java.text.ParsePosition
 import java.time.Instant
-import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
@@ -253,15 +250,7 @@ internal fun EntryForm(
         )
         when {
             type?.scale == true -> {
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    (1..5).forEach { n ->
-                        SegmentedButton(
-                            selected = scale == n,
-                            onClick = { scale = n },
-                            shape = SegmentedButtonDefaults.itemShape(n - 1, 5),
-                        ) { Text(n.toString()) }
-                    }
-                }
+                ConnectedChoice((1..5).toList(), scale, { scale = it }) { Text(it.toString()) }
             }
 
             metric == Metric.Sleep -> {

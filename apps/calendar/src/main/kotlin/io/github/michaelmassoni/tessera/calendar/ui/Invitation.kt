@@ -3,15 +3,12 @@ package io.github.michaelmassoni.tessera.calendar.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,11 +21,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.michaelmassoni.tessera.calendar.R
 import io.github.michaelmassoni.tessera.calendar.engine.Answer
 import io.github.michaelmassoni.tessera.calendar.engine.Guest
 import io.github.michaelmassoni.tessera.calendar.engine.Guests
+import io.github.michaelmassoni.tessera.core.design.ConnectedChoice
 import io.github.michaelmassoni.tessera.core.design.TesseraPreviews
 import io.github.michaelmassoni.tessera.core.design.TesseraTheme
 import io.github.michaelmassoni.tessera.core.design.R as DesignR
@@ -81,14 +80,8 @@ private fun MyAnswer(
             style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.primary,
         )
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            Answer.entries.forEachIndexed { i, option ->
-                SegmentedButton(
-                    selected = option == answer,
-                    onClick = { if (option != answer) onAnswer(option) },
-                    shape = SegmentedButtonDefaults.itemShape(i, Answer.entries.size),
-                ) { Text(stringResource(option.label())) }
-            }
+        ConnectedChoice(Answer.entries, answer, { if (it != answer) onAnswer(it) }) {
+            Text(stringResource(it.label()), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         if (sendsAnswers == false) {
             Text(

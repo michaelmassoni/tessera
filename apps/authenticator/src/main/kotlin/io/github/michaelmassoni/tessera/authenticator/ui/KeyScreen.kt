@@ -16,9 +16,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -34,6 +31,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.michaelmassoni.tessera.authenticator.R
 import io.github.michaelmassoni.tessera.authenticator.engine.Account
@@ -41,6 +39,7 @@ import io.github.michaelmassoni.tessera.authenticator.engine.Algorithm
 import io.github.michaelmassoni.tessera.authenticator.engine.Base32
 import io.github.michaelmassoni.tessera.authenticator.engine.OtpType
 import io.github.michaelmassoni.tessera.authenticator.engine.OtpUri
+import io.github.michaelmassoni.tessera.core.design.ConnectedChoice
 import io.github.michaelmassoni.tessera.core.design.TesseraTextField
 import java.util.UUID
 import io.github.michaelmassoni.tessera.core.design.R as DesignR
@@ -304,14 +303,8 @@ private fun <T> Choice(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            options.forEachIndexed { i, option ->
-                SegmentedButton(
-                    selected = option == selected,
-                    onClick = { onSelect(option) },
-                    shape = SegmentedButtonDefaults.itemShape(i, options.size),
-                ) { Text(label(option), maxLines = 1) }
-            }
+        ConnectedChoice(options, selected, onSelect) {
+            Text(label(it), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
