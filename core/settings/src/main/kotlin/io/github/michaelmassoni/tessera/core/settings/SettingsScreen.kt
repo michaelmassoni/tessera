@@ -6,10 +6,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -17,9 +19,9 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeTopAppBar
@@ -28,10 +30,7 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SegmentedListItem
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
@@ -55,6 +54,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -154,9 +154,10 @@ fun SettingsScreen(
     ) { shown ->
         if (shown == null) {
             SettingsPage(stringResource(R.string.settings_title), onBack, snackbar) {
-                categories.forEach { CategoryRow(it) { onOpen(it.key) } }
-                if (categories.isNotEmpty()) HorizontalDivider(Modifier.padding(vertical = 8.dp))
-                sharedCategories.forEach { CategoryRow(it) { onOpen(it.key) } }
+                if (categories.isNotEmpty()) {
+                    SettingsGroup(Modifier.padding(bottom = 16.dp)) { categories.forEach { CategoryRow(it) { onOpen(it.key) } } }
+                }
+                SettingsGroup { sharedCategories.forEach { CategoryRow(it) { onOpen(it.key) } } }
             }
         } else {
             val bottomBar: @Composable () -> Unit = {
@@ -199,7 +200,7 @@ private fun SettingsPage(
                     .widthIn(max = 720.dp)
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
-                    .padding(bottom = 24.dp),
+                    .padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
                 content = content,
             )
         }
@@ -207,13 +208,16 @@ private fun SettingsPage(
 }
 
 /** A category on the list: its icon in a tonal circle, title and current values. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun CategoryRow(
     category: SettingsCategory,
     onClick: () -> Unit,
 ) {
-    ListItem(
+    SegmentedListItem(
         onClick = onClick,
+        shapes = tileShapes(),
+        colors = tileColors(),
         leadingContent = {
             Box(
                 Modifier.size(40.dp).background(MaterialTheme.colorScheme.secondaryContainer, CircleShape),
@@ -290,7 +294,21 @@ fun SettingsHeader(
         text,
         style = MaterialTheme.typography.titleSmall,
         color = MaterialTheme.colorScheme.primary,
-        modifier = modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 8.dp),
+        modifier = modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 8.dp).semantics { heading() },
+    )
+}
+
+/** What a page's settings mean, or a warning about them, in plain text under their [SettingsGroup]. */
+@Composable
+fun SettingsNote(
+    text: String,
+    modifier: Modifier = Modifier,
+) {
+    Text(
+        text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier.padding(horizontal = 16.dp, vertical = 8.dp),
     )
 }
 
@@ -357,6 +375,7 @@ fun RadioSetting(
 }
 
 /** A row that shows a value and does something when tapped (or nothing, when [onClick] is null). */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun InfoSetting(
     title: String,
@@ -366,27 +385,41 @@ fun InfoSetting(
     /** Shows an "opens elsewhere" icon (a browser, another app); off for actions in place. */
     external: Boolean = true,
 ) {
-    if (onClick != null) {
-        ListItem(
-            onClick = onClick,
-            supportingContent = { Text(summary) },
-            trailingContent =
-                if (external) {
-                    (
-                        {
-                            Icon(
-                                painterResource(DesignR.drawable.ic_open_in_new),
-                                contentDescription = null,
-                            )
-                        }
-                    )
-                } else {
-                    null
-                },
-            modifier = modifier,
-        ) { Text(title) }
-    } else {
-        ListItem(supportingContent = { Text(summary) }, modifier = modifier) { Text(title) }
+    val summaryText = @Composable { Text(summary) }
+    val opensElsewhere: @Composable (() -> Unit)? =
+        if (onClick != null && external) {
+            { Icon(painterResource(DesignR.drawable.ic_open_in_new), contentDescription = null) }
+        } else {
+            null
+        }
+    val tile = LocalInSettingsGroup.current
+    when {
+        tile && onClick != null -> {
+            SegmentedListItem(
+                onClick = onClick,
+                shapes = tileShapes(),
+                colors = tileColors(),
+                supportingContent = summaryText,
+                trailingContent = opensElsewhere,
+                modifier = modifier,
+            ) { Text(title) }
+        }
+
+        tile -> {
+            SegmentedListItem(shapes = tileShapes(), colors = tileColors(), supportingContent = summaryText, modifier = modifier) {
+                Text(title)
+            }
+        }
+
+        onClick != null -> {
+            ListItem(onClick = onClick, supportingContent = summaryText, trailingContent = opensElsewhere, modifier = modifier) {
+                Text(title)
+            }
+        }
+
+        else -> {
+            ListItem(supportingContent = summaryText, modifier = modifier) { Text(title) }
+        }
     }
 }
 
@@ -404,37 +437,40 @@ private fun AppearanceSection(
                 Triple(ThemeMode.Light, R.string.settings_theme_light, DesignR.drawable.ic_light_mode),
                 Triple(ThemeMode.Dark, R.string.settings_theme_dark, DesignR.drawable.ic_dark_mode),
             )
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
-            modes.forEachIndexed { i, (mode, label, iconRes) ->
-                // "Light theme", not just "Light": the launcher icon offers a Light too.
-                val spoken = stringResource(R.string.settings_theme_option, stringResource(label))
-                SegmentedButton(
-                    selected = theme.mode == mode,
-                    onClick = { actions.setTheme(theme.copy(mode = mode)) },
-                    shape = SegmentedButtonDefaults.itemShape(i, modes.size),
-                    modifier = Modifier.semantics { contentDescription = spoken },
-                    icon = { Icon(painterResource(iconRes), contentDescription = null) },
-                ) { Text(stringResource(label)) }
+        SettingsGroup {
+            SettingsTile {
+                ConnectedChoice(
+                    options = modes,
+                    selected = modes.first { it.first == theme.mode },
+                    onSelect = { actions.setTheme(theme.copy(mode = it.first)) },
+                    // "Light theme", not just "Light": the launcher icon offers a Light too.
+                    description = { stringResource(R.string.settings_theme_option, stringResource(it.second)) },
+                    modifier = Modifier.padding(16.dp),
+                ) { (_, label, icon) ->
+                    Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
+                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                    Text(stringResource(label), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
+            SwitchSetting(
+                title = stringResource(R.string.settings_dynamic_color),
+                summary = stringResource(R.string.settings_dynamic_color_summary),
+                checked = theme.dynamicColor,
+                onCheckedChange = { actions.setTheme(theme.copy(dynamicColor = it)) },
+            )
+            SwitchSetting(
+                title = stringResource(R.string.settings_pure_black),
+                summary = stringResource(R.string.settings_pure_black_summary),
+                checked = theme.pureBlack,
+                onCheckedChange = { actions.setTheme(theme.copy(pureBlack = it)) },
+            )
+            SwitchSetting(
+                title = stringResource(R.string.settings_sync_all),
+                summary = stringResource(R.string.settings_sync_all_summary),
+                checked = shared.syncAll,
+                onCheckedChange = actions::setSyncAll,
+            )
         }
-        SwitchSetting(
-            title = stringResource(R.string.settings_dynamic_color),
-            summary = stringResource(R.string.settings_dynamic_color_summary),
-            checked = theme.dynamicColor,
-            onCheckedChange = { actions.setTheme(theme.copy(dynamicColor = it)) },
-        )
-        SwitchSetting(
-            title = stringResource(R.string.settings_pure_black),
-            summary = stringResource(R.string.settings_pure_black_summary),
-            checked = theme.pureBlack,
-            onCheckedChange = { actions.setTheme(theme.copy(pureBlack = it)) },
-        )
-        SwitchSetting(
-            title = stringResource(R.string.settings_sync_all),
-            summary = stringResource(R.string.settings_sync_all_summary),
-            checked = shared.syncAll,
-            onCheckedChange = actions::setSyncAll,
-        )
     }
 }
 
@@ -446,25 +482,24 @@ private fun AppIconSection(
 ) {
     Column {
         SettingsHeader(stringResource(R.string.settings_app_icon))
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 8.dp).selectableGroup(),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-        ) {
-            IconStyle.entries.forEach { style ->
-                val (bgRes, fgRes) = launcherIcon.colors.getValue(style)
-                IconChoice(
-                    label = stringResource(style.label()),
-                    selected = icon.style == style,
-                    onSelect = { actions.setIconStyle(style) },
-                ) { IconPreview(launcherIcon.glyph, colorResource(fgRes).toArgb(), colorResource(bgRes).toArgb()) }
+        SettingsGroup {
+            SettingsTile {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 12.dp).selectableGroup(),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                ) {
+                    IconStyle.entries.forEach { style ->
+                        val (bgRes, fgRes) = launcherIcon.colors.getValue(style)
+                        IconChoice(
+                            label = stringResource(style.label()),
+                            selected = icon.style == style,
+                            onSelect = { actions.setIconStyle(style) },
+                        ) { IconPreview(launcherIcon.glyph, colorResource(fgRes).toArgb(), colorResource(bgRes).toArgb()) }
+                    }
+                }
             }
         }
-        Text(
-            stringResource(R.string.settings_icon_builtin_note),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-        )
+        SettingsNote(stringResource(R.string.settings_icon_builtin_note))
     }
 }
 
@@ -503,36 +538,38 @@ private fun BackupSection(
     onOpen: (String) -> Unit,
 ) {
     Column {
-        InfoSetting(
-            stringResource(R.string.backup_this),
-            stringResource(R.string.backup_this_summary),
-            onClick = actions::backUp,
-            external = false,
-        )
-        InfoSetting(
-            stringResource(R.string.restore_this),
-            stringResource(R.string.restore_this_summary),
-            onClick = actions::restore,
-            external = false,
-        )
-        InfoSetting(
-            stringResource(R.string.backup_all),
-            stringResource(R.string.backup_all_summary),
-            onClick = { onOpen(SettingsCategory.BACKUP_APPS) },
-            external = false,
-        )
-        InfoSetting(
-            stringResource(R.string.restore_all),
-            stringResource(R.string.restore_all_summary),
-            onClick = actions::restoreAll,
-            external = false,
-        )
-        InfoSetting(
-            stringResource(R.string.auto_backup_title),
-            autoBackup.summary(),
-            onClick = { onOpen(SettingsCategory.AUTO_BACKUP) },
-            external = false,
-        )
+        SettingsGroup {
+            InfoSetting(
+                stringResource(R.string.backup_this),
+                stringResource(R.string.backup_this_summary),
+                onClick = actions::backUp,
+                external = false,
+            )
+            InfoSetting(
+                stringResource(R.string.restore_this),
+                stringResource(R.string.restore_this_summary),
+                onClick = actions::restore,
+                external = false,
+            )
+            InfoSetting(
+                stringResource(R.string.backup_all),
+                stringResource(R.string.backup_all_summary),
+                onClick = { onOpen(SettingsCategory.BACKUP_APPS) },
+                external = false,
+            )
+            InfoSetting(
+                stringResource(R.string.restore_all),
+                stringResource(R.string.restore_all_summary),
+                onClick = actions::restoreAll,
+                external = false,
+            )
+            InfoSetting(
+                stringResource(R.string.auto_backup_title),
+                autoBackup.summary(),
+                onClick = { onOpen(SettingsCategory.AUTO_BACKUP) },
+                external = false,
+            )
+        }
         if (importExport != null) {
             SettingsHeader(stringResource(R.string.settings_import_export))
             importExport()
@@ -545,7 +582,7 @@ private fun AboutSection(
     about: AboutInfo,
     actions: SettingsActions,
 ) {
-    Column {
+    SettingsGroup {
         InfoSetting(stringResource(R.string.settings_version), about.versionName)
         InfoSetting(
             stringResource(R.string.settings_source),
@@ -594,10 +631,10 @@ private val previewIcon =
 private val previewCategories =
     listOf(
         SettingsCategory("units", "Units", DesignR.drawable.ic_straighten, "°C · km/h · mm") {
-            ChoiceSetting("Temperature", listOf("°C", "°F"), "°C", { it }, {})
+            SettingsGroup { ChoiceSetting("Temperature", listOf("°C", "°F"), "°C", { it }, {}) }
         },
         SettingsCategory("notifications", "Notifications", DesignR.drawable.ic_notifications, "Morning forecast, rain") {
-            SwitchSetting("An app setting", checked = true, onCheckedChange = {}, summary = "What it does")
+            SettingsGroup { SwitchSetting("An app setting", checked = true, onCheckedChange = {}, summary = "What it does") }
         },
     )
 
@@ -639,7 +676,7 @@ private fun SettingsAppearancePreview() = SettingsPreview(category = SettingsCat
 @Composable
 private fun SettingsBackupPreview() =
     SettingsPreview(category = SettingsCategory.BACKUP) {
-        InfoSetting("Export subscriptions", "Save your shows as an OPML file", onClick = {}, external = false)
+        SettingsGroup { InfoSetting("Export subscriptions", "Save your shows as an OPML file", onClick = {}, external = false) }
     }
 
 /** A stand-in for an app's launcher icon. */

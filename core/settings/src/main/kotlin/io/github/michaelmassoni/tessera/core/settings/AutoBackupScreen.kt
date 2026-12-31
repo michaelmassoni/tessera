@@ -11,9 +11,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -90,45 +91,49 @@ internal fun ColumnScope.AutoBackupSection(
         Elsewhere(page.elsewhere, actions)
         return
     }
-    SwitchSetting(
-        title = stringResource(R.string.auto_backup_switch),
-        summary = stringResource(R.string.auto_backup_switch_summary),
-        checked = state.on,
-        onCheckedChange = { if (it) actions.chooseFolder() else actions.turnOff() },
-    )
+    var asking by rememberSaveable { mutableStateOf(false) }
+    SettingsGroup {
+        SwitchSetting(
+            title = stringResource(R.string.auto_backup_switch),
+            summary = stringResource(R.string.auto_backup_switch_summary),
+            checked = state.on,
+            onCheckedChange = { if (it) actions.chooseFolder() else actions.turnOff() },
+        )
+        if (state.on) {
+            if (state.problem != null) Problem(AutoBackup.describe(LocalContext.current, state.problem, state.missed))
+            InfoSetting(
+                stringResource(R.string.auto_backup_last),
+                listOfNotNull(
+                    state.lastGood?.let { stamp(it) } ?: stringResource(R.string.auto_backup_none_yet),
+                    state.leftOut.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.auto_backup_left_out, it.joinToString(", ")) },
+                ).joinToString("\n"),
+            )
+            InfoSetting(
+                stringResource(R.string.auto_backup_now),
+                stringResource(R.string.auto_backup_now_summary),
+                onClick = actions.backUpNow,
+                external = false,
+            )
+            InfoSetting(stringResource(R.string.auto_backup_folder), state.folderName, onClick = actions.chooseFolder, external = false)
+            ChoiceSetting(
+                title = stringResource(R.string.auto_backup_interval),
+                options = BackupInterval.entries,
+                selected = state.interval,
+                label = { stringResource(it.label()) },
+                onSelect = actions.setInterval,
+            )
+            InfoSetting(
+                stringResource(R.string.auto_backup_password),
+                stringResource(if (state.encrypted) R.string.auto_backup_password_on else R.string.auto_backup_password_off),
+                onClick = { asking = true },
+                external = false,
+            )
+        }
+    }
     if (!state.on) {
-        Note(stringResource(R.string.auto_backup_intro))
+        SettingsNote(stringResource(R.string.auto_backup_intro))
         return
     }
-    if (state.problem != null) Problem(AutoBackup.describe(LocalContext.current, state.problem, state.missed))
-    InfoSetting(
-        stringResource(R.string.auto_backup_last),
-        listOfNotNull(
-            state.lastGood?.let { stamp(it) } ?: stringResource(R.string.auto_backup_none_yet),
-            state.leftOut.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.auto_backup_left_out, it.joinToString(", ")) },
-        ).joinToString("\n"),
-    )
-    InfoSetting(
-        stringResource(R.string.auto_backup_now),
-        stringResource(R.string.auto_backup_now_summary),
-        onClick = actions.backUpNow,
-        external = false,
-    )
-    InfoSetting(stringResource(R.string.auto_backup_folder), state.folderName, onClick = actions.chooseFolder, external = false)
-    ChoiceSetting(
-        title = stringResource(R.string.auto_backup_interval),
-        options = BackupInterval.entries,
-        selected = state.interval,
-        label = { stringResource(it.label()) },
-        onSelect = actions.setInterval,
-    )
-    var asking by rememberSaveable { mutableStateOf(false) }
-    InfoSetting(
-        stringResource(R.string.auto_backup_password),
-        stringResource(if (state.encrypted) R.string.auto_backup_password_on else R.string.auto_backup_password_off),
-        onClick = { asking = true },
-        external = false,
-    )
     if (asking) {
         SetPasswordDialog(
             replacing = state.encrypted,
@@ -139,7 +144,7 @@ internal fun ColumnScope.AutoBackupSection(
             onDismiss = { asking = false },
         )
     }
-    Note(pluralStringResource(R.plurals.auto_backup_keeps, AutoBackupRules.KEEP, AutoBackupRules.KEEP, page.appLabel))
+    SettingsNote(pluralStringResource(R.plurals.auto_backup_keeps, AutoBackupRules.KEEP, AutoBackupRules.KEEP, page.appLabel))
 }
 
 @Composable
@@ -147,15 +152,17 @@ private fun Elsewhere(
     other: AutoBackupElsewhere,
     actions: AutoBackupActions,
 ) {
-    if (other.problem) Problem(stringResource(R.string.auto_backup_elsewhere_problem, other.label))
-    InfoSetting(
-        stringResource(R.string.auto_backup_summary_elsewhere, other.label),
-        listOfNotNull(
-            other.lastGood?.let { stringResource(R.string.auto_backup_elsewhere_last, stamp(it)) },
-            stringResource(R.string.auto_backup_elsewhere_text, other.label),
-        ).joinToString("\n"),
-        onClick = { actions.openOther(other) },
-    )
+    SettingsGroup {
+        if (other.problem) Problem(stringResource(R.string.auto_backup_elsewhere_problem, other.label))
+        InfoSetting(
+            stringResource(R.string.auto_backup_summary_elsewhere, other.label),
+            listOfNotNull(
+                other.lastGood?.let { stringResource(R.string.auto_backup_elsewhere_last, stamp(it)) },
+                stringResource(R.string.auto_backup_elsewhere_text, other.label),
+            ).joinToString("\n"),
+            onClick = { actions.openOther(other) },
+        )
+    }
 }
 
 @Composable
@@ -170,24 +177,17 @@ private fun stamp(time: Long): String {
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun Problem(text: String) {
-    ListItem(
+    SegmentedListItem(
+        shapes = tileShapes(),
+        colors = tileColors(),
         leadingContent = {
             Icon(painterResource(DesignR.drawable.ic_warning), contentDescription = null, tint = MaterialTheme.colorScheme.error)
         },
         supportingContent = { Text(text) },
     ) { Text(stringResource(R.string.auto_backup_failed_title)) }
-}
-
-@Composable
-private fun Note(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-    )
 }
 
 /** Sets, changes or removes the password. Typed twice, as nobody can recover it. Not kept over a rotation: it's a password. */

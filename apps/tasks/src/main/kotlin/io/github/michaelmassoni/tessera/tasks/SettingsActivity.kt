@@ -28,6 +28,7 @@ import io.github.michaelmassoni.tessera.core.dav.SyncSettings
 import io.github.michaelmassoni.tessera.core.settings.InfoSetting
 import io.github.michaelmassoni.tessera.core.settings.LauncherIcon
 import io.github.michaelmassoni.tessera.core.settings.SettingsCategory
+import io.github.michaelmassoni.tessera.core.settings.SettingsGroup
 import io.github.michaelmassoni.tessera.core.settings.SwitchSetting
 import io.github.michaelmassoni.tessera.core.settings.TesseraSettingsActivity
 import io.github.michaelmassoni.tessera.tasks.data.AccountStore
@@ -63,15 +64,17 @@ class SettingsActivity : TesseraSettingsActivity() {
                 icon = DesignR.drawable.ic_checklist,
                 summary = stringResource(if (stars) R.string.settings_stars_on else R.string.settings_stars_off),
             ) {
-                SwitchSetting(
-                    title = stringResource(R.string.settings_stars),
-                    summary = stringResource(R.string.settings_stars_summary),
-                    checked = stars,
-                    onCheckedChange = {
-                        stars = it
-                        TasksPrefs.setStars(context, it)
-                    },
-                )
+                SettingsGroup {
+                    SwitchSetting(
+                        title = stringResource(R.string.settings_stars),
+                        summary = stringResource(R.string.settings_stars_summary),
+                        checked = stars,
+                        onCheckedChange = {
+                            stars = it
+                            TasksPrefs.setStars(context, it)
+                        },
+                    )
+                }
             },
             SettingsCategory(
                 key = SYNC,
@@ -79,13 +82,15 @@ class SettingsActivity : TesseraSettingsActivity() {
                 icon = DesignR.drawable.ic_sync,
                 summary = if (a == null) stringResource(R.string.settings_sync_summary_off) else syncSummary(a.username, prefs.interval),
             ) {
-                SyncPage(
-                    store = store,
-                    account = account,
-                    onAccount = { account = it },
-                    prefs = prefs,
-                    onPrefs = { prefs = it },
-                )
+                SettingsGroup {
+                    SyncPage(
+                        store = store,
+                        account = account,
+                        onAccount = { account = it },
+                        prefs = prefs,
+                        onPrefs = { prefs = it },
+                    )
+                }
             },
         )
     }

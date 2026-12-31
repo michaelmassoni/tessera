@@ -1,1 +1,1 @@
-The Month widget's preview stays in view while you change its settings, at its real size and on your wallpaper.
+The Month widget's preview stays in view while you change its settings, at its real size and on your wallpaper. Settings have a new look: grouped, with clearer choices.

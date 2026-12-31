@@ -4,7 +4,6 @@ import android.text.format.Formatter
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -28,7 +27,9 @@ import io.github.michaelmassoni.tessera.core.settings.ConnectionTest
 import io.github.michaelmassoni.tessera.core.settings.InfoSetting
 import io.github.michaelmassoni.tessera.core.settings.LauncherIcon
 import io.github.michaelmassoni.tessera.core.settings.RadioSetting
+import io.github.michaelmassoni.tessera.core.settings.RadioSettings
 import io.github.michaelmassoni.tessera.core.settings.SettingsCategory
+import io.github.michaelmassoni.tessera.core.settings.SettingsGroup
 import io.github.michaelmassoni.tessera.core.settings.SwitchSetting
 import io.github.michaelmassoni.tessera.core.settings.TesseraSettingsActivity
 import io.github.michaelmassoni.tessera.core.settings.rememberLocalNetworkAccess
@@ -99,15 +100,17 @@ class SettingsActivity : TesseraSettingsActivity() {
                 icon = DesignR.drawable.ic_library_music,
                 summary = sourceSummary,
             ) {
-                SourcePage(
-                    store = store,
-                    source = source,
-                    account = account,
-                    quality = quality,
-                    onSource = { source = it },
-                    onAccount = { account = it },
-                    onQuality = { quality = it },
-                )
+                SettingsGroup {
+                    SourcePage(
+                        store = store,
+                        source = source,
+                        account = account,
+                        quality = quality,
+                        onSource = { source = it },
+                        onAccount = { account = it },
+                        onQuality = { quality = it },
+                    )
+                }
             },
             // Downloads for offline listening: only songs from a server can be downloaded.
             if (source == MusicSource.Server) {
@@ -116,7 +119,7 @@ class SettingsActivity : TesseraSettingsActivity() {
                     title = stringResource(R.string.settings_downloads),
                     icon = DesignR.drawable.ic_download,
                     summary = stringResource(R.string.settings_downloads_summary),
-                ) { DownloadsPage() }
+                ) { SettingsGroup { DownloadsPage() } }
             } else {
                 null
             },
@@ -167,18 +170,20 @@ class SettingsActivity : TesseraSettingsActivity() {
                 icon = DesignR.drawable.ic_lyrics,
                 summary = stringResource(if (online) R.string.lyrics_online_on else R.string.lyrics_online_off),
             ) {
-                val scope = rememberCoroutineScope()
-                SwitchSetting(
-                    title = stringResource(R.string.look_up_lyrics),
-                    checked = online,
-                    onCheckedChange = { on ->
-                        settings.onlineLyrics = on
-                        online = on
-                        // Songs found to have none are looked at again.
-                        if (on) scope.launch(Dispatchers.IO) { LyricsRepository(context).forgetMisses() }
-                    },
-                    summary = stringResource(R.string.online_lyrics_summary),
-                )
+                SettingsGroup {
+                    val scope = rememberCoroutineScope()
+                    SwitchSetting(
+                        title = stringResource(R.string.look_up_lyrics),
+                        checked = online,
+                        onCheckedChange = { on ->
+                            settings.onlineLyrics = on
+                            online = on
+                            // Songs found to have none are looked at again.
+                            if (on) scope.launch(Dispatchers.IO) { LyricsRepository(context).forgetMisses() }
+                        },
+                        summary = stringResource(R.string.online_lyrics_summary),
+                    )
+                }
             },
         )
     }
@@ -202,7 +207,7 @@ private fun SourcePage(
     val scope = rememberCoroutineScope()
     var signingIn by rememberSaveable { mutableStateOf(false) }
 
-    Column(Modifier.selectableGroup()) {
+    RadioSettings {
         RadioSetting(stringResource(R.string.source_local), source == MusicSource.Local, onSelect = {
             store.source = MusicSource.Local
             onSource(MusicSource.Local)

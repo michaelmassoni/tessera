@@ -1,0 +1,1 @@
+Settings have a new look: grouped, with clearer choices.

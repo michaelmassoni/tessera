@@ -49,6 +49,7 @@ import io.github.michaelmassoni.tessera.core.settings.ChoiceSetting
 import io.github.michaelmassoni.tessera.core.settings.InfoSetting
 import io.github.michaelmassoni.tessera.core.settings.LauncherIcon
 import io.github.michaelmassoni.tessera.core.settings.SettingsCategory
+import io.github.michaelmassoni.tessera.core.settings.SettingsGroup
 import io.github.michaelmassoni.tessera.core.settings.SwitchSetting
 import io.github.michaelmassoni.tessera.core.settings.TesseraSettingsActivity
 import kotlinx.coroutines.Dispatchers
@@ -104,21 +105,23 @@ class SettingsActivity : TesseraSettingsActivity() {
                 icon = DesignR.drawable.ic_event,
                 summary = if (choice) label(defaultId) else stringResource(R.string.birthdays),
             ) {
-                // Once there is more than one calendar to choose from.
-                if (choice) {
-                    ChoiceSetting(
-                        title = stringResource(R.string.settings_default_calendar),
-                        options = listOf<Long?>(null) + writable.orEmpty().map { it.id },
-                        // A calendar that has gone (or can no longer take events) shows as the fallback.
-                        selected = defaultId?.takeIf { id -> writable.orEmpty().any { it.id == id } },
-                        label = { label(it) },
-                        onSelect = { id ->
-                            defaultId = id
-                            DefaultCalendar.set(context, id)
-                        },
-                    )
+                SettingsGroup {
+                    // Once there is more than one calendar to choose from.
+                    if (choice) {
+                        ChoiceSetting(
+                            title = stringResource(R.string.settings_default_calendar),
+                            options = listOf<Long?>(null) + writable.orEmpty().map { it.id },
+                            // A calendar that has gone (or can no longer take events) shows as the fallback.
+                            selected = defaultId?.takeIf { id -> writable.orEmpty().any { it.id == id } },
+                            label = { label(it) },
+                            onSelect = { id ->
+                                defaultId = id
+                                DefaultCalendar.set(context, id)
+                            },
+                        )
+                    }
+                    BirthdaysSetting(existing = calendars.orEmpty().firstOrNull { it.birthdays }?.let { calendarLabel(it, resources) })
                 }
-                BirthdaysSetting(existing = calendars.orEmpty().firstOrNull { it.birthdays }?.let { calendarLabel(it, resources) })
             }
         return listOfNotNull(
             events.takeIf { access },
@@ -133,14 +136,16 @@ class SettingsActivity : TesseraSettingsActivity() {
                         syncSummary(a.username, prefs.interval)
                     },
             ) {
-                SyncPage(
-                    store = store,
-                    access = access,
-                    dav = dav,
-                    onDav = { dav = it },
-                    prefs = prefs,
-                    onPrefs = { prefs = it },
-                )
+                SettingsGroup {
+                    SyncPage(
+                        store = store,
+                        access = access,
+                        dav = dav,
+                        onDav = { dav = it },
+                        prefs = prefs,
+                        onPrefs = { prefs = it },
+                    )
+                }
             },
         )
     }

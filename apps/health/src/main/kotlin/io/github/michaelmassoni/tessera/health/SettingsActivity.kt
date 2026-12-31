@@ -24,6 +24,7 @@ import io.github.michaelmassoni.tessera.core.settings.ChoiceSetting
 import io.github.michaelmassoni.tessera.core.settings.InfoSetting
 import io.github.michaelmassoni.tessera.core.settings.LauncherIcon
 import io.github.michaelmassoni.tessera.core.settings.SettingsCategory
+import io.github.michaelmassoni.tessera.core.settings.SettingsGroup
 import io.github.michaelmassoni.tessera.core.settings.SwitchSetting
 import io.github.michaelmassoni.tessera.core.settings.TesseraSettingsActivity
 import io.github.michaelmassoni.tessera.health.data.Availability
@@ -80,20 +81,22 @@ class SettingsActivity : TesseraSettingsActivity() {
                 icon = DesignR.drawable.ic_flag,
                 summary = stepsLabel + " · " + formatHours(prefs.sleepGoal / 60.0),
             ) {
-                ChoiceSetting(
-                    title = stringResource(R.string.settings_step_goal),
-                    options = (3..20).map { it * 1000 },
-                    selected = prefs.stepGoal,
-                    label = { pluralStringResource(R.plurals.steps, it, number(it.toDouble(), 0)) },
-                    onSelect = { goal -> prefs { it.copy(stepGoal = goal) } },
-                )
-                ChoiceSetting(
-                    title = stringResource(R.string.settings_sleep_goal),
-                    options = (10..20).map { it * 30 },
-                    selected = prefs.sleepGoal,
-                    label = { formatHours(it / 60.0) },
-                    onSelect = { goal -> prefs { it.copy(sleepGoal = goal) } },
-                )
+                SettingsGroup {
+                    ChoiceSetting(
+                        title = stringResource(R.string.settings_step_goal),
+                        options = (3..20).map { it * 1000 },
+                        selected = prefs.stepGoal,
+                        label = { pluralStringResource(R.plurals.steps, it, number(it.toDouble(), 0)) },
+                        onSelect = { goal -> prefs { it.copy(stepGoal = goal) } },
+                    )
+                    ChoiceSetting(
+                        title = stringResource(R.string.settings_sleep_goal),
+                        options = (10..20).map { it * 30 },
+                        selected = prefs.sleepGoal,
+                        label = { formatHours(it / 60.0) },
+                        onSelect = { goal -> prefs { it.copy(sleepGoal = goal) } },
+                    )
+                }
             },
             sourcesCategory(prefs),
             SettingsCategory(
@@ -107,35 +110,37 @@ class SettingsActivity : TesseraSettingsActivity() {
                         stringResource(if (units.temperature == TemperatureUnit.Celsius) R.string.celsius else R.string.fahrenheit),
                     ).joinToString(" · "),
             ) {
-                fun set(u: Units) = prefs { it.copy(units = u) }
-                ChoiceSetting(
-                    title = stringResource(R.string.metric_weight),
-                    options = WeightUnit.entries,
-                    selected = units.weight,
-                    label = { stringResource(if (it == WeightUnit.Kilograms) R.string.kilograms else R.string.pounds) },
-                    onSelect = { set(units.copy(weight = it)) },
-                )
-                ChoiceSetting(
-                    title = stringResource(R.string.metric_temperature),
-                    options = TemperatureUnit.entries,
-                    selected = units.temperature,
-                    label = { stringResource(if (it == TemperatureUnit.Celsius) R.string.celsius else R.string.fahrenheit) },
-                    onSelect = { set(units.copy(temperature = it)) },
-                )
-                ChoiceSetting(
-                    title = stringResource(R.string.metric_blood_glucose),
-                    options = GlucoseUnit.entries,
-                    selected = units.glucose,
-                    label = { stringResource(if (it == GlucoseUnit.MmolPerLitre) R.string.unit_mmol else R.string.unit_mg_dl) },
-                    onSelect = { set(units.copy(glucose = it)) },
-                )
-                ChoiceSetting(
-                    title = stringResource(R.string.metric_distance),
-                    options = DistanceUnit.entries,
-                    selected = units.distance,
-                    label = { stringResource(if (it == DistanceUnit.Kilometres) R.string.kilometres else R.string.miles) },
-                    onSelect = { set(units.copy(distance = it)) },
-                )
+                SettingsGroup {
+                    fun set(u: Units) = prefs { it.copy(units = u) }
+                    ChoiceSetting(
+                        title = stringResource(R.string.metric_weight),
+                        options = WeightUnit.entries,
+                        selected = units.weight,
+                        label = { stringResource(if (it == WeightUnit.Kilograms) R.string.kilograms else R.string.pounds) },
+                        onSelect = { set(units.copy(weight = it)) },
+                    )
+                    ChoiceSetting(
+                        title = stringResource(R.string.metric_temperature),
+                        options = TemperatureUnit.entries,
+                        selected = units.temperature,
+                        label = { stringResource(if (it == TemperatureUnit.Celsius) R.string.celsius else R.string.fahrenheit) },
+                        onSelect = { set(units.copy(temperature = it)) },
+                    )
+                    ChoiceSetting(
+                        title = stringResource(R.string.metric_blood_glucose),
+                        options = GlucoseUnit.entries,
+                        selected = units.glucose,
+                        label = { stringResource(if (it == GlucoseUnit.MmolPerLitre) R.string.unit_mmol else R.string.unit_mg_dl) },
+                        onSelect = { set(units.copy(glucose = it)) },
+                    )
+                    ChoiceSetting(
+                        title = stringResource(R.string.metric_distance),
+                        options = DistanceUnit.entries,
+                        selected = units.distance,
+                        label = { stringResource(if (it == DistanceUnit.Kilometres) R.string.kilometres else R.string.miles) },
+                        onSelect = { set(units.copy(distance = it)) },
+                    )
+                }
             },
             workoutsCategory(),
             SettingsCategory(
@@ -147,32 +152,34 @@ class SettingsActivity : TesseraSettingsActivity() {
                         if (prefs.weeklySummary) R.string.settings_weekly_summary_on else R.string.settings_weekly_summary_off,
                     ),
             ) {
-                SwitchSetting(
-                    title = stringResource(R.string.settings_weekly_summary),
-                    summary = stringResource(R.string.settings_weekly_summary_summary),
-                    checked = prefs.weeklySummary,
-                    onCheckedChange = { on ->
-                        Thread {
-                            healthStore.update { it.copy(prefs = it.prefs.copy(weeklySummary = on)) }
-                            WeeklySummary.schedule(this@SettingsActivity)
-                        }.start()
-                    },
-                )
-                val medications by medicationStore.data.collectAsStateWithLifecycle()
-                ChoiceSetting(
-                    title = stringResource(R.string.settings_critical_repeat),
-                    options = MedicationReminderPlan.REPEATS,
-                    selected = (medications ?: remember { medicationStore.current() }).repeatMinutes,
-                    label = { pluralStringResource(R.plurals.every_minutes, it, it) },
-                    onSelect = { minutes -> Thread { medicationStore.update { it.copy(repeatMinutes = minutes) } }.start() },
-                )
-                ChoiceSetting(
-                    title = stringResource(R.string.settings_low_stock),
-                    options = listOf(3, 7, 14, 30),
-                    selected = (medications ?: remember { medicationStore.current() }).lowDays,
-                    label = { pluralStringResource(R.plurals.low_stock_days, it, it) },
-                    onSelect = { days -> Thread { medicationStore.update { it.copy(lowDays = days) } }.start() },
-                )
+                SettingsGroup {
+                    SwitchSetting(
+                        title = stringResource(R.string.settings_weekly_summary),
+                        summary = stringResource(R.string.settings_weekly_summary_summary),
+                        checked = prefs.weeklySummary,
+                        onCheckedChange = { on ->
+                            Thread {
+                                healthStore.update { it.copy(prefs = it.prefs.copy(weeklySummary = on)) }
+                                WeeklySummary.schedule(this@SettingsActivity)
+                            }.start()
+                        },
+                    )
+                    val medications by medicationStore.data.collectAsStateWithLifecycle()
+                    ChoiceSetting(
+                        title = stringResource(R.string.settings_critical_repeat),
+                        options = MedicationReminderPlan.REPEATS,
+                        selected = (medications ?: remember { medicationStore.current() }).repeatMinutes,
+                        label = { pluralStringResource(R.plurals.every_minutes, it, it) },
+                        onSelect = { minutes -> Thread { medicationStore.update { it.copy(repeatMinutes = minutes) } }.start() },
+                    )
+                    ChoiceSetting(
+                        title = stringResource(R.string.settings_low_stock),
+                        options = listOf(3, 7, 14, 30),
+                        selected = (medications ?: remember { medicationStore.current() }).lowDays,
+                        label = { pluralStringResource(R.plurals.low_stock_days, it, it) },
+                        onSelect = { days -> Thread { medicationStore.update { it.copy(lowDays = days) } }.start() },
+                    )
+                }
             },
             measurementsCategory(loaded),
         )
@@ -231,31 +238,33 @@ class SettingsActivity : TesseraSettingsActivity() {
             icon = R.drawable.ic_fitness_center,
             summary = stringResource(if (settings.unit == WeightUnit.Kilograms) R.string.kilograms else R.string.pounds),
         ) {
-            ChoiceSetting(
-                title = stringResource(R.string.settings_lift_unit),
-                options = WeightUnit.entries,
-                selected = settings.unit,
-                label = { stringResource(if (it == WeightUnit.Kilograms) R.string.kilograms else R.string.pounds) },
-                onSelect = { unit -> set { it.copy(unit = unit) } },
-            )
-            ChoiceSetting(
-                title = stringResource(R.string.settings_default_rest),
-                options = REST_CHOICES,
-                selected = settings.defaultRest,
-                label = { restText(it) },
-                onSelect = { rest -> set { it.copy(defaultRest = rest) } },
-            )
-            SwitchSetting(
-                title = stringResource(R.string.settings_record_sound),
-                summary = stringResource(R.string.settings_record_sound_summary),
-                checked = settings.recordSound,
-                onCheckedChange = { on -> set { it.copy(recordSound = on) } },
-            )
-            InfoSetting(
-                title = stringResource(R.string.settings_hevy_import),
-                summary = result ?: stringResource(R.string.settings_hevy_import_summary),
-                onClick = { pick.launch(arrayOf("text/*", "application/octet-stream")) },
-            )
+            SettingsGroup {
+                ChoiceSetting(
+                    title = stringResource(R.string.settings_lift_unit),
+                    options = WeightUnit.entries,
+                    selected = settings.unit,
+                    label = { stringResource(if (it == WeightUnit.Kilograms) R.string.kilograms else R.string.pounds) },
+                    onSelect = { unit -> set { it.copy(unit = unit) } },
+                )
+                ChoiceSetting(
+                    title = stringResource(R.string.settings_default_rest),
+                    options = REST_CHOICES,
+                    selected = settings.defaultRest,
+                    label = { restText(it) },
+                    onSelect = { rest -> set { it.copy(defaultRest = rest) } },
+                )
+                SwitchSetting(
+                    title = stringResource(R.string.settings_record_sound),
+                    summary = stringResource(R.string.settings_record_sound_summary),
+                    checked = settings.recordSound,
+                    onCheckedChange = { on -> set { it.copy(recordSound = on) } },
+                )
+                InfoSetting(
+                    title = stringResource(R.string.settings_hevy_import),
+                    summary = result ?: stringResource(R.string.settings_hevy_import_summary),
+                    onClick = { pick.launch(arrayOf("text/*", "application/octet-stream")) },
+                )
+            }
         }
     }
 
@@ -279,34 +288,36 @@ class SettingsActivity : TesseraSettingsActivity() {
             icon = DesignR.drawable.ic_sync,
             summary = stringResource(if (counting) R.string.settings_counting_steps else R.string.settings_sources_summary),
         ) {
-            if (hasSensor) {
-                SwitchSetting(
-                    title = stringResource(R.string.count_steps_setting),
-                    summary = stringResource(R.string.count_steps_setting_summary),
-                    checked = counting,
-                    onCheckedChange = { on ->
-                        if (on && !PhoneSteps.permitted(this@SettingsActivity)) {
-                            ask.launch(Manifest.permission.ACTIVITY_RECOGNITION)
-                        } else {
-                            Thread {
-                                healthStore.update { it.copy(prefs = it.prefs.copy(countSteps = on)) }
-                                PhoneSteps.sync(this@SettingsActivity)
-                            }.start()
-                        }
-                    },
-                )
-            }
-            if (connect.availability() == Availability.Available) {
+            SettingsGroup {
+                if (hasSensor) {
+                    SwitchSetting(
+                        title = stringResource(R.string.count_steps_setting),
+                        summary = stringResource(R.string.count_steps_setting_summary),
+                        checked = counting,
+                        onCheckedChange = { on ->
+                            if (on && !PhoneSteps.permitted(this@SettingsActivity)) {
+                                ask.launch(Manifest.permission.ACTIVITY_RECOGNITION)
+                            } else {
+                                Thread {
+                                    healthStore.update { it.copy(prefs = it.prefs.copy(countSteps = on)) }
+                                    PhoneSteps.sync(this@SettingsActivity)
+                                }.start()
+                            }
+                        },
+                    )
+                }
+                if (connect.availability() == Availability.Available) {
+                    InfoSetting(
+                        title = stringResource(R.string.settings_health_connect),
+                        summary = stringResource(R.string.settings_health_connect_summary),
+                        onClick = { val _ = runCatching { startActivity(connect.settingsIntent()) } },
+                    )
+                }
                 InfoSetting(
-                    title = stringResource(R.string.settings_health_connect),
-                    summary = stringResource(R.string.settings_health_connect_summary),
-                    onClick = { val _ = runCatching { startActivity(connect.settingsIntent()) } },
+                    title = stringResource(R.string.settings_privacy),
+                    summary = stringResource(R.string.settings_privacy_summary),
                 )
             }
-            InfoSetting(
-                title = stringResource(R.string.settings_privacy),
-                summary = stringResource(R.string.settings_privacy_summary),
-            )
         }
     }
 
@@ -318,37 +329,39 @@ class SettingsActivity : TesseraSettingsActivity() {
             icon = DesignR.drawable.ic_tune,
             summary = pluralStringResource(R.plurals.measurement_count, data.customTypes.size, data.customTypes.size),
         ) {
-            var deleting by rememberSaveable { mutableStateOf<String?>(null) }
-            if (data.customTypes.isEmpty()) {
-                InfoSetting(title = stringResource(R.string.no_measurements), summary = stringResource(R.string.no_measurements_text))
-            }
-            data.customTypes.forEach { type ->
-                val entries = data.customEntries.count { it.typeId == type.id }
-                InfoSetting(
-                    title = type.name,
-                    summary =
-                        pluralStringResource(
-                            R.plurals.entry_count,
-                            entries,
-                            entries,
-                        ) + " · " + stringResource(R.string.tap_to_delete),
-                    onClick = { deleting = type.id },
-                    external = false,
-                )
-            }
-            data.customTypes.firstOrNull { it.id == deleting }?.let { type ->
-                AlertDialog(
-                    onDismissRequest = { deleting = null },
-                    title = { Text(stringResource(R.string.delete_measurement_title, type.name)) },
-                    text = { Text(stringResource(R.string.delete_measurement_text)) },
-                    confirmButton = {
-                        TextButton(onClick = {
-                            deleting = null
-                            Thread { healthStore.update { it.deleteCustomType(type.id) } }.start()
-                        }) { Text(stringResource(R.string.delete)) }
-                    },
-                    dismissButton = { TextButton(onClick = { deleting = null }) { Text(stringResource(R.string.cancel)) } },
-                )
+            SettingsGroup {
+                var deleting by rememberSaveable { mutableStateOf<String?>(null) }
+                if (data.customTypes.isEmpty()) {
+                    InfoSetting(title = stringResource(R.string.no_measurements), summary = stringResource(R.string.no_measurements_text))
+                }
+                data.customTypes.forEach { type ->
+                    val entries = data.customEntries.count { it.typeId == type.id }
+                    InfoSetting(
+                        title = type.name,
+                        summary =
+                            pluralStringResource(
+                                R.plurals.entry_count,
+                                entries,
+                                entries,
+                            ) + " · " + stringResource(R.string.tap_to_delete),
+                        onClick = { deleting = type.id },
+                        external = false,
+                    )
+                }
+                data.customTypes.firstOrNull { it.id == deleting }?.let { type ->
+                    AlertDialog(
+                        onDismissRequest = { deleting = null },
+                        title = { Text(stringResource(R.string.delete_measurement_title, type.name)) },
+                        text = { Text(stringResource(R.string.delete_measurement_text)) },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                deleting = null
+                                Thread { healthStore.update { it.deleteCustomType(type.id) } }.start()
+                            }) { Text(stringResource(R.string.delete)) }
+                        },
+                        dismissButton = { TextButton(onClick = { deleting = null }) { Text(stringResource(R.string.cancel)) } },
+                    )
+                }
             }
         }
 
@@ -369,11 +382,13 @@ class SettingsActivity : TesseraSettingsActivity() {
                     Toast.makeText(context, getString(if (ok) R.string.exported else R.string.export_failed), Toast.LENGTH_LONG).show()
                 }
             }
-        InfoSetting(
-            title = stringResource(R.string.export_data),
-            summary = stringResource(R.string.export_summary),
-            onClick = { exporter.launch(getString(R.string.export_file_name)) },
-            external = false,
-        )
+        SettingsGroup {
+            InfoSetting(
+                title = stringResource(R.string.export_data),
+                summary = stringResource(R.string.export_summary),
+                onClick = { exporter.launch(getString(R.string.export_file_name)) },
+                external = false,
+            )
+        }
     }
 }

@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -44,7 +43,9 @@ import io.github.michaelmassoni.tessera.core.settings.ChoiceSetting
 import io.github.michaelmassoni.tessera.core.settings.InfoSetting
 import io.github.michaelmassoni.tessera.core.settings.LauncherIcon
 import io.github.michaelmassoni.tessera.core.settings.RadioSetting
+import io.github.michaelmassoni.tessera.core.settings.RadioSettings
 import io.github.michaelmassoni.tessera.core.settings.SettingsCategory
+import io.github.michaelmassoni.tessera.core.settings.SettingsGroup
 import io.github.michaelmassoni.tessera.core.settings.SettingsHeader
 import io.github.michaelmassoni.tessera.core.settings.TesseraSettingsActivity
 import io.github.michaelmassoni.tessera.core.settings.rememberLocalNetworkAccess
@@ -116,47 +117,51 @@ class SettingsActivity : TesseraSettingsActivity() {
                 icon = DesignR.drawable.ic_article,
                 summary = "${pluralStringResource(R.plurals.days, keep, keep)} · ${scaleLabel(scale)}",
             ) {
-                ChoiceSetting(
-                    title = stringResource(R.string.keep_read),
-                    options = FeedsPrefs.KEEP_CHOICES,
-                    selected = keep,
-                    label = { pluralStringResource(R.plurals.days, it, it) },
-                    onSelect = {
-                        keep = it
-                        FeedsPrefs.setKeepReadDays(context, it)
-                    },
-                )
-                ChoiceSetting(
-                    title = stringResource(R.string.text_size),
-                    options = FeedsPrefs.TEXT_SCALES,
-                    selected = scale,
-                    label = { scaleLabel(it) },
-                    onSelect = {
-                        scale = it
-                        FeedsPrefs.setTextScale(context, it)
-                    },
-                )
+                SettingsGroup {
+                    ChoiceSetting(
+                        title = stringResource(R.string.keep_read),
+                        options = FeedsPrefs.KEEP_CHOICES,
+                        selected = keep,
+                        label = { pluralStringResource(R.plurals.days, it, it) },
+                        onSelect = {
+                            keep = it
+                            FeedsPrefs.setKeepReadDays(context, it)
+                        },
+                    )
+                    ChoiceSetting(
+                        title = stringResource(R.string.text_size),
+                        options = FeedsPrefs.TEXT_SCALES,
+                        selected = scale,
+                        label = { scaleLabel(it) },
+                        onSelect = {
+                            scale = it
+                            FeedsPrefs.setTextScale(context, it)
+                        },
+                    )
+                }
                 SettingsHeader(stringResource(R.string.settings_swipe))
-                ChoiceSetting(
-                    title = stringResource(R.string.swipe_right),
-                    options = SwipeAction.entries,
-                    selected = swipeRight,
-                    label = { swipeLabel(it) },
-                    onSelect = {
-                        swipeRight = it
-                        FeedsPrefs.setSwipeRight(context, it)
-                    },
-                )
-                ChoiceSetting(
-                    title = stringResource(R.string.swipe_left),
-                    options = SwipeAction.entries,
-                    selected = swipeLeft,
-                    label = { swipeLabel(it) },
-                    onSelect = {
-                        swipeLeft = it
-                        FeedsPrefs.setSwipeLeft(context, it)
-                    },
-                )
+                SettingsGroup {
+                    ChoiceSetting(
+                        title = stringResource(R.string.swipe_right),
+                        options = SwipeAction.entries,
+                        selected = swipeRight,
+                        label = { swipeLabel(it) },
+                        onSelect = {
+                            swipeRight = it
+                            FeedsPrefs.setSwipeRight(context, it)
+                        },
+                    )
+                    ChoiceSetting(
+                        title = stringResource(R.string.swipe_left),
+                        options = SwipeAction.entries,
+                        selected = swipeLeft,
+                        label = { swipeLabel(it) },
+                        onSelect = {
+                            swipeLeft = it
+                            FeedsPrefs.setSwipeLeft(context, it)
+                        },
+                    )
+                }
             },
         )
     }
@@ -185,24 +190,34 @@ class SettingsActivity : TesseraSettingsActivity() {
         val syncing = work.any { it.state == WorkInfo.State.RUNNING }
 
         SettingsHeader(stringResource(R.string.settings_source))
-        Column(Modifier.selectableGroup()) {
-            RadioSetting(
-                title = stringResource(R.string.source_phone),
-                summary = stringResource(R.string.source_phone_text),
-                selected = !onYarr && !signingIn,
-                onSelect = {
-                    when {
-                        signingIn && !onYarr -> signingIn = false
-                        onYarr -> confirmPhone = true
-                    }
-                },
-            )
-            RadioSetting(
-                title = stringResource(R.string.source_yarr),
-                summary = stringResource(R.string.source_yarr_text),
-                selected = onYarr || signingIn,
-                onSelect = { if (!onYarr) signingIn = true },
-            )
+        SettingsGroup {
+            RadioSettings {
+                RadioSetting(
+                    title = stringResource(R.string.source_phone),
+                    summary = stringResource(R.string.source_phone_text),
+                    selected = !onYarr && !signingIn,
+                    onSelect = {
+                        when {
+                            signingIn && !onYarr -> signingIn = false
+                            onYarr -> confirmPhone = true
+                        }
+                    },
+                )
+                RadioSetting(
+                    title = stringResource(R.string.source_yarr),
+                    summary = stringResource(R.string.source_yarr_text),
+                    selected = onYarr || signingIn,
+                    onSelect = { if (!onYarr) signingIn = true },
+                )
+            }
+            if (!signingIn && source is Source.Yarr) {
+                InfoSetting(
+                    title = stringResource(R.string.settings_server),
+                    summary = source.username?.let { stringResource(R.string.source_yarr_user, it, source.address) } ?: source.address,
+                    onClick = { signingIn = true },
+                    external = false,
+                )
+            }
         }
         if (signingIn) {
             val initial = (source as? Source.Yarr)?.let { YarrFields(it.address, it.username.orEmpty()) } ?: YarrFields()
@@ -217,7 +232,7 @@ class SettingsActivity : TesseraSettingsActivity() {
                     }
                 }
             }
-            Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     stringResource(R.string.connect_yarr_text),
                     style = MaterialTheme.typography.bodyMedium,
@@ -238,29 +253,24 @@ class SettingsActivity : TesseraSettingsActivity() {
                     }
                 }
             }
-        } else if (source is Source.Yarr) {
-            InfoSetting(
-                title = stringResource(R.string.settings_server),
-                summary = source.username?.let { stringResource(R.string.source_yarr_user, it, source.address) } ?: source.address,
-                onClick = { signingIn = true },
-                external = false,
-            )
         }
 
         SettingsHeader(stringResource(R.string.settings_sync))
-        SyncSettings(
-            prefs = prefs,
-            onChange = {
-                onPrefsChange(it)
-                SyncPrefs.save(context, it)
-                SyncWorker.schedule.apply(context)
-            },
-            lastSync = remember(work) { store.lastSync },
-            lastProblem = remember(work) { store.lastProblem },
-            syncing = syncing,
-            onSyncNow = { SyncWorker.schedule.soon(context, delaySeconds = 0) },
-            server = remember(work) { store.yarr?.address },
-        )
+        SettingsGroup {
+            SyncSettings(
+                prefs = prefs,
+                onChange = {
+                    onPrefsChange(it)
+                    SyncPrefs.save(context, it)
+                    SyncWorker.schedule.apply(context)
+                },
+                lastSync = remember(work) { store.lastSync },
+                lastProblem = remember(work) { store.lastProblem },
+                syncing = syncing,
+                onSyncNow = { SyncWorker.schedule.soon(context, delaySeconds = 0) },
+                server = remember(work) { store.yarr?.address },
+            )
+        }
 
         if (confirmPhone) {
             AlertDialog(
@@ -314,18 +324,20 @@ class SettingsActivity : TesseraSettingsActivity() {
                 }
             }
 
-        InfoSetting(
-            stringResource(R.string.import_opml),
-            stringResource(R.string.import_opml_summary),
-            onClick = { importer.launch(arrayOf("*/*")) },
-            external = false,
-        )
-        InfoSetting(
-            stringResource(R.string.export_opml),
-            stringResource(R.string.export_opml_summary),
-            onClick = { exporter.launch("feeds.opml") },
-            external = false,
-        )
+        SettingsGroup {
+            InfoSetting(
+                stringResource(R.string.import_opml),
+                stringResource(R.string.import_opml_summary),
+                onClick = { importer.launch(arrayOf("*/*")) },
+                external = false,
+            )
+            InfoSetting(
+                stringResource(R.string.export_opml),
+                stringResource(R.string.export_opml_summary),
+                onClick = { exporter.launch("feeds.opml") },
+                external = false,
+            )
+        }
     }
 
     @Composable

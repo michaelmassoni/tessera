@@ -1,1 +1,1 @@
-Widget settings show a live preview on your wallpaper as you change them.
+Widget settings show a live preview on your wallpaper as you change them. Settings have a new look: grouped, with clearer choices.

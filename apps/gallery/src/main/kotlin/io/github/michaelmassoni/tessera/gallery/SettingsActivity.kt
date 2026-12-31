@@ -14,6 +14,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import io.github.michaelmassoni.tessera.core.settings.InfoSetting
 import io.github.michaelmassoni.tessera.core.settings.LauncherIcon
 import io.github.michaelmassoni.tessera.core.settings.SettingsCategory
+import io.github.michaelmassoni.tessera.core.settings.SettingsGroup
 import io.github.michaelmassoni.tessera.core.settings.TesseraSettingsActivity
 import io.github.michaelmassoni.tessera.gallery.camera.CameraRedirect
 import io.github.michaelmassoni.tessera.gallery.camera.CameraThumbnailService
@@ -48,31 +49,33 @@ class SettingsActivity : TesseraSettingsActivity() {
                 icon = DesignR.drawable.ic_photo_camera,
                 summary = stringResource(if (on) R.string.settings_camera_on else R.string.settings_camera_off),
             ) {
-                InfoSetting(
-                    title = stringResource(R.string.camera_redirect),
-                    summary = stringResource(if (on) R.string.camera_redirect_on else R.string.camera_redirect_off),
-                    onClick = ::openAccessibility,
-                )
-                InfoSetting(
-                    title = stringResource(R.string.camera_photos),
-                    summary =
-                        stringResource(
-                            when (photos) {
-                                PhotosState.On -> R.string.camera_photos_on
-                                PhotosState.Paused -> R.string.camera_photos_paused
-                                PhotosState.Disabled -> R.string.camera_photos_disabled
-                                PhotosState.Missing -> R.string.camera_photos_missing
-                            },
-                        ),
-                    onClick = {
-                        val _ =
-                            runCatching {
-                                startActivity(
-                                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:${CameraRedirect.PHOTOS}".toUri()),
-                                )
-                            }
-                    },
-                )
+                SettingsGroup {
+                    InfoSetting(
+                        title = stringResource(R.string.camera_redirect),
+                        summary = stringResource(if (on) R.string.camera_redirect_on else R.string.camera_redirect_off),
+                        onClick = ::openAccessibility,
+                    )
+                    InfoSetting(
+                        title = stringResource(R.string.camera_photos),
+                        summary =
+                            stringResource(
+                                when (photos) {
+                                    PhotosState.On -> R.string.camera_photos_on
+                                    PhotosState.Paused -> R.string.camera_photos_paused
+                                    PhotosState.Disabled -> R.string.camera_photos_disabled
+                                    PhotosState.Missing -> R.string.camera_photos_missing
+                                },
+                            ),
+                        onClick = {
+                            val _ =
+                                runCatching {
+                                    startActivity(
+                                        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:${CameraRedirect.PHOTOS}".toUri()),
+                                    )
+                                }
+                        },
+                    )
+                }
             },
         )
     }

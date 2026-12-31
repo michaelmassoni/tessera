@@ -10,6 +10,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import io.github.michaelmassoni.tessera.core.settings.InfoSetting
 import io.github.michaelmassoni.tessera.core.settings.LauncherIcon
 import io.github.michaelmassoni.tessera.core.settings.SettingsCategory
+import io.github.michaelmassoni.tessera.core.settings.SettingsGroup
 import io.github.michaelmassoni.tessera.core.settings.SwitchSetting
 import io.github.michaelmassoni.tessera.core.settings.TesseraSettingsActivity
 import io.github.michaelmassoni.tessera.sports.data.sportsSettings
@@ -37,42 +38,47 @@ class SettingsActivity : TesseraSettingsActivity() {
                 icon = DesignR.drawable.ic_scoreboard,
                 summary = summary,
             ) {
-                SwitchSetting(
-                    title = stringResource(R.string.settings_live),
-                    summary = stringResource(R.string.settings_live_summary),
-                    checked = live,
-                    onCheckedChange = {
-                        live = it
-                        settings.liveUpdates = it
-                        if (it) LiveGames.kick(applicationContext) else LiveGames.stop(applicationContext)
-                        if (it) LiveBattery.askOnce(this@SettingsActivity)
-                    },
-                )
-                if (live) {
-                    // Android lets the live score's service start from the background only when
-                    // battery use is Unrestricted; read again on return from the system dialog.
-                    var unrestricted by remember { mutableStateOf(LiveBattery.unrestricted(this@SettingsActivity)) }
-                    LifecycleResumeEffect(Unit) {
-                        unrestricted = LiveBattery.unrestricted(this@SettingsActivity)
-                        onPauseOrDispose { }
+                SettingsGroup {
+                    SwitchSetting(
+                        title = stringResource(R.string.settings_live),
+                        summary = stringResource(R.string.settings_live_summary),
+                        checked = live,
+                        onCheckedChange = {
+                            live = it
+                            settings.liveUpdates = it
+                            if (it) LiveGames.kick(applicationContext) else LiveGames.stop(applicationContext)
+                            if (it) LiveBattery.askOnce(this@SettingsActivity)
+                        },
+                    )
+                    if (live) {
+                        // Android lets the live score's service start from the background only when
+                        // battery use is Unrestricted; read again on return from the system dialog.
+                        var unrestricted by remember { mutableStateOf(LiveBattery.unrestricted(this@SettingsActivity)) }
+                        LifecycleResumeEffect(Unit) {
+                            unrestricted = LiveBattery.unrestricted(this@SettingsActivity)
+                            onPauseOrDispose { }
+                        }
+                        InfoSetting(
+                            title = stringResource(R.string.settings_background),
+                            summary =
+                                stringResource(
+                                    if (unrestricted) R.string.settings_background_on else R.string.settings_background_off,
+                                ),
+                            onClick = if (unrestricted) null else ({ LiveBattery.ask(this@SettingsActivity) }),
+                        )
                     }
-                    InfoSetting(
-                        title = stringResource(R.string.settings_background),
-                        summary = stringResource(if (unrestricted) R.string.settings_background_on else R.string.settings_background_off),
-                        onClick = if (unrestricted) null else ({ LiveBattery.ask(this@SettingsActivity) }),
+                    SwitchSetting(
+                        title = stringResource(R.string.settings_hide_scores),
+                        summary = stringResource(R.string.settings_hide_scores_summary),
+                        checked = hide,
+                        onCheckedChange = {
+                            hide = it
+                            settings.hideScores = it
+                            // Redraw a live score that's showing, with or without its score.
+                            if (settings.liveUpdates) LiveGames.kick(applicationContext)
+                        },
                     )
                 }
-                SwitchSetting(
-                    title = stringResource(R.string.settings_hide_scores),
-                    summary = stringResource(R.string.settings_hide_scores_summary),
-                    checked = hide,
-                    onCheckedChange = {
-                        hide = it
-                        settings.hideScores = it
-                        // Redraw a live score that's showing, with or without its score.
-                        if (settings.liveUpdates) LiveGames.kick(applicationContext)
-                    },
-                )
             },
         )
     }

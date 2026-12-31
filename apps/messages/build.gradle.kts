@@ -7,8 +7,8 @@ android {
 
     defaultConfig {
         applicationId = "io.github.michaelmassoni.tessera.messages"
-        versionCode = 38
-        versionName = "1.7.2"
+        versionCode = 39
+        versionName = "1.7.3"
     }
 }
 

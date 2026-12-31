@@ -1,11 +1,7 @@
 package io.github.michaelmassoni.tessera.core.dav
 
 import android.text.format.DateUtils
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -14,9 +10,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import io.github.michaelmassoni.tessera.core.settings.ChoiceSetting
 import io.github.michaelmassoni.tessera.core.settings.InfoSetting
 import io.github.michaelmassoni.tessera.core.settings.LocalNetwork
-import io.github.michaelmassoni.tessera.core.settings.RadioSetting
 import io.github.michaelmassoni.tessera.core.settings.SwitchSetting
 import io.github.michaelmassoni.tessera.core.settings.rememberIsLocal
 import io.github.michaelmassoni.tessera.core.settings.rememberLocalNetworkAccess
@@ -52,17 +48,17 @@ fun ColumnScope.SyncSettings(
     /** The account's server: on the local network, Sync now first asks for Nearby devices. */
     server: String? = null,
 ) {
-    var choosing by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val network = rememberLocalNetworkAccess()
     var refused by rememberSaveable { mutableStateOf(false) }
     val blocked = rememberIsLocal(server) && !network.granted
-    InfoSetting(
+    ChoiceSetting(
         title = stringResource(R.string.sync_every),
-        summary = prefs.interval.label(),
-        onClick = { choosing = true },
-        external = false,
+        options = SyncInterval.entries,
+        selected = prefs.interval,
+        label = { it.label() },
+        onSelect = { onChange(prefs.copy(interval = it)) },
     )
     SwitchSetting(
         title = stringResource(R.string.sync_on_change),
@@ -133,26 +129,4 @@ fun ColumnScope.SyncSettings(
         },
         external = false,
     )
-    if (choosing) {
-        AlertDialog(
-            onDismissRequest = { choosing = false },
-            title = { Text(stringResource(R.string.sync_every)) },
-            text = {
-                Column {
-                    SyncInterval.entries.forEach { i ->
-                        RadioSetting(
-                            title = i.label(),
-                            selected = prefs.interval == i,
-                            onSelect = {
-                                choosing = false
-                                onChange(prefs.copy(interval = i))
-                            },
-                        )
-                    }
-                }
-            },
-            confirmButton = {},
-            dismissButton = { TextButton(onClick = { choosing = false }) { Text(stringResource(R.string.cancel)) } },
-        )
-    }
 }

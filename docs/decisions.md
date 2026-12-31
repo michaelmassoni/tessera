@@ -4,6 +4,18 @@ Newest first. Each entry records the date, the decision, the reason and its stat
 entries wait for the maintainer's sign-off. Agreed changes to the founding decisions are recorded
 here.
 
+## 2026-12-31: Settings are grouped tiles in every app (Accepted)
+
+The maintainer liked the new widget settings page and asked for the same, current Material 3 Expressive look in every
+app's own settings. They were flat rows on the page.
+
+- **Rows that belong together go in a `SettingsGroup`**, on every settings page: tiles with a small gap, as Android 16's
+  Settings shows them. The group rounds its own outer corners, so a row that comes and goes needs no index.
+- **What isn't a row** (a slider, a progress bar) goes in a `SettingsTile`; explanations go under the group as a
+  `SettingsNote`. The page brings the side margins.
+- **The theme choice is `ConnectedChoice`**, not outlined segmented buttons. Those are still used outside settings.
+- **Sync's "how often" uses `ChoiceSetting`**, like every other choice, instead of a dialog of its own.
+
 ## 2026-12-31: Widget settings share one page with a live preview (Accepted)
 
 The maintainer asked to see a widget while changing its settings, instead of saving, looking and going back, and

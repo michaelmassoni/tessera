@@ -127,7 +127,9 @@ docs/decisions.md dated decision log
     settings as `categories()` (each a short page, before the shared Appearance, Backup and
     About), with import/export in its own formats in `importExport`. Name categories the same
     way across apps (Sync, Downloads, Notifications, Units…) and use `ChoiceSetting` for a
-    choice of more than three options. Declare it with an `APPLICATION_PREFERENCES` intent
+    choice of more than three options. Put the rows of a page in a `SettingsGroup`, anything else in a
+    `SettingsTile` and explanations in a `SettingsNote` (docs/decisions.md, 2026-12-31). Declare it with
+    an `APPLICATION_PREFERENCES` intent
     filter and link to it from the app's main screen.
   - **Widget settings:** a widget with settings of its own uses `WidgetSettingsScreen` from
     `core:settings` (live preview, groups, Save; docs/decisions.md, 2026-12-31).

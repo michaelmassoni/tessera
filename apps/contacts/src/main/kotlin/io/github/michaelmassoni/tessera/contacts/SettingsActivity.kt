@@ -4,9 +4,7 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -18,7 +16,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
@@ -44,7 +41,9 @@ import io.github.michaelmassoni.tessera.core.settings.ChoiceSetting
 import io.github.michaelmassoni.tessera.core.settings.InfoSetting
 import io.github.michaelmassoni.tessera.core.settings.LauncherIcon
 import io.github.michaelmassoni.tessera.core.settings.RadioSetting
+import io.github.michaelmassoni.tessera.core.settings.RadioSettings
 import io.github.michaelmassoni.tessera.core.settings.SettingsCategory
+import io.github.michaelmassoni.tessera.core.settings.SettingsGroup
 import io.github.michaelmassoni.tessera.core.settings.SettingsHeader
 import io.github.michaelmassoni.tessera.core.settings.TesseraSettingsActivity
 import kotlinx.coroutines.Dispatchers
@@ -93,16 +92,18 @@ class SettingsActivity : TesseraSettingsActivity() {
                     summary = stringResource(R.string.settings_new_contacts_summary, accountName(selected, resources)),
                 ) {
                     SettingsHeader(stringResource(R.string.settings_default_account))
-                    Column(Modifier.selectableGroup()) {
-                        accounts.forEach { account ->
-                            RadioSetting(
-                                title = accountName(account, resources),
-                                selected = account == selected,
-                                onSelect = {
-                                    selected = account
-                                    defaultAccount = account
-                                },
-                            )
+                    SettingsGroup {
+                        RadioSettings {
+                            accounts.forEach { account ->
+                                RadioSetting(
+                                    title = accountName(account, resources),
+                                    selected = account == selected,
+                                    onSelect = {
+                                        selected = account
+                                        defaultAccount = account
+                                    },
+                                )
+                            }
                         }
                     }
                 }
@@ -152,69 +153,74 @@ class SettingsActivity : TesseraSettingsActivity() {
             .collectAsStateWithLifecycle(emptyList())
         val syncing = work.any { it.state == WorkInfo.State.RUNNING }
 
-        if (!access) {
-            InfoSetting(
-                stringResource(R.string.sync_with_server),
-                stringResource(R.string.settings_sync_needs_access),
-                onClick = { startActivity(Intent(context, MainActivity::class.java)) },
-                external = false,
-            )
-        } else if (dav == null) {
-            InfoSetting(stringResource(R.string.sync_with_server), stringResource(R.string.settings_sync_off), onClick = {
-                signingIn = true
-            }, external = false)
-        } else {
-            InfoSetting(
-                stringResource(R.string.settings_server),
-                stringResource(R.string.settings_server_summary, dav.username, dav.address),
-            )
-            InfoSetting(
-                stringResource(R.string.settings_address_books),
-                stringResource(R.string.settings_address_books_summary),
-                onClick = {
-                    scope.launch { picking = runCatching { ContactsAccounts.remoteAddressBooks(context) }.getOrDefault(emptyList()) }
-                },
-                external = false,
-            )
-            SyncSettings(
-                prefs = prefs,
-                onChange = {
-                    onPrefs(it)
-                    SyncPrefs.save(context, it)
-                    ContactsSyncWorker.schedule.apply(context)
-                    ContactsAccounts.applyAutoSync(context)
-                },
-                lastSync = remember(work) { store.lastSync },
-                lastProblem = remember(work) { store.lastProblem },
-                syncing = syncing,
-                onSyncNow = { ContactsSyncWorker.schedule.soon(context, delaySeconds = 0) },
-                server = remember(work) { store.account?.address },
-            )
-            InfoSetting(
-                stringResource(R.string.sign_out),
-                stringResource(R.string.sign_out_summary),
-                onClick = { signingOut = true },
-                external = false,
-            )
+        SettingsGroup {
+            if (!access) {
+                InfoSetting(
+                    stringResource(R.string.sync_with_server),
+                    stringResource(R.string.settings_sync_needs_access),
+                    onClick = { startActivity(Intent(context, MainActivity::class.java)) },
+                    external = false,
+                )
+            } else if (dav == null) {
+                InfoSetting(stringResource(R.string.sync_with_server), stringResource(R.string.settings_sync_off), onClick = {
+                    signingIn = true
+                }, external = false)
+            } else {
+                InfoSetting(
+                    stringResource(R.string.settings_server),
+                    stringResource(R.string.settings_server_summary, dav.username, dav.address),
+                )
+                InfoSetting(
+                    stringResource(R.string.settings_address_books),
+                    stringResource(R.string.settings_address_books_summary),
+                    onClick = {
+                        scope.launch { picking = runCatching { ContactsAccounts.remoteAddressBooks(context) }.getOrDefault(emptyList()) }
+                    },
+                    external = false,
+                )
+                SyncSettings(
+                    prefs = prefs,
+                    onChange = {
+                        onPrefs(it)
+                        SyncPrefs.save(context, it)
+                        ContactsSyncWorker.schedule.apply(context)
+                        ContactsAccounts.applyAutoSync(context)
+                    },
+                    lastSync = remember(work) { store.lastSync },
+                    lastProblem = remember(work) { store.lastProblem },
+                    syncing = syncing,
+                    onSyncNow = { ContactsSyncWorker.schedule.soon(context, delaySeconds = 0) },
+                    server = remember(work) { store.account?.address },
+                )
+                InfoSetting(
+                    stringResource(R.string.sign_out),
+                    stringResource(R.string.sign_out_summary),
+                    onClick = { signingOut = true },
+                    external = false,
+                )
+            }
         }
         if (access) {
             SettingsHeader(stringResource(R.string.settings_groups))
-            ChoiceSetting(
-                title = stringResource(R.string.settings_group_method),
-                options = GroupMethod.entries,
-                selected = method,
-                label = {
-                    stringResource(if (it == GroupMethod.SeparateVCards) R.string.group_method_vcards else R.string.group_method_categories)
-                },
-                onSelect = { m ->
-                    if (dav == null) {
-                        method = m
-                        ContactsAccounts.setGroupMethod(context, m)
-                    } else {
-                        confirmMethod = m
-                    }
-                },
-            )
+            SettingsGroup {
+                ChoiceSetting(
+                    title = stringResource(R.string.settings_group_method),
+                    options = GroupMethod.entries,
+                    selected = method,
+                    label = {
+                        val vcards = it == GroupMethod.SeparateVCards
+                        stringResource(if (vcards) R.string.group_method_vcards else R.string.group_method_categories)
+                    },
+                    onSelect = { m ->
+                        if (dav == null) {
+                            method = m
+                            ContactsAccounts.setGroupMethod(context, m)
+                        } else {
+                            confirmMethod = m
+                        }
+                    },
+                )
+            }
         }
 
         if (signingIn) {
