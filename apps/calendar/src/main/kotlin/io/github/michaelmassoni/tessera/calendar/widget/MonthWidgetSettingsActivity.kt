@@ -42,6 +42,7 @@ import io.github.michaelmassoni.tessera.calendar.R
 import io.github.michaelmassoni.tessera.calendar.data.CalendarRepository
 import io.github.michaelmassoni.tessera.calendar.engine.CalendarInfo
 import io.github.michaelmassoni.tessera.calendar.ui.calendarName
+import io.github.michaelmassoni.tessera.core.settings.SettingsTile
 import io.github.michaelmassoni.tessera.core.settings.WidgetAppearanceSection
 import io.github.michaelmassoni.tessera.core.settings.WidgetPreview
 import io.github.michaelmassoni.tessera.core.settings.WidgetSettingsScreen
@@ -144,24 +145,26 @@ private fun Screen(
             WidgetSettingsSection(stringResource(R.string.widget_calendars)) {
                 calendars.forEach { calendar ->
                     val shown = calendar.id !in settings.hidden
-                    Row(
-                        Modifier
-                            .fillMaxWidth()
-                            .toggleable(value = shown, role = Role.Checkbox, onValueChange = {
-                                settings =
-                                    settings.copy(hidden = if (it) settings.hidden - calendar.id else settings.hidden + calendar.id)
-                            })
-                            .heightIn(min = 56.dp)
-                            .padding(horizontal = 16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(Modifier.size(16.dp).clip(CircleShape).background(Color(calendar.color).copy(alpha = 1f)))
-                        Text(
-                            calendarName(calendar, resources),
-                            style = MaterialTheme.typography.bodyLarge,
-                            modifier = Modifier.weight(1f).padding(start = 16.dp),
-                        )
-                        Checkbox(checked = shown, onCheckedChange = null)
+                    SettingsTile {
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .toggleable(value = shown, role = Role.Checkbox, onValueChange = {
+                                    settings =
+                                        settings.copy(hidden = if (it) settings.hidden - calendar.id else settings.hidden + calendar.id)
+                                })
+                                .heightIn(min = 56.dp)
+                                .padding(horizontal = 16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(Modifier.size(16.dp).clip(CircleShape).background(Color(calendar.color).copy(alpha = 1f)))
+                            Text(
+                                calendarName(calendar, resources),
+                                style = MaterialTheme.typography.bodyLarge,
+                                modifier = Modifier.weight(1f).padding(start = 16.dp),
+                            )
+                            Checkbox(checked = shown, onCheckedChange = null)
+                        }
                     }
                 }
             }

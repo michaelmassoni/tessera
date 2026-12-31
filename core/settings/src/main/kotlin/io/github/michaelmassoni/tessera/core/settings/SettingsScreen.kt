@@ -18,7 +18,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -26,11 +26,11 @@ import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -39,9 +39,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,6 +55,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -295,7 +294,8 @@ fun SettingsHeader(
     )
 }
 
-/** A row with a title, optional summary and a switch; the whole row toggles. Its background is clear, for pages and cards alike. */
+/** A row with a title, optional summary and a switch; the whole row toggles. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SwitchSetting(
     title: String,
@@ -304,18 +304,30 @@ fun SwitchSetting(
     modifier: Modifier = Modifier,
     summary: String? = null,
 ) {
+    if (LocalInSettingsGroup.current) {
+        SegmentedListItem(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            shapes = tileShapes(),
+            colors = tileColors(),
+            supportingContent = summary?.let { { Text(it) } },
+            trailingContent = { Switch(checked = checked, onCheckedChange = null) },
+            modifier = modifier.semantics { role = Role.Switch },
+        ) { Text(title) }
+        return
+    }
     ListItem(
         supportingContent = summary?.let { { Text(it) } },
         trailingContent = { Switch(checked = checked, onCheckedChange = null) },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         modifier = modifier.toggleable(value = checked, onValueChange = onCheckedChange, role = Role.Switch),
     ) { Text(title) }
 }
 
 /**
- * One option in a list of choices; use inside a `Column(Modifier.selectableGroup())`. Its
+ * One option in a list of choices; use inside [RadioSettings]. Outside a [SettingsGroup] its
  * background is clear, so it sits on a page and in a dialog alike.
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun RadioSetting(
     title: String,
@@ -324,6 +336,18 @@ fun RadioSetting(
     modifier: Modifier = Modifier,
     summary: String? = null,
 ) {
+    if (LocalInSettingsGroup.current) {
+        SegmentedListItem(
+            selected = selected,
+            onClick = onSelect,
+            shapes = tileShapes(),
+            colors = tileColors(),
+            leadingContent = { RadioButton(selected = selected, onClick = null) },
+            supportingContent = summary?.let { { Text(it) } },
+            modifier = modifier.semantics { role = Role.RadioButton },
+        ) { Text(title) }
+        return
+    }
     ListItem(
         leadingContent = { RadioButton(selected = selected, onClick = null) },
         supportingContent = summary?.let { { Text(it) } },

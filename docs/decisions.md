@@ -10,11 +10,14 @@ The maintainer asked to see a widget while changing its settings, instead of sav
 preferred Calendar's page (cards, a Save button) to the plain lists with a Done text button.
 
 - **One page for every widget with settings** (Calendar's month, Tasks, Weather, Health): `WidgetSettingsScreen` in
-  `core:settings`, with `WidgetSettingsSection` cards and `WidgetAppearanceSection` (background, opacity, theme). Use it
+  `core:settings`, with `WidgetSettingsSection` groups and `WidgetAppearanceSection` (background, opacity, theme). Use it
   for any new one.
 - **The preview is the real widget**, drawn with the unsaved settings at the size it has on the home screen, and stays
   in view while the settings scroll (beside them when wide). It's drawn under a throwaway Glance id, so the placed
   widget changes only on Save.
+- **Material 3 Expressive's current look:** `SettingsGroup` draws each row as a tile with a small gap between them, as
+  Android 16's Settings does, and `ConnectedChoice` replaces the older outlined segmented buttons. Rows are tiles only
+  inside a `SettingsGroup`.
 - **It sits on the phone's wallpaper**, through a clear part of the window, which needs no permission. Opacity and
   Transparent can't be judged on a plain colour.
 - **It's only a picture:** taps on it do nothing (they would tick real tasks), and TalkBack reads it as one item.

@@ -12,9 +12,9 @@ import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.RemoteViews
 import androidx.activity.ComponentActivity
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -34,12 +34,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -64,6 +60,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.coerceAtMost
@@ -272,11 +269,12 @@ private fun placedSize(
     return DpSize((info.targetCellWidth * 85).coerceAtLeast(85).dp, (info.targetCellHeight * 100).coerceAtLeast(85).dp)
 }
 
-/** A titled card of settings. Rows ([SwitchSetting], [RadioSetting]) go straight in it; other content brings its own padding. */
+/** A titled [SettingsGroup], with an optional [note] under it. */
 @Composable
 fun WidgetSettingsSection(
     title: String,
     modifier: Modifier = Modifier,
+    note: String? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(modifier.fillMaxWidth()) {
@@ -286,8 +284,14 @@ fun WidgetSettingsSection(
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.padding(start = 4.dp, top = 8.dp, bottom = 8.dp).semantics { heading() },
         )
-        Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainer) {
-            Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), content = content)
+        SettingsGroup(content = content)
+        if (note != null) {
+            Text(
+                note,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            )
         }
     }
 }
@@ -304,30 +308,20 @@ fun WidgetAppearanceSection(
     modifier: Modifier = Modifier,
 ) {
     WidgetSettingsSection(stringResource(R.string.widget_appearance), modifier) {
-        Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
-            Label(stringResource(R.string.widget_background))
-            Choice(
-                options = WidgetBackground.entries,
-                selected = background,
-                label = {
+        Tile(stringResource(R.string.widget_background)) {
+            ConnectedChoice(WidgetBackground.entries, background, onBackgroundChange) {
+                ChoiceLabel(
                     when (it) {
                         WidgetBackground.Solid -> R.string.widget_background_solid
                         WidgetBackground.Tinted -> R.string.widget_background_tinted
                         WidgetBackground.Transparent -> R.string.widget_background_transparent
-                    }
-                },
-                onSelect = onBackgroundChange,
-            )
-            if (background != WidgetBackground.Transparent) {
-                val label = stringResource(R.string.widget_opacity)
-                Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Label(label, Modifier.weight(1f))
-                    Text(
-                        stringResource(R.string.widget_opacity_value, opacity),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                    },
+                )
+            }
+        }
+        if (background != WidgetBackground.Transparent) {
+            val label = stringResource(R.string.widget_opacity)
+            Tile(label, value = stringResource(R.string.widget_opacity_value, opacity)) {
                 val state = remember { SliderState(opacity.toFloat(), trackRange = 0f..100f) }
                 state.value = opacity.toFloat()
                 Slider(
@@ -336,47 +330,46 @@ fun WidgetAppearanceSection(
                     modifier = Modifier.semantics { contentDescription = label },
                 )
             }
-            Label(stringResource(R.string.widget_theme), Modifier.padding(top = 12.dp))
-            Choice(
-                options = WidgetTheme.entries,
-                selected = theme,
-                label = {
+        }
+        Tile(stringResource(R.string.widget_theme)) {
+            ConnectedChoice(WidgetTheme.entries, theme, onThemeChange) {
+                ChoiceLabel(
                     when (it) {
                         WidgetTheme.App -> R.string.widget_theme_app
                         WidgetTheme.Light -> R.string.settings_theme_light
                         WidgetTheme.Dark -> R.string.settings_theme_dark
-                    }
-                },
-                onSelect = onThemeChange,
-            )
+                    },
+                )
+            }
+        }
+    }
+}
+
+/** A setting too big for a row: its name (and [value]) above its control. */
+@Composable
+private fun Tile(
+    label: String,
+    value: String? = null,
+    control: @Composable () -> Unit,
+) {
+    SettingsTile {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                if (value != null) {
+                    Text(value, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            control()
         }
     }
 }
 
 @Composable
-private fun Label(
-    text: String,
-    modifier: Modifier = Modifier,
+private fun ChoiceLabel(
+    @StringRes text: Int,
 ) {
-    Text(text, style = MaterialTheme.typography.titleMedium, modifier = modifier.padding(bottom = 8.dp))
-}
-
-@Composable
-private fun <E> Choice(
-    options: List<E>,
-    selected: E,
-    label: (E) -> Int,
-    onSelect: (E) -> Unit,
-) {
-    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-        options.forEachIndexed { i, option ->
-            SegmentedButton(
-                selected = option == selected,
-                onClick = { onSelect(option) },
-                shape = SegmentedButtonDefaults.itemShape(i, options.size),
-            ) { Text(stringResource(label(option)), maxLines = 1) }
-        }
-    }
+    Text(stringResource(text), maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
 
 @TesseraPreviews

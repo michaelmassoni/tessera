@@ -4,8 +4,6 @@ import android.appwidget.AppWidgetManager
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -19,6 +17,7 @@ import androidx.glance.appwidget.state.updateAppWidgetState
 import androidx.glance.state.PreferencesGlanceStateDefinition
 import androidx.lifecycle.lifecycleScope
 import io.github.michaelmassoni.tessera.core.settings.RadioSetting
+import io.github.michaelmassoni.tessera.core.settings.RadioSettings
 import io.github.michaelmassoni.tessera.core.settings.SwitchSetting
 import io.github.michaelmassoni.tessera.core.settings.WidgetAppearanceSection
 import io.github.michaelmassoni.tessera.core.settings.WidgetPreview
@@ -117,7 +116,7 @@ private fun Screen(
         modifier = modifier,
     ) {
         WidgetSettingsSection(stringResource(R.string.widget_place)) {
-            Column(Modifier.selectableGroup()) {
+            RadioSettings {
                 RadioSetting(
                     main?.let { stringResource(R.string.widget_place_main_named, it) } ?: stringResource(R.string.widget_place_main),
                     selected = settings.place == null || places.none { it.first == settings.place },
@@ -159,7 +158,7 @@ private fun Screen(
         }
         if (date) {
             WidgetSettingsSection(stringResource(R.string.widget_date)) {
-                Column(Modifier.selectableGroup()) {
+                RadioSettings {
                     DateStyle.entries.forEach { s ->
                         RadioSetting(
                             stringResource(if (s == DateStyle.Long) R.string.widget_date_long else R.string.widget_date_short),

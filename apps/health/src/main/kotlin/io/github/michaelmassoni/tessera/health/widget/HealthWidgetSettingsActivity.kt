@@ -4,8 +4,6 @@ import android.appwidget.AppWidgetManager
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -20,6 +18,7 @@ import androidx.glance.appwidget.state.updateAppWidgetState
 import androidx.glance.state.PreferencesGlanceStateDefinition
 import androidx.lifecycle.lifecycleScope
 import io.github.michaelmassoni.tessera.core.settings.RadioSetting
+import io.github.michaelmassoni.tessera.core.settings.RadioSettings
 import io.github.michaelmassoni.tessera.core.settings.SwitchSetting
 import io.github.michaelmassoni.tessera.core.settings.WidgetPreview
 import io.github.michaelmassoni.tessera.core.settings.WidgetSettingsScreen
@@ -94,7 +93,7 @@ internal fun HealthWidgetSettingsScreen(
             SwitchSetting(stringResource(R.string.metric_steps), settings.showSteps, { onChange(settings.copy(showSteps = it)) })
         }
         WidgetSettingsSection(stringResource(R.string.widget_list)) {
-            Column(Modifier.selectableGroup()) {
+            RadioSettings {
                 WidgetList.entries.forEach { list ->
                     RadioSetting(
                         stringResource(

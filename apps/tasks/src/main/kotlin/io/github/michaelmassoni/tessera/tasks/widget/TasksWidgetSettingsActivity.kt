@@ -4,11 +4,6 @@ import android.appwidget.AppWidgetManager
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -17,7 +12,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.datastore.preferences.core.mutablePreferencesOf
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.compose
@@ -26,6 +20,7 @@ import androidx.glance.appwidget.state.updateAppWidgetState
 import androidx.glance.state.PreferencesGlanceStateDefinition
 import androidx.lifecycle.lifecycleScope
 import io.github.michaelmassoni.tessera.core.settings.RadioSetting
+import io.github.michaelmassoni.tessera.core.settings.RadioSettings
 import io.github.michaelmassoni.tessera.core.settings.SwitchSetting
 import io.github.michaelmassoni.tessera.core.settings.WidgetAppearanceSection
 import io.github.michaelmassoni.tessera.core.settings.WidgetPreview
@@ -119,7 +114,7 @@ private fun Screen(
     ) {
         if (lists.size > 1) {
             WidgetSettingsSection(stringResource(R.string.widget_list)) {
-                Column(Modifier.selectableGroup()) {
+                RadioSettings {
                     lists.forEachIndexed { i, l ->
                         // No list chosen (or it was deleted): the first, as the widget shows.
                         val selected = settings.list == l.id || (i == 0 && lists.none { it.id == settings.list })
@@ -129,7 +124,7 @@ private fun Screen(
             }
         }
         WidgetSettingsSection(stringResource(R.string.widget_sort)) {
-            Column(Modifier.selectableGroup()) {
+            RadioSettings {
                 Sort.entries.filter { stars || it != Sort.Starred }.forEach { s ->
                     RadioSetting(
                         stringResource(
@@ -150,8 +145,11 @@ private fun Screen(
             SwitchSetting(stringResource(R.string.widget_show_name), settings.showName, { onChange(settings.copy(showName = it)) })
             SwitchSetting(stringResource(R.string.widget_show_dates), settings.showDates, { onChange(settings.copy(showDates = it)) })
         }
-        WidgetSettingsSection(stringResource(R.string.widget_upcoming)) {
-            Column(Modifier.selectableGroup()) {
+        WidgetSettingsSection(
+            stringResource(R.string.widget_upcoming),
+            note = stringResource(R.string.widget_upcoming_note),
+        ) {
+            RadioSettings {
                 Upcoming.entries.forEach { u ->
                     RadioSetting(
                         stringResource(
@@ -166,12 +164,6 @@ private fun Screen(
                     )
                 }
             }
-            Text(
-                stringResource(R.string.widget_upcoming_note),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-            )
         }
         WidgetAppearanceSection(
             background = settings.background,
