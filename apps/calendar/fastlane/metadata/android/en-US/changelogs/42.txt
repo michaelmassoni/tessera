@@ -1,0 +1,1 @@
+The Month widget's preview stays in view while you change its settings, at its real size and on your wallpaper.

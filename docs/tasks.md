@@ -74,7 +74,9 @@ every client reads the same way.
 - **Widget settings** (each widget its own; shown when it's placed, and from the launcher's
   reconfigure): list (only with more than one), order (due date by default), show list name, show
   due dates, tasks due later (all, the next 7 days, or hidden until their day; undated tasks always
-  show), background (tinted, solid, none) and opacity, theme (same as Tessera, light, dark).
+  show), background (solid, tinted, transparent) and opacity, theme (follow app, light, dark). The shared page
+  with a live preview (docs/decisions.md, 2026-12-31).
+- With the list name hidden, the tasks (or "all done") start at the top, beside **+**.
 - Glance, with the keep rules from Calendar (R8 broke Glance widgets there).
 
 ## CalDAV sync

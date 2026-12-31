@@ -715,5 +715,5 @@ private fun MedicationNeededDayPreview() {
 @Composable
 private fun WidgetSettingsPreview() =
     TesseraTheme(dynamicColor = false) {
-        HealthWidgetSettingsScreen(HealthWidgetSettings(hideTakenDoses = true), onChange = {}, onDone = {})
+        HealthWidgetSettingsScreen(HealthWidgetSettings(hideTakenDoses = true), preview = null, onChange = {}, onClose = {}, onSave = {})
     }

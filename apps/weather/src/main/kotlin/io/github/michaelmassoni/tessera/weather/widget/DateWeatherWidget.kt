@@ -48,7 +48,10 @@ import java.util.Locale
  * Today's date in large type with the weather now under it, like the At a Glance line on Pixel
  * home screens. The date opens the calendar app, the weather opens Weather. Redraws at midnight.
  */
-class DateWeatherWidget : GlanceAppWidget() {
+class DateWeatherWidget(
+    /** Settings to draw instead of the placed widget's own, for the preview on the settings page. */
+    private val preview: WeatherWidgetSettings? = null,
+) : GlanceAppWidget() {
     override val sizeMode = SizeMode.Responsive(setOf(SMALL, LARGE))
 
     override suspend fun provideGlance(
@@ -58,7 +61,7 @@ class DateWeatherWidget : GlanceAppWidget() {
         // Glance calls this on the main thread: read settings and the cached forecast off it.
         val (settings, place, forecast, unit) =
             withContext(Dispatchers.IO) {
-                val settings = WeatherWidgets.settings(context, id, WeatherWidgetSettings.DATE_DEFAULTS)
+                val settings = preview ?: WeatherWidgets.settings(context, id, WeatherWidgetSettings.DATE_DEFAULTS)
                 val place = WeatherWidgets.place(context, settings.place)
                 val forecast = WeatherWidgets.forecast(context, place)
                 val unit = context.weatherSettings().units.temperature

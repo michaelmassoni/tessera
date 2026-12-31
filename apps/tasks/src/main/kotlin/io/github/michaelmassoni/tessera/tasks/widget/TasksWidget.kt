@@ -15,6 +15,7 @@ import androidx.glance.GlanceModifier
 import androidx.glance.GlanceTheme
 import androidx.glance.Image
 import androidx.glance.ImageProvider
+import androidx.glance.action.Action
 import androidx.glance.action.ActionParameters
 import androidx.glance.action.actionParametersOf
 import androidx.glance.action.clickable
@@ -63,6 +64,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import io.github.michaelmassoni.tessera.core.design.R as DesignR
+import io.github.michaelmassoni.tessera.tasks.engine.Row as TaskRow
 
 /**
  * A list's open tasks on the home screen: tick one off, tap one to open it, + to add one without
@@ -102,8 +104,6 @@ class TasksWidget : GlanceAppWidget() {
                 }.orEmpty()
         // With one list there's nothing to switch to.
         val switchable = data.lists.size > 1
-        val now = LocalDateTime.now()
-        val today = LocalDate.now()
         // Anywhere that isn't a checkbox, a task, + or the list switcher opens the app.
         val openApp =
             actionStartActivity(
@@ -117,13 +117,13 @@ class TasksWidget : GlanceAppWidget() {
                 .clickable(openApp)
                 .padding(12.dp),
         ) {
-            Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                val name =
-                    list
-                        ?.let {
-                            if (it.name == TaskStore.DEFAULT_NAME && !it.synced) context.getString(R.string.my_tasks) else it.name
-                        }.orEmpty()
-                if (settings.showName) {
+            if (settings.showName) {
+                Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    val name =
+                        list
+                            ?.let {
+                                if (it.name == TaskStore.DEFAULT_NAME && !it.synced) context.getString(R.string.my_tasks) else it.name
+                            }.orEmpty()
                     // "▾" and tap-to-switch only when there's another list to switch to.
                     Text(
                         if (switchable) "$name ▾" else name,
@@ -135,89 +135,115 @@ class TasksWidget : GlanceAppWidget() {
                                 .padding(4.dp)
                                 .clickable(if (switchable) actionRunCallback<NextList>() else openApp),
                     )
-                } else {
-                    Spacer(GlanceModifier.defaultWeight())
+                    AddButton(context, list?.id)
                 }
-                Image(
-                    ImageProvider(DesignR.drawable.ic_add),
-                    contentDescription = context.getString(R.string.new_task),
-                    colorFilter = ColorFilter.tint(GlanceTheme.colors.primary),
-                    modifier =
+                Tasks(context, rows, settings, openApp, GlanceModifier.fillMaxWidth())
+            } else {
+                // No heading: the tasks start at the top, beside +.
+                Row(GlanceModifier.fillMaxWidth()) {
+                    Tasks(context, rows, settings, openApp, GlanceModifier.defaultWeight())
+                    AddButton(context, list?.id)
+                }
+            }
+            Spacer(GlanceModifier.size(0.dp))
+        }
+    }
+
+    @Composable
+    private fun AddButton(
+        context: Context,
+        list: String?,
+    ) {
+        Image(
+            ImageProvider(DesignR.drawable.ic_add),
+            contentDescription = context.getString(R.string.new_task),
+            colorFilter = ColorFilter.tint(GlanceTheme.colors.primary),
+            modifier =
+                GlanceModifier
+                    .size(40.dp)
+                    .padding(8.dp)
+                    .clickable(
+                        actionStartActivity(
+                            Intent(context, QuickAddActivity::class.java)
+                                .putExtra(QuickAddActivity.EXTRA_LIST, list)
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
+                        ),
+                    ),
+        )
+    }
+
+    @Composable
+    private fun Tasks(
+        context: Context,
+        rows: List<TaskRow>,
+        settings: TasksWidgetSettings,
+        openApp: Action,
+        modifier: GlanceModifier = GlanceModifier,
+    ) {
+        val now = LocalDateTime.now()
+        val today = LocalDate.now()
+        if (rows.isEmpty()) {
+            Text(
+                context.getString(R.string.all_done),
+                style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant),
+                // Centred on +, beside it when there's no heading.
+                modifier = modifier.padding(horizontal = 8.dp, vertical = 10.dp).clickable(openApp),
+            )
+        } else {
+            // Only as tall as its rows, so the space under them is the background (which opens the app).
+            LazyColumn(modifier.wrapContentHeight()) {
+                items(rows, itemId = {
+                    it.task.id
+                        .hashCode()
+                        .toLong()
+                }) { row ->
+                    val t = row.task
+                    val late = TaskOps.overdue(t, now)
+                    Row(
                         GlanceModifier
-                            .size(40.dp)
-                            .padding(8.dp)
+                            .fillMaxWidth()
+                            .padding(start = (row.depth * 24).dp)
                             .clickable(
                                 actionStartActivity(
-                                    Intent(context, QuickAddActivity::class.java)
-                                        .putExtra(QuickAddActivity.EXTRA_LIST, list?.id)
-                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
+                                    Intent(context, MainActivity::class.java)
+                                        .putExtra(MainActivity.EXTRA_TASK, t.id)
+                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
                                 ),
                             ),
-                )
-            }
-            if (rows.isEmpty()) {
-                Text(
-                    context.getString(R.string.all_done),
-                    style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant),
-                    modifier = GlanceModifier.fillMaxSize().padding(8.dp).clickable(openApp),
-                )
-            } else {
-                // Only as tall as its rows, so the space under them is the background (which opens the app).
-                LazyColumn(GlanceModifier.fillMaxWidth().wrapContentHeight()) {
-                    items(rows, itemId = {
-                        it.task.id
-                            .hashCode()
-                            .toLong()
-                    }) { row ->
-                        val t = row.task
-                        val late = TaskOps.overdue(t, now)
-                        Row(
-                            GlanceModifier
-                                .fillMaxWidth()
-                                .padding(start = (row.depth * 24).dp)
-                                .clickable(
-                                    actionStartActivity(
-                                        Intent(context, MainActivity::class.java)
-                                            .putExtra(MainActivity.EXTRA_TASK, t.id)
-                                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
-                                    ),
-                                ),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            CheckBox(
-                                checked = false,
-                                onCheckedChange = actionRunCallback<ToggleTask>(actionParametersOf(TASK to t.id)),
-                                modifier = GlanceModifier.semantics { contentDescription = context.getString(R.string.mark_done) },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        CheckBox(
+                            checked = false,
+                            onCheckedChange = actionRunCallback<ToggleTask>(actionParametersOf(TASK to t.id)),
+                            modifier = GlanceModifier.semantics { contentDescription = context.getString(R.string.mark_done) },
+                        )
+                        Column(GlanceModifier.defaultWeight()) {
+                            Text(
+                                t.title.ifBlank { context.getString(R.string.untitled) },
+                                style = TextStyle(color = GlanceTheme.colors.onSurface),
+                                maxLines = 2,
                             )
-                            Column(GlanceModifier.defaultWeight()) {
+                            t.due?.takeIf { settings.showDates }?.let { due ->
+                                val day =
+                                    when (due.localDate) {
+                                        today -> context.getString(R.string.today)
+                                        today.plusDays(1) -> context.getString(R.string.tomorrow)
+                                        else -> due.localDate.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
+                                    }
+                                val time = due.localTime?.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
                                 Text(
-                                    t.title.ifBlank { context.getString(R.string.untitled) },
-                                    style = TextStyle(color = GlanceTheme.colors.onSurface),
-                                    maxLines = 2,
+                                    listOfNotNull(day, time).joinToString(", "),
+                                    style =
+                                        TextStyle(
+                                            color = if (late) GlanceTheme.colors.error else GlanceTheme.colors.onSurfaceVariant,
+                                            fontSize = 12.sp,
+                                        ),
                                 )
-                                t.due?.takeIf { settings.showDates }?.let { due ->
-                                    val day =
-                                        when (due.localDate) {
-                                            today -> context.getString(R.string.today)
-                                            today.plusDays(1) -> context.getString(R.string.tomorrow)
-                                            else -> due.localDate.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
-                                        }
-                                    val time = due.localTime?.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
-                                    Text(
-                                        listOfNotNull(day, time).joinToString(", "),
-                                        style =
-                                            TextStyle(
-                                                color = if (late) GlanceTheme.colors.error else GlanceTheme.colors.onSurfaceVariant,
-                                                fontSize = 12.sp,
-                                            ),
-                                    )
-                                }
                             }
                         }
                     }
                 }
             }
-            Spacer(GlanceModifier.size(0.dp))
         }
     }
 

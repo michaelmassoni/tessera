@@ -129,6 +129,8 @@ docs/decisions.md dated decision log
     way across apps (Sync, Downloads, Notifications, Units…) and use `ChoiceSetting` for a
     choice of more than three options. Declare it with an `APPLICATION_PREFERENCES` intent
     filter and link to it from the app's main screen.
+  - **Widget settings:** a widget with settings of its own uses `WidgetSettingsScreen` from
+    `core:settings` (live preview, groups, Save; docs/decisions.md, 2026-12-31).
   - **Launcher icon:** `MainActivity` has no LAUNCHER filter. Launching goes through the
     `.LauncherDefault`, `.LauncherLight` and `.LauncherDark` activity-aliases (copy them from an
     existing manifest). Generate the icons with `scripts/launcher-icons.sh <app> <RRGGBB>`.

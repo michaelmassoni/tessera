@@ -8,8 +8,8 @@ android {
 
     defaultConfig {
         applicationId = "io.github.michaelmassoni.tessera.weather"
-        versionCode = 23
-        versionName = "1.1.2"
+        versionCode = 24
+        versionName = "1.1.3"
     }
 }
 
