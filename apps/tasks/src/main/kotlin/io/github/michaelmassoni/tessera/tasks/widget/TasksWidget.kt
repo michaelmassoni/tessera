@@ -178,7 +178,7 @@ class TasksWidget : GlanceAppWidget() {
         rows: List<TaskRow>,
         settings: TasksWidgetSettings,
         openApp: Action,
-        modifier: GlanceModifier,
+        modifier: GlanceModifier = GlanceModifier,
     ) {
         val now = LocalDateTime.now()
         val today = LocalDate.now()

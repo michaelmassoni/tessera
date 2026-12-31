@@ -27,6 +27,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 
 /** Whether settings rows draw themselves as the tiles of a [SettingsGroup], or flat on their page. */
+@Suppress("ComposeCompositionLocalUsage")
 internal val LocalInSettingsGroup = staticCompositionLocalOf { false }
 
 /**

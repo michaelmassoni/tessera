@@ -148,7 +148,7 @@ fun <S> WidgetSettingsScreen(
 
 @Composable
 private fun Settings(
-    modifier: Modifier,
+    modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(
@@ -209,7 +209,7 @@ private fun <S> PreviewPane(
         if (preview != null) {
             val scale = fitScale(size, maxWidth - PreviewMargin * 2, maxHeight - PreviewMargin * 2)
             AndroidView(
-                factory = { PreviewHostView(it, preview.appWidgetId) },
+                factory = { PreviewHostView(it).apply { show(preview.appWidgetId) } },
                 update = { host -> views?.let(host::updateAppWidget) },
                 modifier =
                     Modifier.requiredSize(size).graphicsLayer {
@@ -234,13 +234,15 @@ internal fun fitScale(
  */
 private class PreviewHostView(
     context: Context,
-    appWidgetId: Int,
 ) : AppWidgetHostView(context) {
     init {
-        setAppWidget(appWidgetId, AppWidgetManager.getInstance(context).getAppWidgetInfo(appWidgetId))
-        setPadding(0, 0, 0, 0)
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
+    }
+
+    fun show(appWidgetId: Int) {
+        setAppWidget(appWidgetId, AppWidgetManager.getInstance(context).getAppWidgetInfo(appWidgetId))
+        setPadding(0, 0, 0, 0)
     }
 
     override fun onInterceptTouchEvent(ev: MotionEvent) = true
