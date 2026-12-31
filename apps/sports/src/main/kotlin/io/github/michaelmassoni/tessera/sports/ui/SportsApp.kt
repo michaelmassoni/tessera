@@ -45,10 +45,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SheetValue
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -83,6 +80,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.github.michaelmassoni.tessera.core.design.ConnectedChoice
 import io.github.michaelmassoni.tessera.core.design.TesseraPageTransition
 import io.github.michaelmassoni.tessera.sports.Load
 import io.github.michaelmassoni.tessera.sports.R
@@ -515,13 +513,8 @@ private fun LeagueTab(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         item(key = "switch") {
-            SingleChoiceSegmentedButtonRow(Modifier.widthIn(max = 640.dp).fillMaxWidth()) {
-                SegmentedButton(selected = !standings, onClick = { standings = false }, shape = SegmentedButtonDefaults.itemShape(0, 2)) {
-                    Text(stringResource(R.string.games))
-                }
-                SegmentedButton(selected = standings, onClick = { standings = true }, shape = SegmentedButtonDefaults.itemShape(1, 2)) {
-                    Text(stringResource(R.string.standings))
-                }
+            ConnectedChoice(listOf(false, true), standings, { standings = it }, Modifier.widthIn(max = 640.dp)) {
+                Text(stringResource(if (it) R.string.standings else R.string.games), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
         if (standings) {

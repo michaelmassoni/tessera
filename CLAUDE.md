@@ -108,6 +108,7 @@ docs/decisions.md dated decision log
   - **Search:** use `TesseraSearchBar`, never a plain text field. A screen whose job includes
     search (a list, a search screen) uses `TesseraSearchTopBar` as its top bar: no title, back
     outside the bar when there is somewhere to go back to, settings or a menu inside it.
+  - **A choice of a few short options** side by side: `ConnectedChoice`, never segmented buttons (docs/decisions.md, 2026-12-31).
   - **Text fields:** use `TesseraTextField` (or `TesseraPasswordField`), never Material's
     `OutlinedTextField` directly: its 4 dp corners look dated next to Expressive shapes. Prefer
     editing in place (Clock's labels) over a dialog with a single field.

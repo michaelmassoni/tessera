@@ -20,15 +20,18 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -38,9 +41,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderState
 import androidx.compose.material3.Surface
@@ -74,8 +74,10 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.withSave
+import io.github.michaelmassoni.tessera.core.design.ConnectedChoice
 import io.github.michaelmassoni.tessera.gallery.R
 import io.github.michaelmassoni.tessera.gallery.data.MarkPainter
 import io.github.michaelmassoni.tessera.gallery.engine.Adjustments
@@ -622,31 +624,30 @@ fun Editor(
                         Mode.Adjust to R.string.edit_mode_adjust,
                         Mode.Markup to R.string.edit_mode_markup,
                     )
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                    modes.forEachIndexed { i, (m, label) ->
-                        SegmentedButton(
-                            selected = mode == m,
-                            onClick = {
-                                mode = m
-                                zoom = 1f
-                                pan = Offset.Zero
-                                selected = null
+                ConnectedChoice(
+                    options = modes,
+                    selected = modes.first { it.first == mode },
+                    onSelect = {
+                        mode = it.first
+                        zoom = 1f
+                        pan = Offset.Zero
+                        selected = null
+                    },
+                    modifier = Modifier.padding(top = 8.dp),
+                ) { (m, label) ->
+                    Icon(
+                        painterResource(
+                            when (m) {
+                                Mode.Crop -> DesignR.drawable.ic_crop
+                                Mode.Adjust -> DesignR.drawable.ic_tune
+                                Mode.Markup -> DesignR.drawable.ic_draw
                             },
-                            shape = SegmentedButtonDefaults.itemShape(i, modes.size),
-                            icon = {
-                                Icon(
-                                    painterResource(
-                                        when (m) {
-                                            Mode.Crop -> DesignR.drawable.ic_crop
-                                            Mode.Adjust -> DesignR.drawable.ic_tune
-                                            Mode.Markup -> DesignR.drawable.ic_draw
-                                        },
-                                    ),
-                                    contentDescription = null,
-                                )
-                            },
-                        ) { Text(stringResource(label)) }
-                    }
+                        ),
+                        contentDescription = null,
+                        modifier = Modifier.size(ButtonDefaults.IconSize),
+                    )
+                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                    Text(stringResource(label), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }

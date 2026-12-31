@@ -4,6 +4,13 @@ Newest first. Each entry records the date, the decision, the reason and its stat
 entries wait for the maintainer's sign-off. Agreed changes to the founding decisions are recorded
 here.
 
+## 2026-12-31: Connected buttons replace segmented buttons everywhere (Accepted)
+
+The maintainer asked for it after the settings pages changed. `ConnectedChoice` (`core:design`) is the one component for a
+choice of a few short options, and is used wherever outlined segmented buttons were: Authenticator's key details,
+Calendar's invitations, Clock's sleep modes, Files' archive format, Gallery's editor modes, Health's 1 to 5 scale and
+medications, and Sports' games and standings.
+
 ## 2026-12-31: Settings are grouped tiles in every app (Accepted)
 
 The maintainer liked the new widget settings page and asked for the same, current Material 3 Expressive look in every
@@ -13,7 +20,7 @@ app's own settings. They were flat rows on the page.
   Settings shows them. The group rounds its own outer corners, so a row that comes and goes needs no index.
 - **What isn't a row** (a slider, a progress bar) goes in a `SettingsTile`; explanations go under the group as a
   `SettingsNote`. The page brings the side margins.
-- **The theme choice is `ConnectedChoice`**, not outlined segmented buttons. Those are still used outside settings.
+- **The theme choice is `ConnectedChoice`**, not outlined segmented buttons.
 - **Sync's "how often" uses `ChoiceSetting`**, like every other choice, instead of a dialog of its own.
 
 ## 2026-12-31: Widget settings share one page with a live preview (Accepted)
