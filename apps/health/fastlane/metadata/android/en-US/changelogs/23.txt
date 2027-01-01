@@ -1,0 +1,1 @@
+Settings now says which reminder is about refilling medications and supplements.
