@@ -247,6 +247,19 @@ screens put the cards in columns.
 an update), "Your week in Health", opening that week. **Settings > Notifications > Weekly summary**
 turns it off.
 
+### Weight reminder
+
+Added 2027-01-01 at the maintainer's request. **Settings > Notifications > Weight reminder**, off by default, with its
+time (08:00 to start with) under it while it's on. Turning it on asks for notifications; refused, it stays off.
+
+- **The notification**, "Log your weight", comes every day at that time (an inexact alarm, which Android may hold for up to an hour,
+  as with habit reminders), on its own channel. Not on a day that already has a weight from any app; seeing that in the background needs
+  `READ_HEALTH_DATA_IN_BACKGROUND`, and without it the reminder comes anyway.
+- **Log** takes the weight in the notification, in the unit set in Settings, saves it to Health Connect with the time
+  it was sent, and shows "Saved · 72.4 kg" for 5 seconds. On a locked phone it asks to unlock first.
+- What isn't a weight, or can't be saved, leaves the notification there with the reason.
+- **Tapping it** opens Health with the weight sheet. Logging a weight in the app takes the notification away.
+
 ### Strength workouts
 
 Added 2026-12-20 at the maintainer's request, after Hevy (the gym log the maintainer uses). Only its
@@ -575,7 +588,7 @@ them itself (Settings > Data sources > Health Connect).
   missing. Without it the widget shows the last total the app read.
 - `ACTIVITY_RECOGNITION`, for the phone's step counter, asked when **Count steps on this phone** is
   turned on.
-- `POST_NOTIFICATIONS`, for habit and medication reminders, the weekly summary, the live workout notification and the rest timer, asked when the first reminder is set or the first
+- `POST_NOTIFICATIONS`, for habit, medication and weight reminders, the weekly summary, the live workout notification and the rest timer, asked when the first reminder is set or the first
   strength workout starts.
 - `SCHEDULE_EXACT_ALARM`, only for Critical medication reminders, which are no use an hour late. Asked from the card
   shown once a medication is Critical; nothing else in Health uses exact alarms.
@@ -647,7 +660,7 @@ grouping by time zone and sleep crossing midnight; chart buckets and the usual; 
 the week's figures for a weekly habit (days, not check-ins; Last 4 weeks; off Today once met); a
 workout's splits (kilometres and miles, pauses left out, a short last part), climb (wobble ignored)
 and heart rate; the weekly summary (averages over days with data, the week before, weight against
-the last before, habits by schedule, Monday 9 o'clock); the CSV export. Strength: the Previous column, each record type (warm-ups left out, a record beaten twice in one
+the last before, habits by schedule, Monday 9 o'clock); the weight reminder (its next time, weights typed in kg and lb, what it refuses); the CSV export. Strength: the Previous column, each record type (warm-ups left out, a record beaten twice in one
 workout), Epley 1RM, volume, routine updates, unit round trips, the Hevy import (the maintainer's export
 kept out of git, plus written samples) and the workout file round trip. Routes: great-circle distance, the jitter, accuracy and
 jump filters (and a repeated jump starting a new line), pauses splitting the line and leaving out

@@ -62,6 +62,7 @@ import io.github.michaelmassoni.tessera.health.reminders.CriticalProblem
 import io.github.michaelmassoni.tessera.health.reminders.HabitReminders
 import io.github.michaelmassoni.tessera.health.reminders.MedicationReminders
 import io.github.michaelmassoni.tessera.health.reminders.WeeklySummary
+import io.github.michaelmassoni.tessera.health.reminders.WeightReminder
 import io.github.michaelmassoni.tessera.health.ui.ConnectState
 import io.github.michaelmassoni.tessera.health.ui.Finished
 import io.github.michaelmassoni.tessera.health.ui.HealthActions
@@ -102,6 +103,7 @@ class MainActivity : ComponentActivity() {
     /** A week's summary to open (from Monday's notification), as its Monday's epoch day. */
     private var openRecap by mutableStateOf<Long?>(null)
     private var openWorkout by mutableStateOf(false)
+    private var logWeight by mutableStateOf(false)
 
     /** Finish is writing the workout; then what it saved, for its summary (docs/health.md, After Finish). */
     private var finishing by mutableStateOf(false)
@@ -148,6 +150,8 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) handle(intent)
         // Monday's summary: set on every start, so a new install or an update has its alarm.
         lifecycleScope.launch(Dispatchers.IO) { WeeklySummary.schedule(this@MainActivity) }
+        // The weight reminder too: a restored backup may have turned it on.
+        lifecycleScope.launch(Dispatchers.IO) { WeightReminder.schedule(this@MainActivity) }
         // A new day while Health is open: Today moves on at midnight, not only when reopened.
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
@@ -211,6 +215,8 @@ class MainActivity : ComponentActivity() {
                     onOpenMedicationsSeen = { openMedications = false },
                     openRecap = openRecap?.let(LocalDate::ofEpochDay),
                     onOpenRecapSeen = { openRecap = null },
+                    logWeight = logWeight,
+                    onLogWeightSeen = { logWeight = false },
                     openWorkout = openWorkout,
                     onOpenWorkoutSeen = { openWorkout = false },
                     finished = finished,
@@ -244,6 +250,10 @@ class MainActivity : ComponentActivity() {
             openMedications = true
         }
         intent?.getLongExtra(EXTRA_RECAP, -1)?.takeIf { it >= 0 }?.let { openRecap = it }
+        if (intent?.getBooleanExtra(EXTRA_LOG_WEIGHT, false) == true) {
+            intent.removeExtra(EXTRA_LOG_WEIGHT)
+            logWeight = true
+        }
         if (intent?.getBooleanExtra(EXTRA_OPEN_WORKOUT, false) == true) {
             intent.removeExtra(EXTRA_OPEN_WORKOUT)
             openWorkout = true
@@ -372,6 +382,7 @@ class MainActivity : ComponentActivity() {
         override fun save(entry: Entry) {
             lifecycleScope.launch {
                 val ok = withContext(Dispatchers.IO) { connect.save(entry) } != null
+                if (ok && entry.metric == Metric.Weight) WeightReminder.clear(this@MainActivity)
                 if (ok) refresh() else snackbar.showSnackbar(getString(R.string.save_failed_connect))
             }
         }
@@ -751,6 +762,7 @@ class MainActivity : ComponentActivity() {
 
         /** From a medication reminder: opens the Medications page. */
         const val EXTRA_MEDICATIONS = "io.github.michaelmassoni.tessera.health.MEDICATIONS"
+        const val EXTRA_LOG_WEIGHT = "io.github.michaelmassoni.tessera.health.LOG_WEIGHT"
         const val EXTRA_RECAP = "io.github.michaelmassoni.tessera.health.RECAP"
 
         /** From the live workout notification: open the workout in progress. */

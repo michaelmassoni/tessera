@@ -1,6 +1,7 @@
 package io.github.michaelmassoni.tessera.health
 
 import android.Manifest
+import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -19,6 +20,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.michaelmassoni.tessera.core.settings.ChoiceSetting
 import io.github.michaelmassoni.tessera.core.settings.InfoSetting
@@ -43,13 +45,17 @@ import io.github.michaelmassoni.tessera.health.engine.WeightUnit
 import io.github.michaelmassoni.tessera.health.engine.strength.HevyImport
 import io.github.michaelmassoni.tessera.health.engine.strength.StrengthSettings
 import io.github.michaelmassoni.tessera.health.reminders.WeeklySummary
+import io.github.michaelmassoni.tessera.health.reminders.WeightReminder
+import io.github.michaelmassoni.tessera.health.ui.TimeDialog
 import io.github.michaelmassoni.tessera.health.ui.formatHours
 import io.github.michaelmassoni.tessera.health.ui.number
 import io.github.michaelmassoni.tessera.health.ui.strength.REST_CHOICES
 import io.github.michaelmassoni.tessera.health.ui.strength.restText
+import io.github.michaelmassoni.tessera.health.ui.timeText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.LocalTime
 import java.time.ZoneId
 import io.github.michaelmassoni.tessera.core.design.R as DesignR
 
@@ -165,6 +171,7 @@ class SettingsActivity : TesseraSettingsActivity() {
                             }.start()
                         },
                     )
+                    WeightReminderSettings(prefs)
                     val medications by medicationStore.data.collectAsStateWithLifecycle()
                     ChoiceSetting(
                         title = stringResource(R.string.settings_critical_repeat),
@@ -185,6 +192,54 @@ class SettingsActivity : TesseraSettingsActivity() {
             },
             measurementsCategory(loaded),
         )
+    }
+
+    /** The weight reminder's switch, and its time while it's on (docs/health.md, Weight reminder). */
+    @Composable
+    private fun WeightReminderSettings(prefs: Prefs) {
+        var choosing by rememberSaveable { mutableStateOf(false) }
+
+        fun set(change: (Prefs) -> Prefs) {
+            Thread {
+                healthStore.update { it.copy(prefs = change(it.prefs)) }
+                WeightReminder.schedule(this@SettingsActivity)
+            }.start()
+        }
+
+        // It stays off without notifications, as it could never show.
+        fun refused() = Toast.makeText(this, R.string.weight_reminder_needs_notifications, Toast.LENGTH_LONG).show()
+        val ask =
+            rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+                if (granted) set { it.copy(weightReminder = true) } else refused()
+            }
+        SwitchSetting(
+            title = stringResource(R.string.settings_weight_reminder),
+            summary = stringResource(R.string.settings_weight_reminder_summary),
+            checked = prefs.weightReminder,
+            onCheckedChange = { on ->
+                when {
+                    !on || NotificationManagerCompat.from(this).areNotificationsEnabled() -> set { it.copy(weightReminder = on) }
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> ask.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    else -> refused()
+                }
+            },
+        )
+        val at = LocalTime.of(prefs.weightReminderAt / 60, prefs.weightReminderAt % 60)
+        if (prefs.weightReminder) {
+            InfoSetting(
+                title = stringResource(R.string.settings_weight_reminder_time),
+                summary = timeText(at),
+                onClick = { choosing = true },
+                external = false,
+            )
+        }
+        if (choosing) {
+            TimeDialog(
+                from = at,
+                onPick = { time -> set { it.copy(weightReminderAt = time.hour * 60 + time.minute) } },
+                onDismiss = { choosing = false },
+            )
+        }
     }
 
     /** Settings > Workouts (docs/health.md, Strength workouts): units, rest, the record sound, Hevy. */

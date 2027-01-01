@@ -858,6 +858,19 @@
     <string name="settings_notifications">Notifications</string>
     <string name="settings_weekly_summary">Weekly summary</string>
     <string name="settings_weekly_summary_summary">On Monday morning, a look back at last week</string>
+    <string name="settings_weight_reminder">Weight reminder</string>
+    <string name="settings_weight_reminder_summary">Every day, unless you\'ve already logged your weight</string>
+    <string name="settings_weight_reminder_time">Weight reminder time</string>
+    <string name="weight_reminder_needs_notifications">Allow notifications for Health in Android\'s settings first</string>
+    <string name="channel_weight">Weight reminder</string>
+    <string name="channel_weight_description">A daily reminder to log your weight</string>
+    <string name="weight_reminder_title">Log your weight</string>
+    <string name="weight_reminder_text">Enter it here, or tap to open Health</string>
+    <string name="weight_reminder_field">Weight (%1$s)</string>
+    <string name="weight_reminder_saved">Saved · %1$s %2$s</string>
+    <string name="weight_reminder_invalid">“%1$s” isn\'t a weight Health can save. Try again.</string>
+    <string name="weight_reminder_denied">Not saved: Health isn\'t allowed to write weight to Health Connect. Tap to open Health.</string>
+    <string name="weight_reminder_failed">Couldn\'t save to Health Connect. Try again, or tap to open Health.</string>
     <string name="settings_weekly_summary_on">Weekly summary on Monday mornings</string>
     <string name="settings_weekly_summary_off">No weekly summary</string>
 </resources>
