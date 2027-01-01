@@ -2,13 +2,11 @@ package io.github.michaelmassoni.tessera.health.ui.strength
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -16,6 +14,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
@@ -27,7 +26,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -104,7 +102,7 @@ internal fun WorkoutHome(
         modifier = modifier,
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.workout_title)) },
+                title = { Text(stringResource(R.string.start_activity)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(painterResource(DesignR.drawable.ic_arrow_back), stringResource(R.string.back))
@@ -146,32 +144,26 @@ internal fun WorkoutHome(
                     }
                 }
                 item {
-                    FilledTonalButton(
-                        onClick = { start(null) },
-                        modifier = Modifier.fillMaxWidth().height(64.dp),
-                        shape = MaterialTheme.shapes.large,
-                        contentPadding = PaddingValues(horizontal = 20.dp),
-                    ) {
-                        Icon(painterResource(DesignR.drawable.ic_add), contentDescription = null)
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            stringResource(R.string.start_empty_workout),
-                            style = MaterialTheme.typography.titleMedium,
-                            modifier = Modifier.weight(1f).padding(start = 12.dp),
-                        )
-                    }
-                }
-                item {
-                    Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            stringResource(R.string.routines),
+                            stringResource(R.string.workouts_section),
                             style = MaterialTheme.typography.titleLarge,
                             modifier = Modifier.weight(1f).semantics { heading() },
                         )
-                        TextButton(onClick = actions::newRoutine) {
-                            Icon(painterResource(DesignR.drawable.ic_add), contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.size(8.dp))
-                            Text(stringResource(R.string.new_routine))
+                        FilledTonalButton(onClick = actions::newRoutine, contentPadding = ButtonDefaults.ButtonWithIconContentPadding) {
+                            Icon(painterResource(DesignR.drawable.ic_add), null, Modifier.size(ButtonDefaults.IconSize))
+                            Text(stringResource(R.string.new_routine), Modifier.padding(start = ButtonDefaults.IconSpacing))
                         }
+                    }
+                }
+                item {
+                    FilledTonalButton(
+                        onClick = { start(null) },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                        contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
+                    ) {
+                        Icon(painterResource(DesignR.drawable.ic_add), null, Modifier.size(ButtonDefaults.IconSize))
+                        Text(stringResource(R.string.start_empty_workout), Modifier.padding(start = ButtonDefaults.IconSpacing))
                     }
                 }
                 if (state.data.routines.isEmpty()) {
@@ -186,7 +178,6 @@ internal fun WorkoutHome(
                 items(state.data.routines, key = { it.id }) { routine ->
                     RoutineCard(
                         routine = routine,
-                        state = state,
                         onStart = { start(routine) },
                         onEdit = { actions.editRoutine(routine.id) },
                         onDuplicate = { actions.duplicateRoutine(routine) },
@@ -278,7 +269,6 @@ private val TIMED = WorkoutType.entries.filter { it != WorkoutType.Strength }
 @Composable
 private fun RoutineCard(
     routine: Routine,
-    state: StrengthState,
     onStart: () -> Unit,
     onEdit: () -> Unit,
     onDuplicate: () -> Unit,
@@ -286,53 +276,42 @@ private fun RoutineCard(
 ) {
     val startLabel = stringResource(R.string.start_routine_named, routine.name)
     var menu by rememberSaveable { mutableStateOf(false) }
-    OutlinedCard(shape = MaterialTheme.shapes.extraLarge) {
-        Column(Modifier.padding(start = 20.dp, end = 8.dp, top = 12.dp, bottom = 20.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    routine.name,
-                    style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.weight(1f),
-                )
-                Box {
-                    IconButton(onClick = { menu = true }) {
-                        Icon(painterResource(DesignR.drawable.ic_more_vert), stringResource(R.string.routine_options, routine.name))
-                    }
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        DropdownMenuItem(text = { Text(stringResource(R.string.edit)) }, onClick = {
-                            menu = false
-                            onEdit()
-                        })
-                        DropdownMenuItem(text = { Text(stringResource(R.string.duplicate)) }, onClick = {
-                            menu = false
-                            onDuplicate()
-                        })
-                        DropdownMenuItem(text = { Text(stringResource(R.string.delete)) }, onClick = {
-                            menu = false
-                            onDelete()
-                        })
-                    }
-                }
-            }
+    Card(
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+    ) {
+        Row(
+            Modifier.padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Text(
-                routine.exercises
-                    .joinToString(", ") { state.library.of(it.exerciseId).name }
-                    .ifEmpty { stringResource(R.string.no_exercises) },
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                routine.name,
+                style = MaterialTheme.typography.titleMedium,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(end = 12.dp),
+                modifier = Modifier.weight(1f).padding(end = 8.dp),
             )
-            Button(
-                onClick = onStart,
-                modifier =
-                    Modifier.fillMaxWidth().padding(top = 16.dp, end = 12.dp).height(48.dp).semantics {
-                        contentDescription =
-                            startLabel
-                    },
-            ) {
-                Text(stringResource(R.string.start_routine))
+            FilledTonalButton(onClick = onStart, modifier = Modifier.semantics { contentDescription = startLabel }) {
+                Text(stringResource(R.string.start))
+            }
+            Box {
+                IconButton(onClick = { menu = true }) {
+                    Icon(painterResource(DesignR.drawable.ic_more_vert), stringResource(R.string.routine_options, routine.name))
+                }
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    DropdownMenuItem(text = { Text(stringResource(R.string.edit)) }, onClick = {
+                        menu = false
+                        onEdit()
+                    })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.duplicate)) }, onClick = {
+                        menu = false
+                        onDuplicate()
+                    })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.delete)) }, onClick = {
+                        menu = false
+                        onDelete()
+                    })
+                }
             }
         }
     }

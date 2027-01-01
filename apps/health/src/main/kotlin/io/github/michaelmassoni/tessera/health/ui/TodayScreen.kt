@@ -102,10 +102,21 @@ internal fun TodayScreen(
         modifier = modifier,
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.app_name)) },
+                title = { Text(stringResource(R.string.today), Modifier.semantics { heading() }) },
                 actions = {
-                    IconButton(onClick = onSettings) {
-                        Icon(painterResource(DesignR.drawable.ic_settings), stringResource(R.string.settings))
+                    if (editing) {
+                        TextButton(onClick = { onPrefs { it.resetDashboard() } }) { Text(stringResource(R.string.reset)) }
+                        Button(onClick = { onEditing(false) }, modifier = Modifier.padding(end = 8.dp)) {
+                            Text(stringResource(R.string.done))
+                        }
+                    } else {
+                        FilledTonalButton(onClick = { onEditing(true) }, contentPadding = ButtonDefaults.ButtonWithIconContentPadding) {
+                            Icon(painterResource(DesignR.drawable.ic_edit), null, Modifier.size(ButtonDefaults.IconSize))
+                            Text(stringResource(R.string.edit), Modifier.padding(start = ButtonDefaults.IconSpacing))
+                        }
+                        IconButton(onClick = onSettings) {
+                            Icon(painterResource(DesignR.drawable.ic_settings), stringResource(R.string.settings))
+                        }
                     }
                 },
             )
@@ -139,24 +150,6 @@ internal fun TodayScreen(
                     }
                     state.strength.data.active?.let { active ->
                         item(span = full) { WorkoutCard(active.title, R.drawable.ic_fitness_center, onStrength) }
-                    }
-                }
-                item(span = full) {
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 4.dp)) {
-                        Text(
-                            stringResource(R.string.today),
-                            style = MaterialTheme.typography.headlineSmall,
-                            modifier = Modifier.weight(1f).semantics { heading() },
-                        )
-                        if (editing) {
-                            TextButton(onClick = { onPrefs { it.resetDashboard() } }) { Text(stringResource(R.string.reset)) }
-                            Button(onClick = { onEditing(false) }) { Text(stringResource(R.string.done)) }
-                        } else {
-                            FilledTonalButton(onClick = { onEditing(true) }, contentPadding = ButtonDefaults.ButtonWithIconContentPadding) {
-                                Icon(painterResource(DesignR.drawable.ic_edit), null, Modifier.size(ButtonDefaults.IconSize))
-                                Text(stringResource(R.string.edit), Modifier.padding(start = ButtonDefaults.IconSpacing))
-                            }
-                        }
                     }
                 }
                 items(groups) { group ->
