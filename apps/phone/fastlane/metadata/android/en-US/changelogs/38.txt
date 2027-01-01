@@ -1,0 +1,1 @@
+A new look for incoming calls: the button changes shape and colour as you swipe to answer or decline, and a second call gets larger buttons. Quick swipes to answer or decline no longer spring back.

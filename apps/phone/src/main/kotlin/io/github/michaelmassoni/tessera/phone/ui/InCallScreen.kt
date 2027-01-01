@@ -35,9 +35,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -60,7 +59,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -375,6 +373,7 @@ private fun OtherCall(
  * Answer and decline; with another call on the line, answering offers to hold it or end it
  * (a second call while you're on one).
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun IncomingControls(
     call: CallInfo,
@@ -385,70 +384,24 @@ private fun IncomingControls(
     if (replying) {
         QuickReplyDialog(onSend = { text -> actions.declineWithMessage(call.id, text) }, onDismiss = { replying = false })
     }
-    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        // One call ringing: swipe, so a pocket can't answer it. A second call while on one keeps the
-        // buttons, where Hold & answer and End & answer need choosing between.
-        if (!waiting) {
-            SwipeToAnswer(onAnswer = { actions.answer(call.id) }, onDecline = { actions.decline(call.id) })
-        } else {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                RoundAction(
-                    DesignR.drawable.ic_call_end,
-                    stringResource(R.string.decline),
-                    MaterialTheme.colorScheme.error,
-                    MaterialTheme.colorScheme.onError,
+    // One call ringing: swipe, so a pocket can't answer it. A second call while on one keeps the
+    // buttons, where Hold & answer and End & answer need choosing between.
+    if (waiting) {
+        WaitingControls(call, actions)
+    } else {
+        SwipeToAnswer(onAnswer = { actions.answer(call.id) }, onDecline = { actions.decline(call.id) }) {
+            // Decline with a text: only for a number that can get one.
+            if (call.number.any(Char::isDigit)) {
+                FilledTonalButton(
+                    onClick = { replying = true },
+                    shapes = ButtonDefaults.shapes(),
+                    modifier = Modifier.padding(top = 16.dp).fillMaxWidth().heightIn(min = 56.dp),
                 ) {
-                    actions.decline(call.id)
-                }
-                if (waiting) {
-                    RoundAction(
-                        DesignR.drawable.ic_call,
-                        stringResource(R.string.end_and_answer),
-                        MaterialTheme.colorScheme.tertiary,
-                        MaterialTheme.colorScheme.onTertiary,
-                    ) {
-                        actions.endAndAnswer(call.id)
-                    }
-                }
-                RoundAction(
-                    if (waiting) DesignR.drawable.ic_pause else DesignR.drawable.ic_call,
-                    stringResource(if (waiting) R.string.hold_and_answer else R.string.answer),
-                    MaterialTheme.colorScheme.primary,
-                    MaterialTheme.colorScheme.onPrimary,
-                ) {
-                    actions.answer(call.id)
+                    Icon(painterResource(DesignR.drawable.ic_chat), contentDescription = null, modifier = Modifier.padding(end = 8.dp))
+                    Text(stringResource(R.string.reply_with_message))
                 }
             }
         }
-        // Decline with a text: only for a number that can get one.
-        if (call.number.any(Char::isDigit) && !waiting) {
-            TextButton(onClick = { replying = true }, modifier = Modifier.padding(top = 16.dp)) {
-                Icon(painterResource(DesignR.drawable.ic_chat), contentDescription = null, modifier = Modifier.padding(end = 8.dp))
-                Text(stringResource(R.string.reply_with_message))
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun RoundAction(
-    icon: Int,
-    label: String,
-    container: androidx.compose.ui.graphics.Color,
-    content: androidx.compose.ui.graphics.Color,
-    onClick: () -> Unit,
-) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        FilledIconButton(
-            onClick = onClick,
-            shapes = IconButtonDefaults.shapes(),
-            colors = IconButtonDefaults.filledIconButtonColors(containerColor = container, contentColor = content),
-            modifier = Modifier.size(72.dp),
-        ) {
-            Icon(painterResource(icon), contentDescription = label)
-        }
-        Text(label, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp).clearAndSetSemantics { })
     }
 }
 

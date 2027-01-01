@@ -4,6 +4,14 @@ Newest first. Each entry records the date, the decision, the reason and its stat
 entries wait for the maintainer's sign-off. Agreed changes to the founding decisions are recorded
 here.
 
+## 2027-01-01: Phone's incoming call screen matches the ongoing one (Accepted)
+
+The maintainer asked for it after the ongoing call page. The gesture is the same (up answers, down declines, a tap only
+says what to do); what's new is how it looks: a panel, a button that changes shape and colour as it's dragged, and
+wide buttons for a second call and for Reply with message.
+
+A quick swipe could spring back instead of answering: the movement of the release itself wasn't counted. It is now.
+
 ## 2027-01-01: Phone's call screen in Material 3 Expressive (Accepted)
 
 The maintainer asked for the ongoing call page to be modernised.
