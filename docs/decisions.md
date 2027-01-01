@@ -4,6 +4,18 @@ Newest first. Each entry records the date, the decision, the reason and its stat
 entries wait for the maintainer's sign-off. Agreed changes to the founding decisions are recorded
 here.
 
+## 2027-01-01: Phone's call screen in Material 3 Expressive (Accepted)
+
+The maintainer asked for the ongoing call page to be modernised.
+
+- **One panel for an ongoing call:** mute, keypad, audio and hold as a `ButtonGroup` of shape-changing toggles, above
+  a full-width Hang up. On is the primary colour and a squarer shape, so it doesn't rely on colour alone.
+- **The keypad opens in the panel** instead of replacing the controls, so mute stays in reach during a phone menu.
+- **The caller's photo is shown**, as the spec always said, in a cookie shape (`Avatar` takes a `shape`). It moves only
+  until the call connects: a call can last hours, and motion would cost battery.
+- **Two panes when wider than tall**, where the picture used to be dropped.
+- **Answering is unchanged:** swipe for one call, buttons for a second.
+
 ## 2027-01-01: Health's home and Start pages are more compact (Accepted)
 
 The maintainer asked for it: the top of Today was mostly white space, and a few saved routines pushed the timed

@@ -50,7 +50,6 @@
     <string name="route_other">Other device</string>
     <string name="route_selected">Selected</string>
     <string name="hold">Hold</string>
-    <string name="hide_keypad">Hide keypad</string>
     <string name="channel_incoming_calls">Incoming calls</string>
     <string name="channel_ongoing_calls">Ongoing calls</string>
     <string name="new_contact">Create new contact</string>

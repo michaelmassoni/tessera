@@ -17,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -43,6 +44,7 @@ fun Avatar(
     photoUri: String?,
     modifier: Modifier = Modifier,
     size: Dp = 40.dp,
+    shape: Shape = CircleShape,
 ) {
     val context = LocalContext.current
     val px = with(LocalDensity.current) { size.roundToPx() }
@@ -75,7 +77,7 @@ fun Avatar(
             scheme.surfaceContainerHighest to scheme.onSurfaceVariant,
         )
     val (container, content) = slots[Initials.slot(key, slots.size)]
-    Box(modifier.size(size).clip(CircleShape).background(container), contentAlignment = Alignment.Center) {
+    Box(modifier.size(size).clip(shape).background(container), contentAlignment = Alignment.Center) {
         val image = photo
         when {
             image != null -> {

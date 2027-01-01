@@ -113,6 +113,12 @@ items (rounded groups with small gaps).
   notifications use silent channels (`incoming_calls`, `ongoing_calls`) so nothing dings over
   the ringtone. The caller is the notification's person with a `tel:` URI, so Do Not Disturb lets
   starred contacts' full-screen call through.
+- **Layout (1.3):** the caller's photo or initials in a cookie shape, with the same shape turning slowly
+  behind it until the call connects (nothing is animated during the call). An ongoing call's controls sit in
+  a rounded panel: a row of four toggles, pills that become rounded squares in the primary colour while on,
+  and a wide Hang up button. In landscape and on tablets the caller is on the left, the controls on the
+  right. Each side scrolls when large text or a small window needs it. TalkBack announces changes of state,
+  not each second of the timer.
 - **Active:**
   - Mute (`InCallService.setMuted`).
   - Audio: with only the earpiece and speaker, a Speaker toggle. With a wired headset or
@@ -120,7 +126,8 @@ items (rounded groups with small gaps).
     (`CallEndpoint` on Android 14+, with device names; `CallAudioState` before, where Bluetooth
     devices are just "Bluetooth" because names need a permission Phone doesn't ask for).
   - Hold.
-  - Keypad, which sends DTMF.
+  - Keypad, which sends DTMF. It opens in the panel (landscape: under the name) in place of the picture, so
+    mute, audio and hold stay in reach; Keypad again or back closes it.
   - End.
 - **Screen off at the ear:** while a call is live and its audio is on the earpiece, a
   `PROXIMITY_SCREEN_OFF_WAKE_LOCK` turns the screen off when the phone is near the face. It's
