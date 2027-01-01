@@ -152,7 +152,7 @@ The layout lives in Health's own file.
 ### Workouts
 
 **Start** on Today opens the **Start activity** page (the Workout page; Strength workouts, below). Its **Timed activity**
-section lists Walk, Run, Cycle, Hike, Swim, Yoga and Other workout; strength training is logged set
+section lists Walk, Run, Cycle, Hike, Swim and Yoga; strength training is logged set
 by set instead. The **timed workout screen** shows the type and the time since it began, large, with Pause
 or Resume, Finish and Discard. The start and the pauses are saved in Health's own file, so the timer
 carries on when the app closes or the phone restarts, with the live notification (below). Walk, Run, Cycle and Hike also map their route (Routes, below). Today shows a card while it runs. **Finish** writes a Health Connect exercise session

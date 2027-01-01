@@ -263,8 +263,8 @@ internal fun WorkoutHome(
     }
 }
 
-/** The timed workouts Start offers; strength is logged set by set instead. */
-private val TIMED = WorkoutType.entries.filter { it != WorkoutType.Strength }
+/** The timed workouts Start offers; strength is logged set by set instead, and Other only after the fact (Log). */
+private val TIMED = WorkoutType.entries - setOf(WorkoutType.Strength, WorkoutType.Other)
 
 @Composable
 private fun RoutineCard(
