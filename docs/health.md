@@ -69,12 +69,11 @@ counting the same steps twice.
 ## Screens
 
 - **Today** (the dashboard; redesigned 2026-12-20 after Google Health's current look): a top bar
-  titled **Health**, with Settings. No date: the detail pages say which day they show. Then:
+  titled **Today**, with an **Edit** tonal button (Editing Today, below) and Settings. No date: the detail pages say which day they show. Then:
   - A card to **connect Health Connect** while Health may read nothing (or to install it on Android
     12 and 13), and a card offering to **count steps with this phone** while that's undecided, the
     phone has a step counter and no other app writes steps.
   - A **workout in progress** card while one runs (see Workouts), to go back to it.
-  - A **Today** heading with an **Edit** tonal button (Editing Today, below).
   - **Tiles**, in the order and sizes the user chose (see Tiles).
   - **Log** and **Start**, two wide tonal buttons. Log opens a sheet: Weight, Blood pressure, Sleep,
     Workout (one done earlier), Other measurement (the other metrics, custom measurements and a new
@@ -84,7 +83,7 @@ counting the same steps twice.
     opens the list.
 - **Editing Today** (changed 2026-12-20 at the maintainer's request: in place, by dragging, not a
   list): Edit turns Today into its edit mode, with **Done** and **Reset** (the default back) in the
-  heading; Log, Start and the habits step aside. Each tile:
+  top bar instead of Edit and Settings; Log, Start and the habits step aside. Each tile:
   - **press and hold, then drag** to move it: the tile under the finger is outlined, and on release
     the dragged tile takes its place;
   - a **resize handle** in its corner: drag outward to make it bigger, inward to make it smaller, or
@@ -152,8 +151,8 @@ The layout lives in Health's own file.
 
 ### Workouts
 
-**Start** on Today opens the **Workout page** (Strength workouts, below). Its **Timed activity**
-section lists Walk, Run, Cycle, Hike, Swim, Yoga and Other workout; strength training is logged set
+**Start** on Today opens the **Start activity** page (the Workout page; Strength workouts, below). Its **Timed activity**
+section lists Walk, Run, Cycle, Hike, Swim and Yoga; strength training is logged set
 by set instead. The **timed workout screen** shows the type and the time since it began, large, with Pause
 or Resume, Finish and Discard. The start and the pauses are saved in Health's own file, so the timer
 carries on when the app closes or the phone restarts, with the live notification (below). Walk, Run, Cycle and Hike also map their route (Routes, below). Today shows a card while it runs. **Finish** writes a Health Connect exercise session
@@ -254,15 +253,14 @@ Added 2026-12-20 at the maintainer's request, after Hevy (the gym log the mainta
 logging: no accounts, feed, followers, sharing, photos, gyms or coaching. Everything stays on the
 phone in Health's own file.
 
-**Workout page** (Start on Today). Top to bottom:
+**Workout page** (Start on Today), titled **Start activity**. Top to bottom:
 
-- **Start empty workout**.
-- **Routines**: **New routine**, then **My routines** as cards: the name, the exercises' names
-  (two lines, then an ellipsis) and **Start routine**. The card's ⋮ menu: Edit, Duplicate, Delete
-  (asks first).
+- **Workouts**, with **New routine** beside the heading: **Start empty workout**, then the routines as
+  one-line cards, so a few of them leave the timed activities in view: the name, **Start** and a ⋮ menu
+  (Edit, Duplicate, Delete, which asks first). The exercises aren't listed; Edit shows them.
 - **Timed activity** (above) and **History**.
 
-While a workout is in progress, Start empty workout and Start routine ask to finish or discard it
+While a workout is in progress, Start empty workout and a routine's Start ask to finish or discard it
 first, and Today shows the "in progress" card (as for a timed workout).
 
 **Routine editor**: a name, then the routine's exercises in order. Each has its planned sets

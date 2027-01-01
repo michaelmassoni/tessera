@@ -4,6 +4,19 @@ Newest first. Each entry records the date, the decision, the reason and its stat
 entries wait for the maintainer's sign-off. Agreed changes to the founding decisions are recorded
 here.
 
+## 2027-01-01: Health's home and Start pages are more compact (Accepted)
+
+The maintainer asked for it: the top of Today was mostly white space, and a few saved routines pushed the timed
+activities off the screen.
+
+- **Today's title is the top bar's**, with Edit beside Settings, instead of "Health" above a second heading. While
+  editing, Reset and Done take their place, so Done stays in reach while the tiles scroll.
+- **Start opens "Start activity"**, not "Workout", since it starts walks and runs too.
+- **Routines are one-line cards** in a "Workouts" section, without their exercises (Edit shows them), and Start empty
+  workout is in that section. A saved plan is still called a routine.
+- **"Workout" is no longer a timed activity**: the maintainer doesn't use it, and it read like the section above. One done
+  earlier can still be logged with Log.
+
 ## 2026-12-31: Connected buttons replace segmented buttons everywhere (Accepted)
 
 The maintainer asked for it after the settings pages changed. `ConnectedChoice` (`core:design`) is the one component for a

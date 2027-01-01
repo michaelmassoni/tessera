@@ -554,20 +554,18 @@
     <string name="workout_permission">Allow Health to write exercise in Health Connect to save workouts</string>
 
     <!-- Strength workouts (docs/health.md, Strength workouts) -->
-    <string name="workout_title">Workout</string>
+    <string name="start_activity">Start activity</string>
     <string name="workout_default_title">Workout</string>
     <string name="start_empty_workout">Start empty workout</string>
-    <string name="routines">Routines</string>
+    <string name="workouts_section">Workouts</string>
     <string name="new_routine">New routine</string>
     <string name="edit_routine">Edit routine</string>
     <string name="no_routines">Make a routine for a workout you repeat, then start it here with one tap.</string>
-    <string name="start_routine">Start routine</string>
     <string name="start_routine_named">Start %1$s</string>
     <string name="routine_options">More options for %1$s</string>
     <string name="duplicate">Duplicate</string>
     <string name="routine_copy">%1$s (copy)</string>
     <string name="delete_routine_title">Delete %1$s?</string>
-    <string name="no_exercises">No exercises yet</string>
     <string name="timed_activity">Timed activity</string>
     <string name="workout_in_progress">%1$s in progress</string>
     <string name="workout_already_running">A workout is in progress</string>
