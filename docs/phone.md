@@ -103,7 +103,7 @@ items (rounded groups with small gaps).
 
 - **Shows:** caller name and photo (contacts lookup) or the number, the call state (calling,
   ringing, on hold, ended) and a timer.
-- **Incoming:** Answer and Decline buttons. The notification uses `CallStyle` with a
+- **Incoming:** swipe to answer or decline (see Swipe to answer below). The notification uses `CallStyle` with a
   full-screen intent: over the lock screen (or with the screen off) it wakes the phone into the
   in-call screen; while the phone is in use it's a heads-up with Decline and Answer.
 - **Ringing is Telecom's:** the service doesn't declare `IN_CALL_SERVICE_RINGING`, so the system
@@ -143,7 +143,8 @@ items (rounded groups with small gaps).
   own, still on hold, until you resume it. Calls inside a conference are left out (the
   conference stands for them); merging calls is out of scope. The emulator's modem can't hold
   or take a second call, so this needs testing on a real phone.
-- **Short windows** (landscape, under 600dp tall): no picture, so the buttons and labels fit.
+- **Short windows** (under 600dp tall): a smaller picture in landscape, none in portrait, so the buttons and
+  labels fit.
 
 ## Caller ID and spam (0.5)
 
@@ -218,6 +219,11 @@ stray touch can't pick up. The button follows the finger and turns the answer or
 go before 120 dp and it springs back, and a tap only shows a hint. TalkBack gets Answer and Decline
 as actions on the button. A second call while you're on one keeps the buttons (Decline, End & answer,
 Hold & answer), where the choice matters. Reply with message stays below.
+
+Since 1.4 it's in the same rounded panel as an ongoing call's controls. The button nudges upwards until
+it's touched; as it's dragged it squares off, the panel takes the answer or decline colour, and on the
+way down the handset rolls over to hanging up. A second call's buttons are wide pills like the in-call
+controls.
 
 ## App shortcut (0.11.1)
 

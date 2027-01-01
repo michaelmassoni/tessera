@@ -32,6 +32,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -133,6 +134,110 @@ internal fun ActiveControls(
 }
 
 /**
+ * A second call while you're on one: decline it, or answer and end or hold the first. Buttons rather
+ * than a swipe, as there's a choice to make.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun WaitingControls(
+    call: CallInfo,
+    actions: InCallActions,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val presses = remember { List(3) { MutableInteractionSource() } }
+    Surface(color = scheme.surfaceContainer, shape = MaterialTheme.shapes.extraLargeIncreased, modifier = modifier.fillMaxWidth()) {
+        ButtonGroup(
+            overflowIndicator = {},
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.Top,
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+        ) {
+            presses.forEachIndexed { i, press ->
+                customItem(
+                    buttonGroupContent = {
+                        Box(Modifier.weight(1f).animateWidth(press)) {
+                            when (i) {
+                                0 -> {
+                                    CallAction(
+                                        DesignR.drawable.ic_call_end,
+                                        stringResource(R.string.decline),
+                                        scheme.error,
+                                        scheme.onError,
+                                        press,
+                                    ) {
+                                        actions.decline(call.id)
+                                    }
+                                }
+
+                                1 -> {
+                                    CallAction(
+                                        DesignR.drawable.ic_call,
+                                        stringResource(R.string.end_and_answer),
+                                        scheme.tertiary,
+                                        scheme.onTertiary,
+                                        press,
+                                    ) { actions.endAndAnswer(call.id) }
+                                }
+
+                                else -> {
+                                    CallAction(
+                                        DesignR.drawable.ic_pause,
+                                        stringResource(R.string.hold_and_answer),
+                                        scheme.primary,
+                                        scheme.onPrimary,
+                                        press,
+                                    ) { actions.answer(call.id) }
+                                }
+                            }
+                        }
+                    },
+                    menuContent = {},
+                )
+            }
+        }
+    }
+}
+
+/** A pill in [container] that squares off while it's pressed, with its name below. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun CallAction(
+    icon: Int,
+    label: String,
+    container: Color,
+    content: Color,
+    press: MutableInteractionSource,
+    onClick: () -> Unit,
+) {
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        FilledIconButton(
+            onClick = onClick,
+            shapes = IconButtonDefaults.shapes(),
+            colors = IconButtonDefaults.filledIconButtonColors(containerColor = container, contentColor = content),
+            interactionSource = press,
+            modifier = Modifier.fillMaxWidth().height(BUTTON_HEIGHT),
+        ) {
+            Icon(painterResource(icon), contentDescription = label, modifier = Modifier.size(28.dp))
+        }
+        ButtonCaption(label)
+    }
+}
+
+/** A button's name under it, for the eye only: the icon already says it to TalkBack. */
+@Composable
+private fun ButtonCaption(label: String) {
+    Text(
+        label,
+        style = MaterialTheme.typography.labelLarge,
+        textAlign = TextAlign.Center,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.padding(top = 8.dp).clearAndSetSemantics { },
+    )
+}
+
+/**
  * Speaker on and off, or, with a headset or Bluetooth connected, a button showing where audio
  * goes that opens the list of routes.
  */
@@ -223,14 +328,7 @@ private fun CallToggle(
         ) {
             Icon(painterResource(icon), contentDescription = label, modifier = Modifier.size(28.dp))
         }
-        Text(
-            label,
-            style = MaterialTheme.typography.labelLarge,
-            textAlign = TextAlign.Center,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 8.dp).clearAndSetSemantics { },
-        )
+        ButtonCaption(label)
     }
 }
 
