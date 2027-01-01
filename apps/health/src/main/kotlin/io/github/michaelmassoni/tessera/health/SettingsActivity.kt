@@ -25,6 +25,7 @@ import io.github.michaelmassoni.tessera.core.settings.InfoSetting
 import io.github.michaelmassoni.tessera.core.settings.LauncherIcon
 import io.github.michaelmassoni.tessera.core.settings.SettingsCategory
 import io.github.michaelmassoni.tessera.core.settings.SettingsGroup
+import io.github.michaelmassoni.tessera.core.settings.SettingsNote
 import io.github.michaelmassoni.tessera.core.settings.SwitchSetting
 import io.github.michaelmassoni.tessera.core.settings.TesseraSettingsActivity
 import io.github.michaelmassoni.tessera.health.data.Availability
@@ -180,6 +181,7 @@ class SettingsActivity : TesseraSettingsActivity() {
                         onSelect = { days -> Thread { medicationStore.update { it.copy(lowDays = days) } }.start() },
                     )
                 }
+                SettingsNote(stringResource(R.string.settings_low_stock_note))
             },
             measurementsCategory(loaded),
         )
