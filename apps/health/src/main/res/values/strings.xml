@@ -269,7 +269,7 @@
     <string name="running_low_public">Time for a refill</string>
     <string name="channel_stock">Running low</string>
     <string name="channel_stock_description">When a medication or supplement whose stock you track is about to run out</string>
-    <string name="settings_low_stock">Remind me to refill medications &amp; supplements</string>
+    <string name="settings_low_stock">Remind me to refill medications</string>
     <string name="settings_low_stock_note">Refill reminders are only for medications and supplements with Track stock turned on.</string>
     <plurals name="low_stock_days">
         <item quantity="one">%1$d day before one runs out</item>
