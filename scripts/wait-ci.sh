@@ -12,9 +12,12 @@ kind=${1:-}; id=${2:-}
 for _ in $(seq 1 120); do
   case $kind in
     pr)
-      out=$(gh pr checks "$id" 2>/dev/null) || { sleep 30; continue; }
+      # gh exits non-zero for failed (1) and pending (8) checks too, so go by what it prints: an API
+      # error prints nothing here, and is retried.
+      out=$(gh pr checks "$id" 2>/dev/null)
       states=$(awk -F'\t' '{print $2}' <<<"$out" | sort -u | paste -sd, -)
       case $states in
+        *fail*|*cancel*) echo "PR $id: $states"; echo "$out"; exit 1 ;;
         ""|*pending*|*queued*|*in_progress*) sleep 30 ;;
         pass) echo "PR $id: all checks passed"; exit 0 ;;
         *) echo "PR $id: $states"; echo "$out"; exit 1 ;;
