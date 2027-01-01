@@ -1,0 +1,1 @@
+Settings describes everything under Notifications, not only the weekly summary.
