@@ -149,27 +149,29 @@ private fun AudioButton(
         return
     }
     var open by remember { mutableStateOf(false) }
-    CallToggle(
-        routeIcon(audio.current),
-        routeLabel(audio.available.firstOrNull { it.id == audio.currentId } ?: AudioRoute("", audio.current)),
-        audio.current != Route.Earpiece,
-        press,
-    ) { open = true }
-    DropdownMenu(expanded = open, onDismissRequest = { open = false }, shape = MaterialTheme.shapes.large) {
-        audio.available.forEach { r ->
-            DropdownMenuItem(
-                text = { Text(routeLabel(r)) },
-                leadingIcon = { Icon(painterResource(routeIcon(r.route)), contentDescription = null) },
-                trailingIcon = {
-                    if (r.id == audio.currentId) {
-                        Icon(painterResource(DesignR.drawable.ic_check), contentDescription = stringResource(R.string.route_selected))
-                    }
-                },
-                onClick = {
-                    open = false
-                    actions.route(r.id)
-                },
-            )
+    Box {
+        CallToggle(
+            routeIcon(audio.current),
+            routeLabel(audio.available.firstOrNull { it.id == audio.currentId } ?: AudioRoute("", audio.current)),
+            audio.current != Route.Earpiece,
+            press,
+        ) { open = true }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }, shape = MaterialTheme.shapes.large) {
+            audio.available.forEach { r ->
+                DropdownMenuItem(
+                    text = { Text(routeLabel(r)) },
+                    leadingIcon = { Icon(painterResource(routeIcon(r.route)), contentDescription = null) },
+                    trailingIcon = {
+                        if (r.id == audio.currentId) {
+                            Icon(painterResource(DesignR.drawable.ic_check), contentDescription = stringResource(R.string.route_selected))
+                        }
+                    },
+                    onClick = {
+                        open = false
+                        actions.route(r.id)
+                    },
+                )
+            }
         }
     }
 }
