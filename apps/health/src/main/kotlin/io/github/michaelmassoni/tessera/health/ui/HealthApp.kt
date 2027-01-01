@@ -242,6 +242,8 @@ fun HealthApp(
     onOpenWorkoutSeen: () -> Unit = {},
     openRecap: LocalDate? = null,
     onOpenRecapSeen: () -> Unit = {},
+    logWeight: Boolean = false,
+    onLogWeightSeen: () -> Unit = {},
     finished: Finished? = null,
     onFinishedSeen: () -> Unit = {},
     initialKey: String = TODAY,
@@ -276,6 +278,12 @@ fun HealthApp(
         openRecap?.let {
             key = RECAP + it.toEpochDay()
             onOpenRecapSeen()
+        }
+    }
+    LaunchedEffect(logWeight) {
+        if (logWeight) {
+            entry = EntryTarget(Metric.Weight.key)
+            onLogWeightSeen()
         }
     }
     LaunchedEffect(finished) {

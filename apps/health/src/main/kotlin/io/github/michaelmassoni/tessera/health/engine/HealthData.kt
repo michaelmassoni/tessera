@@ -19,6 +19,9 @@ data class Prefs(
     val dashboard: List<TileSpec>? = null,
     /** A notification on Monday morning that opens last week's summary (docs/health.md, Weekly summary). */
     val weeklySummary: Boolean = true,
+    /** A daily reminder to log a weight, and its time in minutes after midnight (docs/health.md, Weight reminder). */
+    val weightReminder: Boolean = false,
+    val weightReminderAt: Int = WeightReminders.DEFAULT_TIME,
 )
 
 /** Everything in Health's own file (docs/health.md, Data): what Health Connect has no type for. */

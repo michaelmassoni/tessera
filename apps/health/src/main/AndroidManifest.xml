@@ -156,6 +156,11 @@
             android:name=".reminders.WeeklySummaryReceiver"
             android:exported="false" />
 
+        <!-- The weight reminder, and the weight typed in it (docs/health.md, Weight reminder). -->
+        <receiver
+            android:name=".reminders.WeightReceiver"
+            android:exported="false" />
+
         <!-- The live workout notification's buttons. -->
         <receiver
             android:name=".workout.WorkoutReceiver"

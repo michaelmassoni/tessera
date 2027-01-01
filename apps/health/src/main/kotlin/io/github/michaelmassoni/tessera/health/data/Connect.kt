@@ -138,6 +138,22 @@ class Connect(
                 ).get(StepsRecord.COUNT_TOTAL) ?: 0L
         }.getOrNull()
 
+    /** Whether any app has recorded a weight today; false when that can't be read (in the background without permission, say). */
+    suspend fun weighedToday(): Boolean =
+        runCatching {
+            val c = client ?: return false
+            val today = LocalDate.now()
+            c
+                .readRecords(
+                    ReadRecordsRequest(
+                        WeightRecord::class,
+                        TimeRangeFilter.between(today.atStartOfDay(), today.plusDays(1).atStartOfDay()),
+                        pageSize = 1,
+                    ),
+                ).records
+                .isNotEmpty()
+        }.getOrDefault(false)
+
     /** The metrics Health may read. */
     suspend fun readable(): Set<Metric> {
         val granted = granted()

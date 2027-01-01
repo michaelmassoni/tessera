@@ -202,6 +202,7 @@ class RestartReceiver : BroadcastReceiver() {
                 HabitReminders.scheduleAll(context)
                 MedicationReminders.showDue(context)
                 WeeklySummary.schedule(context)
+                WeightReminder.schedule(context)
                 PhoneSteps.sync(context)
                 // A workout in progress before a restart gets its live notification back.
                 io.github.michaelmassoni.tessera.health.workout.WorkoutNotification
