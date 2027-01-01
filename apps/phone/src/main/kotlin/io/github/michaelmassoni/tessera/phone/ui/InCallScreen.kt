@@ -1,6 +1,15 @@
 package io.github.michaelmassoni.tessera.phone.ui
 
 import android.telecom.Call
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -9,28 +18,32 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.FilledTonalIconToggleButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -42,6 +55,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -52,6 +66,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.github.michaelmassoni.tessera.core.design.Avatar
 import io.github.michaelmassoni.tessera.core.design.TesseraPreviews
 import io.github.michaelmassoni.tessera.core.design.TesseraTextField
 import io.github.michaelmassoni.tessera.core.design.TesseraTheme
@@ -105,113 +120,185 @@ interface InCallActions {
     )
 }
 
-/** The call screen: who, state and timer, then answer/decline or the in-call controls. */
+/**
+ * The call screen: who, state and timer, then answer/decline or the in-call controls. Side by side
+ * where it's wider than it's tall (landscape, tablets), otherwise one above the other.
+ */
 @Composable
 fun InCallScreen(
     calls: List<CallInfo>,
     audio: AudioInfo,
     actions: InCallActions,
     modifier: Modifier = Modifier,
+    initialKeypad: Boolean = false,
 ) {
     // A ringing call takes over the screen; otherwise the call you're on (see CallFocus).
     val focus = CallFocus.pick(calls)
     val call = focus?.main
     val other = focus?.other?.takeIf { call?.ended == false }
-    var keypad by rememberSaveable { mutableStateOf(false) }
+    var keypadWanted by rememberSaveable { mutableStateOf(initialKeypad) }
+    val keypad = keypadWanted && call != null && call.live && call.simChoices.isEmpty()
+    BackHandler(enabled = keypad) { keypadWanted = false }
     // A Surface, not just a background: it also sets the content colour, so text that doesn't pick
     // its own colour is onSurface (light on dark in dark theme) rather than the default black.
-    Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surfaceContainer) {
+    Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
         BoxWithConstraints(
-            Modifier.fillMaxSize().safeDrawingPadding(),
+            Modifier.fillMaxSize().safeDrawingPadding().padding(16.dp),
             contentAlignment = Alignment.TopCenter,
         ) {
             if (call == null) return@BoxWithConstraints
-            // Landscape and other short windows: no picture, so the buttons and their labels fit.
+            val wide = maxWidth > maxHeight && maxWidth >= 560.dp
             val short = maxHeight < 600.dp
-            Column(
-                Modifier.widthIn(max = 480.dp).fillMaxSize().padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                if (other != null) {
-                    OtherCall(other, call.ringing, onSwap = { actions.hold(other.id, false) })
-                } else if (!short) {
-                    Spacer(Modifier.size(48.dp))
+            val keyHeight = if (maxHeight < 720.dp) 52.dp else 64.dp
+            val picture =
+                when {
+                    !short -> 160.dp
+                    wide -> 96.dp
+                    else -> null
                 }
-                if (!short) {
-                    Box(
-                        Modifier.size(112.dp).background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            painterResource(DesignR.drawable.ic_person),
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.size(64.dp),
-                        )
+            val onDigit = { digit: Char -> actions.dtmf(call.id, digit) }
+            val caller: @Composable () -> Unit = {
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    if (other != null) OtherCall(other, call.ringing, onSwap = { actions.hold(other.id, false) })
+                    Caller(call, picture.takeUnless { keypad }, details = !(keypad && short))
+                }
+            }
+            val controls: @Composable () -> Unit = {
+                when {
+                    call.ended -> {}
+
+                    call.ringing -> {
+                        IncomingControls(call, waiting = other != null, actions)
                     }
-                }
-                Text(
-                    call.name ?: call.number.ifBlank {
-                        stringResource(R.string.unknown_number)
-                    },
-                    style = MaterialTheme.typography.headlineMedium,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(top = if (short) 0.dp else 24.dp),
-                )
-                if (call.name !=
-                    null
-                ) {
-                    Text(call.number, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                call.location?.let {
-                    Text(
-                        it,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                if (call.spam) {
-                    Surface(
-                        color = MaterialTheme.colorScheme.errorContainer,
-                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
-                        shape = MaterialTheme.shapes.small,
-                        modifier = Modifier.padding(top = 8.dp),
-                    ) {
-                        Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(painterResource(DesignR.drawable.ic_report), contentDescription = null, modifier = Modifier.size(18.dp))
-                            Text(
-                                stringResource(R.string.suspected_spam),
-                                style = MaterialTheme.typography.labelLarge,
-                                modifier = Modifier.padding(start = 6.dp),
-                            )
+
+                    else -> {
+                        CallPanel(onHangUp = { actions.hangUp(call.id) }) {
+                            if (call.simChoices.isNotEmpty()) {
+                                SimChoice(call, actions)
+                            } else {
+                                if (!wide) KeypadReveal(keypad) { InCallKeypad(onDigit, keyHeight) }
+                                ActiveControls(call, audio, actions, keypad, onKeypad = { keypadWanted = !keypad })
+                            }
                         }
                     }
                 }
-                CallStatus(call)
-                Spacer(Modifier.weight(1f))
-                when {
-                    call.simChoices.isNotEmpty() -> SimChoice(call, actions)
-                    call.ringing -> IncomingControls(call, waiting = other != null, actions)
-                    call.ended -> Unit
-                    keypad -> InCallKeypad(onDigit = { actions.dtmf(call.id, it) }, onClose = { keypad = false })
-                    else -> ActiveControls(call, audio, actions, onKeypad = { keypad = true })
+            }
+            // Both scroll, so large text or a small window can't push a button out of reach.
+            if (wide) {
+                Row(
+                    Modifier.widthIn(max = 960.dp).fillMaxSize(),
+                    horizontalArrangement = Arrangement.spacedBy(24.dp),
+                ) {
+                    Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()), Arrangement.Center) {
+                        caller()
+                        KeypadReveal(keypad) { InCallKeypad(onDigit, keyHeight, Modifier.padding(top = 16.dp)) }
+                    }
+                    Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()), Arrangement.Center) {
+                        controls()
+                    }
                 }
-                if (!call.ringing && !call.ended) {
-                    FilledIconButton(
-                        onClick = { actions.hangUp(call.id) },
-                        colors =
-                            IconButtonDefaults.filledIconButtonColors(
-                                containerColor = MaterialTheme.colorScheme.error,
-                                contentColor = MaterialTheme.colorScheme.onError,
-                            ),
-                        modifier = Modifier.padding(top = if (short) 12.dp else 32.dp).size(72.dp),
-                    ) { Icon(painterResource(DesignR.drawable.ic_call_end), contentDescription = stringResource(R.string.hang_up)) }
+            } else {
+                Column(
+                    Modifier.widthIn(max = 480.dp).fillMaxSize().verticalScroll(rememberScrollState()),
+                    Arrangement.SpaceBetween,
+                ) {
+                    Box(Modifier.padding(top = if (short || keypad || other != null) 0.dp else 56.dp, bottom = 16.dp)) { caller() }
+                    controls()
                 }
             }
         }
     }
 }
 
+/** Who the call is with: their picture ([picture] wide, or none), name, number and the call's state. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun Caller(
+    call: CallInfo,
+    picture: Dp?,
+    details: Boolean,
+) {
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        if (picture != null) CallerPicture(call, picture, Modifier.padding(top = 16.dp, bottom = 24.dp))
+        Text(
+            call.name ?: call.number.ifBlank { stringResource(R.string.unknown_number) },
+            style = MaterialTheme.typography.headlineLargeEmphasized,
+            textAlign = TextAlign.Center,
+        )
+        if (details) {
+            listOfNotNull(call.number.takeIf { call.name != null }, call.location).forEach {
+                Text(
+                    it,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+            }
+        }
+        if (call.spam) {
+            Surface(
+                color = MaterialTheme.colorScheme.errorContainer,
+                contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                shape = CircleShape,
+                modifier = Modifier.padding(top = 8.dp),
+            ) {
+                Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(painterResource(DesignR.drawable.ic_report), contentDescription = null, modifier = Modifier.size(18.dp))
+                    Text(
+                        stringResource(R.string.suspected_spam),
+                        style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.padding(start = 6.dp),
+                    )
+                }
+            }
+        }
+        CallStatus(call)
+    }
+}
+
+/**
+ * The caller's photo or initials in an Expressive shape. Until the call connects, the same shape
+ * turns slowly behind it; nothing is animated during the call itself.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun CallerPicture(
+    call: CallInfo,
+    size: Dp,
+    modifier: Modifier = Modifier,
+) {
+    val shape = MaterialShapes.Cookie9Sided.toShape()
+    val connecting = !call.active && !call.holding && !call.ended && call.simChoices.isEmpty()
+    Box(modifier, contentAlignment = Alignment.Center) {
+        AnimatedVisibility(
+            connecting,
+            enter = fadeIn(MaterialTheme.motionScheme.slowEffectsSpec()),
+            exit = fadeOut(MaterialTheme.motionScheme.slowEffectsSpec()),
+            modifier = Modifier.matchParentSize(),
+        ) {
+            val turn by rememberInfiniteTransition(label = "connecting").animateFloat(
+                initialValue = 0f,
+                targetValue = 360f,
+                animationSpec = infiniteRepeatable(tween(TURN_MS, easing = LinearEasing)),
+                label = "turn",
+            )
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        rotationZ = turn + 20f
+                        scaleX = 1.16f
+                        scaleY = 1.16f
+                    }.background(MaterialTheme.colorScheme.surfaceContainerHighest, shape),
+            )
+        }
+        Avatar(call.name, call.number, call.photoUri, size = size, shape = shape)
+    }
+}
+
+private const val TURN_MS = 16_000
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun CallStatus(call: CallInfo) {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -221,19 +308,25 @@ private fun CallStatus(call: CallInfo) {
             delay(1000)
         }
     }
+    val timed = call.active && call.connectedAt > 0
     val text =
         when {
             call.ringing -> stringResource(R.string.state_incoming)
             call.holding -> stringResource(R.string.state_holding)
             call.ended -> stringResource(R.string.state_ended)
-            call.active && call.connectedAt > 0 -> formatTimer((now - call.connectedAt) / 1000)
+            timed -> formatTimer((now - call.connectedAt) / 1000)
             else -> stringResource(R.string.state_calling)
         }
     Text(
         text,
-        style = MaterialTheme.typography.titleMedium,
+        // Digits of one width, so the centred timer doesn't shift every second.
+        style = MaterialTheme.typography.titleLargeEmphasized.copy(fontFeatureSettings = "tnum"),
         color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(top = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
+        modifier =
+            Modifier.padding(top = 8.dp).semantics {
+                // TalkBack announces a change of state, but not every second of the timer.
+                if (!timed) liveRegion = LiveRegionMode.Polite
+            },
     )
 }
 
@@ -241,6 +334,7 @@ private fun CallStatus(call: CallInfo) {
  * The other call: the one you're on while a new one rings, or the one on hold (tap Swap to go
  * back to it; the call you're on goes on hold).
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun OtherCall(
     other: CallInfo,
@@ -271,7 +365,7 @@ private fun OtherCall(
                 )
             }
             if (!ringing && other.holding) {
-                TextButton(onClick = onSwap) { Text(stringResource(R.string.swap)) }
+                Button(onClick = onSwap, shapes = ButtonDefaults.shapes()) { Text(stringResource(R.string.swap)) }
             }
         }
     }
@@ -336,6 +430,7 @@ private fun IncomingControls(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun RoundAction(
     icon: Int,
@@ -347,115 +442,13 @@ private fun RoundAction(
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         FilledIconButton(
             onClick = onClick,
+            shapes = IconButtonDefaults.shapes(),
             colors = IconButtonDefaults.filledIconButtonColors(containerColor = container, contentColor = content),
             modifier = Modifier.size(72.dp),
         ) {
             Icon(painterResource(icon), contentDescription = label)
         }
         Text(label, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp).clearAndSetSemantics { })
-    }
-}
-
-@Composable
-private fun ActiveControls(
-    call: CallInfo,
-    audio: AudioInfo,
-    actions: InCallActions,
-    onKeypad: () -> Unit,
-) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-        Toggle(DesignR.drawable.ic_mic_off, stringResource(R.string.mute), audio.muted) { actions.mute(!audio.muted) }
-        Toggle(DesignR.drawable.ic_dialpad, stringResource(R.string.keypad), false) { onKeypad() }
-        AudioButton(audio, actions)
-        Toggle(DesignR.drawable.ic_pause, stringResource(R.string.hold), call.holding) { actions.hold(call.id, !call.holding) }
-    }
-}
-
-/**
- * Speaker on and off, or, with a headset or Bluetooth connected, a button showing where audio
- * goes that opens the list of routes.
- */
-@Composable
-private fun AudioButton(
-    audio: AudioInfo,
-    actions: InCallActions,
-) {
-    if (!audio.needsPicker) {
-        Toggle(DesignR.drawable.ic_volume_up, stringResource(R.string.speaker), audio.speaker) {
-            audio.toggleTarget()?.let { actions.route(it.id) }
-        }
-        return
-    }
-    var open by remember { mutableStateOf(false) }
-    Box {
-        Toggle(
-            routeIcon(audio.current),
-            routeLabel(audio.available.firstOrNull { it.id == audio.currentId } ?: AudioRoute("", audio.current)),
-            audio.current != Route.Earpiece,
-        ) { open = true }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            audio.available.forEach { r ->
-                DropdownMenuItem(
-                    text = { Text(routeLabel(r)) },
-                    leadingIcon = { Icon(painterResource(routeIcon(r.route)), contentDescription = null) },
-                    trailingIcon = {
-                        if (r.id == audio.currentId) {
-                            Icon(painterResource(DesignR.drawable.ic_check), contentDescription = stringResource(R.string.route_selected))
-                        }
-                    },
-                    onClick = {
-                        open = false
-                        actions.route(r.id)
-                    },
-                )
-            }
-        }
-    }
-}
-
-private fun routeIcon(route: Route) =
-    when (route) {
-        Route.Earpiece -> DesignR.drawable.ic_phone_in_talk
-        Route.Speaker -> DesignR.drawable.ic_volume_up
-        Route.Bluetooth -> DesignR.drawable.ic_bluetooth
-        Route.Wired, Route.Streaming -> DesignR.drawable.ic_headphones
-    }
-
-@Composable
-private fun routeLabel(r: AudioRoute): String =
-    r.name ?: stringResource(
-        when (r.route) {
-            Route.Earpiece -> R.string.route_phone
-            Route.Speaker -> R.string.speaker
-            Route.Bluetooth -> R.string.route_bluetooth
-            Route.Wired -> R.string.route_headset
-            Route.Streaming -> R.string.route_other
-        },
-    )
-
-@Composable
-private fun Toggle(
-    icon: Int,
-    label: String,
-    checked: Boolean,
-    onClick: () -> Unit,
-) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        FilledTonalIconToggleButton(checked = checked, onCheckedChange = { onClick() }, modifier = Modifier.size(64.dp)) {
-            Icon(painterResource(icon), contentDescription = label)
-        }
-        Text(label, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(top = 6.dp))
-    }
-}
-
-@Composable
-private fun InCallKeypad(
-    onDigit: (Char) -> Unit,
-    onClose: () -> Unit,
-) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        KeypadGrid(onKey = { onDigit(it.first()) }, onLongKey = { onDigit(it.first()) })
-        TextButton(onClick = onClose) { Text(stringResource(R.string.hide_keypad)) }
     }
 }
 
@@ -606,6 +599,15 @@ private fun ActiveCallPreview() {
     }
 }
 
+/** The keypad open during a call; the other controls stay in reach. */
+@TesseraPreviews
+@Composable
+private fun KeypadPreview() {
+    TesseraTheme(dynamicColor = false) {
+        InCallScreen(listOf(previewCall(Call.STATE_HOLDING)), AudioInfo(), NoInCallActions, initialKeypad = true)
+    }
+}
+
 private fun previewOther(state: Int) = CallInfo("2", "+61 398 765 432", "Grace Hopper", null, state, 0, incoming = false)
 
 /** A second call ringing while you're on one: hold or end the first. */
@@ -688,6 +690,7 @@ private fun QuickReplyDialog(
 }
 
 /** "Call with": one button per SIM; the end button below cancels (a dual-SIM phone set to ask every time). */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun SimChoice(
     call: CallInfo,
@@ -696,7 +699,11 @@ private fun SimChoice(
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(stringResource(R.string.call_with), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(bottom = 16.dp))
         call.simChoices.forEachIndexed { i, label ->
-            Button(onClick = { actions.chooseSim(call.id, i) }, modifier = Modifier.fillMaxWidth(0.7f).padding(vertical = 4.dp)) {
+            Button(
+                onClick = { actions.chooseSim(call.id, i) },
+                shapes = ButtonDefaults.shapes(),
+                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).heightIn(min = 56.dp),
+            ) {
                 Icon(painterResource(DesignR.drawable.ic_sim_card), contentDescription = null, modifier = Modifier.padding(end = 8.dp))
                 Text(label)
             }
