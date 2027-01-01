@@ -1,1 +1,1 @@
-Settings now says which reminder is about refilling medications and supplements. Less empty space above Today, and a more compact Start activity page with your routines on one line each.
+Settings now says which reminder is about refilling medications and supplements. Less empty space above Today, and a more compact Start activity page with your routines on one line each. New: an optional daily weight reminder (Settings > Notifications), with a Log button to enter it in the notification.

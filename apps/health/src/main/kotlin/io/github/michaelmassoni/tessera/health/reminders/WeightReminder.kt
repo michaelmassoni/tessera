@@ -97,7 +97,10 @@ object WeightReminder {
         context.healthStore
             .current()
             .prefs.units
-            ?: Units.forCountry(context.resources.configuration.locales[0].country)
+            ?: Units.forCountry(
+                context.resources.configuration.locales[0]
+                    .country,
+            )
 
     private fun unit(
         context: Context,

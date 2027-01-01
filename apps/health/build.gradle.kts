@@ -10,7 +10,7 @@ android {
     defaultConfig {
         applicationId = "io.github.michaelmassoni.tessera.health"
         versionCode = 23
-        versionName = "1.13.2"
+        versionName = "1.14.0"
     }
 }
 

@@ -252,8 +252,8 @@ turns it off.
 Added 2027-01-01 at the maintainer's request. **Settings > Notifications > Weight reminder**, off by default, with its
 time (08:00 to start with) under it while it's on. Turning it on asks for notifications; refused, it stays off.
 
-- **The notification**, "Log your weight", comes every day at that time (an inexact alarm, so it can be a few minutes
-  late), on its own channel. Not on a day that already has a weight from any app; seeing that in the background needs
+- **The notification**, "Log your weight", comes every day at that time (an inexact alarm, which Android may hold for up to an hour,
+  as with habit reminders), on its own channel. Not on a day that already has a weight from any app; seeing that in the background needs
   `READ_HEALTH_DATA_IN_BACKGROUND`, and without it the reminder comes anyway.
 - **Log** takes the weight in the notification, in the unit set in Settings, saves it to Health Connect with the time
   it was sent, and shows "Saved · 72.4 kg" for 5 seconds. On a locked phone it asks to unlock first.
