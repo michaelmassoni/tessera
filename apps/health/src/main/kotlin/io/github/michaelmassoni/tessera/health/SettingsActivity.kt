@@ -154,10 +154,7 @@ class SettingsActivity : TesseraSettingsActivity() {
                 key = "notifications",
                 title = stringResource(R.string.settings_notifications),
                 icon = DesignR.drawable.ic_notifications,
-                summary =
-                    stringResource(
-                        if (prefs.weeklySummary) R.string.settings_weekly_summary_on else R.string.settings_weekly_summary_off,
-                    ),
+                summary = stringResource(R.string.settings_notifications_summary),
             ) {
                 SettingsGroup {
                     SwitchSetting(
