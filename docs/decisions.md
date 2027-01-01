@@ -14,6 +14,8 @@ activities off the screen.
 - **Start opens "Start activity"**, not "Workout", since it starts walks and runs too.
 - **Routines are one-line cards** in a "Workouts" section, without their exercises (Edit shows them), and Start empty
   workout is in that section. A saved plan is still called a routine.
+- **"Workout" is no longer a timed activity**: the maintainer doesn't use it, and it read like the section above. One done
+  earlier can still be logged with Log.
 
 ## 2026-12-31: Connected buttons replace segmented buttons everywhere (Accepted)
 
